@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Sign in</title>
+  <meta name="description" content="Sign in to CNTXT with Google or a one-time email link. Save private live Record sessions to your account.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#main">Skip to sign in</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">CNTXT</a>
+      <nav aria-label="Account">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main app-main" id="main">
+    <h1>Sign in</h1>
+    <p class="muted">Your saved sessions stay private until you ask to list them on the public hub.</p>
+
+    <div id="status" class="status-banner" role="status" hidden></div>
+
+    <section class="app-card" aria-labelledby="google-heading">
+      <h2 id="google-heading">Google</h2>
+      <p class="muted">Use your Google account.</p>
+      <div class="app-actions">
+        <a id="btn-google" class="btn-primary" href="#">Continue with Google</a>
+      </div>
+    </section>
+
+    <section class="app-card" aria-labelledby="magic-heading">
+      <h2 id="magic-heading">Email link</h2>
+      <form id="magic-form" class="app-form">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+        <div class="app-actions">
+          <button type="submit" class="btn-secondary">Send sign-in link</button>
+        </div>
+      </form>
+    </section>
+
+    <p class="muted" style="margin-top:2rem">
+      <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+    </p>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <nav aria-label="Footer">
+        <ul class="cntxt-foot__nav">
+          <li><a href="../sessions/">Sessions</a></li>
+          <li><a href="../sessions/record/">Record</a></li>
+          <li><a href="../sessions/help/saving-sessions.html">Help</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <script type="module" src="sign-in.js"></script>
+</body>
+</html>

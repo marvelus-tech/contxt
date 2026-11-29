@@ -1,5 +1,6 @@
 import { bindMicrophone } from "./mic.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
+import { saveSnapshotToAccount } from "./record-save.js";
 
 const partialEl = document.getElementById("partial");
 const heardLive = document.getElementById("heard-live");
@@ -108,6 +109,29 @@ bindMicrophone({
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
   btnMic?.click();
+});
+
+const btnSaveAccount = document.getElementById("btn-save-account");
+
+btnSaveAccount?.addEventListener("click", async () => {
+  const snap = workspace.getLastSnapshot();
+  if (!snap?.pages?.length) {
+    statusEl.textContent = "Nothing to save yet. Speak a checkable claim first.";
+    return;
+  }
+  const params = new URLSearchParams(location.search);
+  const title = params.get("name")?.trim() || "live-session";
+  statusEl.textContent = "Saving to your account…";
+  statusEl.classList.remove("is-bad");
+  try {
+    const res = await saveSnapshotToAccount(snap, title);
+    if (res) {
+      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+    }
+  } catch (err) {
+    statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
+    statusEl.classList.add("is-bad");
+  }
 });
 
 btnDownload?.addEventListener("click", () => {

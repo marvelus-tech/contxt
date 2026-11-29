@@ -1,0 +1,46 @@
+import { apiFetch, googleStartUrl, loadApiConfig } from "./api-client.js";
+
+const statusEl = document.getElementById("status");
+const btnGoogle = document.getElementById("btn-google");
+const magicForm = document.getElementById("magic-form");
+
+function showStatus(message, bad = false) {
+  statusEl.hidden = false;
+  statusEl.textContent = message;
+  statusEl.classList.toggle("is-bad", bad);
+}
+
+const config = await loadApiConfig();
+const apiBase = config.apiBaseUrl?.trim() ?? "";
+
+if (!apiBase) {
+  showStatus("Sign-in is not enabled on this site yet.", true);
+  btnGoogle.setAttribute("aria-disabled", "true");
+  btnGoogle.classList.add("is-disabled");
+  magicForm.querySelector("button")?.setAttribute("disabled", "true");
+} else {
+  try {
+    const me = await apiFetch(apiBase, "/api/me");
+    if (me.authenticated) {
+      location.replace("sessions.html");
+    }
+  } catch {
+    // not configured or offline
+  }
+  btnGoogle.href = googleStartUrl(apiBase, "/cntxt/app/sessions.html");
+}
+
+magicForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!apiBase) return;
+  const email = /** @type {HTMLInputElement} */ (document.getElementById("email")).value.trim();
+  try {
+    const res = await apiFetch(apiBase, "/auth/magic/request", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    showStatus(res.message ?? "Check your email for a sign-in link.");
+  } catch (err) {
+    showStatus(err instanceof Error ? err.message : "Could not send link.", true);
+  }
+});

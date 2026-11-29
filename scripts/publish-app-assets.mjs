@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/**
+ * Copy account app for GitHub Pages (cntxt/app/).
+ *
+ * Usage:
+ *   npm run publish:app
+ *   PAGES_APP_DIR=/path/to/marvelus-tech.github.io/cntxt/app node scripts/publish-app-assets.mjs
+ */
+import { cp, mkdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const staging = join(root, "export/app-pages");
+const outDir = process.env.PAGES_APP_DIR ? resolve(process.env.PAGES_APP_DIR) : staging;
+
+const fromApp = join(root, "web/app");
+const fromSession = join(root, "web/session");
+const fromLive = join(root, "web/live");
+
+const appFiles = [
+  "index.html",
+  "sessions.html",
+  "session.html",
+  "privacy.html",
+  "terms.html",
+  "sign-in.js",
+  "sessions.js",
+  "session-view.js",
+  "api-client.js",
+  "api-config.json",
+  "api-config.example.json",
+  "app.css",
+];
+
+for (const dir of new Set([staging, outDir])) {
+  await mkdir(dir, { recursive: true });
+  for (const file of appFiles) {
+    await cp(join(fromApp, file), join(dir, file));
+  }
+  await cp(join(fromSession, "session.css"), join(dir, "session.css"));
+  await cp(join(fromLive, "insight-workspace.js"), join(dir, "insight-workspace.js"));
+}
+
+console.log(`publish-app-assets → ${outDir}`);
+if (outDir === staging) {
+  console.log("Set PAGES_APP_DIR to sync marvelus-tech.github.io/cntxt/app/");
+  console.log("Set apiBaseUrl in cntxt/app/api-config.json after deploying contxt-api.");
+}

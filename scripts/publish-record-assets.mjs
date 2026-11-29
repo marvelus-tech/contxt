@@ -26,6 +26,10 @@ const recordAssets = [
   "index.html",
   "record.js",
   "record.css",
+  "record-save.js",
+  "api-client.js",
+  "api-config.json",
+  "api-config.example.json",
   "mic-config.json",
   "mic-config.example.json",
 ];
