@@ -22,10 +22,11 @@
 
 .mic-strip {
   position: sticky;
-  top: var(--cntxt-top-h, 0);
+  top: calc(var(--cntxt-top-h, 0px) + env(safe-area-inset-top, 0px));
   z-index: 4;
   margin: 0.75rem 0 1rem;
-  padding: 0.55rem 0.75rem;
+  padding: 0.55rem max(0.75rem, env(safe-area-inset-right, 0px)) 0.55rem
+    max(0.75rem, env(safe-area-inset-left, 0px));
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--card) 94%, var(--paper));
   backdrop-filter: blur(6px);
@@ -72,6 +73,11 @@
 .mic-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.mic-button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
 }
 
 .mic-status,
@@ -140,11 +146,13 @@
 .session-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.75rem 1.25rem;
   margin: 1.25rem 0 0;
-  padding: 1rem 0 0;
-  border-top: 1px solid var(--line);
+  padding: 1rem 1rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--card) 88%, var(--paper));
   max-width: var(--cntxt-content-max);
 }
 
