@@ -26,4 +26,8 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   const workspace = await readRecord("web/live/insight-workspace.js");
   assert.match(workspace, /applySnapshot/);
   assert.match(workspace, /present-link/);
+  assert.match(workspace, /formatSpeaker/);
+  assert.match(workspace, /return "You"/);
+  assert.match(workspace, /looksLikeTokenTitle/);
+  assert.match(workspace, /skip-reason/);
 });
