@@ -47,16 +47,55 @@ function formatClock(ms) {
   return `${minutes}:${seconds}`;
 }
 
+function cleanSpokenQuote(text) {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Topic titles are often three stemmed tokens; prefer a real quote when that reads as junk. */
+function looksLikeTokenTitle(title, claim) {
+  const t = cleanSpokenQuote(title);
+  if (!t) return true;
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4) return false;
+  const claimText = cleanSpokenQuote(claim);
+  if (!claimText) return false;
+  const titleNorm = normalizeForCompare(t);
+  const claimNorm = normalizeForCompare(claimText);
+  if (titleNorm && claimNorm && claimNorm.length > titleNorm.length + 10) {
+    if (claimNorm.includes(titleNorm) || titleNorm.split(" ").every((w) => claimNorm.includes(w))) {
+      return true;
+    }
+  }
+  return words.every((word) => /^[A-Z][\p{L}\p{N}'-]*$/u.test(word));
+}
+
+function primaryClaimText(page) {
+  const fromCurrent = cleanSpokenQuote(page?.currentClaim);
+  if (fromCurrent) return fromCurrent;
+  const claims = page?.claims;
+  if (claims?.length) return cleanSpokenQuote(claims[claims.length - 1]?.text);
+  return "";
+}
+
 function insightHeadline(page, liveMode = false) {
   if (!page) return "Moment";
   const fact = page.facts?.[0]?.text;
   if (fact) return truncate(fact, HEADLINE_MAX);
-  if (liveMode && page.currentClaim) {
-    const quote = truncate(page.currentClaim, HEADLINE_MAX - 2);
+  const claim = primaryClaimText(page);
+  if (liveMode && claim) {
+    const quote = truncate(claim, HEADLINE_MAX - 2);
     return `"${quote}"`;
   }
+  if (page.title && !(claim && looksLikeTokenTitle(page.title, claim))) {
+    return truncate(page.title, HEADLINE_MAX);
+  }
+  if (claim) {
+    return liveMode ? `"${truncate(claim, HEADLINE_MAX - 2)}"` : truncate(claim, HEADLINE_MAX);
+  }
   if (page.title) return truncate(page.title, HEADLINE_MAX);
-  return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
+  return "Moment";
 }
 
 function isPlaceholderSpeaker(speaker) {
@@ -67,7 +106,7 @@ function isPlaceholderSpeaker(speaker) {
 function formatSpeaker(speaker, liveMode) {
   const raw = String(speaker ?? "").trim();
   if (!raw) return liveMode ? "" : "Unknown speaker";
-  if (liveMode && isPlaceholderSpeaker(speaker)) return "";
+  if (liveMode && isPlaceholderSpeaker(speaker)) return "You";
   return raw;
 }
 
@@ -97,7 +136,7 @@ function hookRedundantWithFact(page) {
 
 function spokenHook(page) {
   if (hookRedundantWithFact(page)) return "";
-  return truncate(page?.currentClaim ?? "", HOOK_MAX);
+  return truncate(primaryClaimText(page), HOOK_MAX);
 }
 
 /**
@@ -155,11 +194,43 @@ export function createInsightWorkspace(refs, options = {}) {
     return filter === "all" || event.type === filter;
   }
 
+  function skippedClaimEventForPage(page) {
+    if (!page) return null;
+    const claimNorm = normalizeForCompare(primaryClaimText(page));
+    return (
+      feedEvents.find(
+        (event) =>
+          event.type === "claim-not-checkable" &&
+          (event.refId === page.id ||
+            (claimNorm && event.claim && normalizeForCompare(event.claim) === claimNorm)),
+      ) ?? null
+    );
+  }
+
+  function skipReasonForPage(page) {
+    const match = skippedClaimEventForPage(page);
+    const reason = String(match?.detail ?? match?.message ?? match?.reason ?? "").trim();
+    if (!reason || reason === "not checkable") return "";
+    return reason;
+  }
+
+  function skippedHeroCopy(page) {
+    const reason = skipReasonForPage(page);
+    if (!reason) return EMPTY_HERO_SKIPPED;
+    return `${EMPTY_HERO_SKIPPED}<p class="muted skip-reason">${escapeHtml(reason)}</p>`;
+  }
+
   function feedRowLabel(event, page) {
     if (page) return insightHeadline(page, live);
     if (event.claim) {
-      const who = event.speaker ? `${event.speaker}: ` : "";
-      return truncate(`${who}${event.claim}`, HEADLINE_MAX);
+      const whoLabel = formatSpeaker(event.speaker, live);
+      const who = whoLabel ? `${whoLabel}: ` : "";
+      let label = `${who}${event.claim}`;
+      if (event.type === "claim-not-checkable") {
+        const reason = String(event.detail ?? event.message ?? event.reason ?? "").trim();
+        if (reason && reason !== "not checkable") label = `${label} (${reason})`;
+      }
+      return truncate(label, HEADLINE_MAX);
     }
     return truncate(event.detail || "Moment", HEADLINE_MAX);
   }
@@ -214,16 +285,12 @@ export function createInsightWorkspace(refs, options = {}) {
         <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
       </li>`,
     );
-    const skipped =
-      live &&
-      feedEvents.some(
-        (event) => event.type === "claim-not-checkable" && event.refId === page.id,
-      );
+    const skipped = live && Boolean(skippedClaimEventForPage(page));
     const factsBlock = facts.length
       ? `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`
       : live
         ? skipped
-          ? EMPTY_HERO_SKIPPED
+          ? skippedHeroCopy(page)
           : EMPTY_HERO_LIVE_NO_FACTS
         : `<p class="muted">No cited facts on this moment yet.</p>`;
 
@@ -232,7 +299,10 @@ export function createInsightWorkspace(refs, options = {}) {
       .map(
         (item) =>
           `<li><time>${formatClock(item.startMs)}</time> ${
-            item.speaker ? `<strong>${escapeHtml(item.speaker)}:</strong> ` : ""
+            (() => {
+              const who = formatSpeaker(item.speaker, live);
+              return who ? `<strong>${escapeHtml(who)}:</strong> ` : "";
+            })()
           }${escapeHtml(item.text)}</li>`,
       )
       .join("");

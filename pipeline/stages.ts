@@ -223,6 +223,25 @@ function escapeHtml(value: string): string {
   );
 }
 
+const HEADLINE_MAX = 56;
+
+/** Prefer a spoken claim over three-token topic stems when the topic title reads awkward. */
+export function displayPageTitle(topicTitle: string, claimText: string): string {
+  const title = topicTitle.trim();
+  const claim = claimText.trim();
+  if (!title || !claim) return title || claim;
+  const words = title.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4) return title;
+  const titleNorm = normalizeClaim(title);
+  const claimNorm = normalizeClaim(claim);
+  const titleLooksStemmed =
+    claimNorm.length > titleNorm.length + 10 &&
+    (claimNorm.includes(titleNorm) ||
+      words.every((word) => claimNorm.includes(normalizeClaim(word))));
+  if (!titleLooksStemmed) return title;
+  return claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}…` : claim;
+}
+
 function pageClaim(claim: Claim): PageClaim {
   return {
     id: claim.id,
@@ -262,7 +281,7 @@ export class HtmlPageBuilder implements PageBuilder {
       : {
           id: `page-${input.topic.id}`,
           topicId: input.topic.id,
-          title: input.topic.title,
+          title: displayPageTitle(input.topic.title, input.claim.text),
           currentClaim: input.claim.text,
           currentSpeaker: input.claim.speaker,
           claimIds: [input.claim.id],
