@@ -16,6 +16,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="insight-stage"/);
   assert.match(html, /href="session\.css"/);
   assert.match(html, /id="btn-mic"/);
+  assert.match(html, /name="twitter:card"/);
   assert.doesNotMatch(html, /deck\.html/);
 
   const recordJs = await readRecord("web/record/record.js");
