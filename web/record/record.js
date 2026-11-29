@@ -6,9 +6,12 @@ const heardLive = document.getElementById("heard-live");
 const transcriptEl = document.getElementById("transcript");
 const meterEl = document.getElementById("mic-meter");
 const statusEl = document.getElementById("mic-status");
-const heardBlock = document.getElementById("heard-block");
-const exportPanel = document.getElementById("export-panel");
+const heardDetails = document.getElementById("heard-details");
+const sessionActions = document.getElementById("session-actions");
+const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
+const micLabel = document.getElementById("mic-label");
+const btnMic = document.getElementById("btn-mic");
 const sessionMeta = document.getElementById("session-meta");
 
 const workspace = createInsightWorkspace(
@@ -33,23 +36,53 @@ const workspace = createInsightWorkspace(
 workspace.revealWorkspace();
 
 const failedPhases = new Set(["denied", "no-device", "insecure", "token-missing", "token-error", "error"]);
+const listeningPhases = new Set(["live", "connecting", "reconnecting", "requesting-permission"]);
+
+function updateMicChrome(phase) {
+  const listening = listeningPhases.has(phase);
+  if (listening) {
+    micLabel.textContent = phase === "live" ? "Stop" : "Stop";
+  } else if (phase === "stopped") {
+    micLabel.textContent = "Start listening";
+  } else {
+    micLabel.textContent = "Start listening";
+  }
+  if (phase === "live") {
+    statusEl.dataset.live = "true";
+  } else {
+    delete statusEl.dataset.live;
+  }
+}
 
 bindMicrophone({
-  button: document.getElementById("btn-mic"),
-  label: document.getElementById("mic-label"),
+  button: btnMic,
+  label: micLabel,
   onPhase(notice) {
-    statusEl.textContent = notice.message;
+    updateMicChrome(notice.phase);
+    let message = notice.message;
+    if (notice.phase === "live") {
+      message = "Listening…";
+    }
+    statusEl.textContent = message;
     statusEl.classList.toggle("is-bad", failedPhases.has(notice.phase));
     if (failedPhases.has(notice.phase)) partialEl.textContent = "";
     if (notice.phase === "requesting-permission") {
       transcriptEl.replaceChildren();
+      heardDetails.hidden = true;
       partialEl.textContent = "Waiting for speech.";
       heardLive.textContent = "";
       meterEl.style.width = "0%";
-      exportPanel.hidden = true;
+      sessionActions.hidden = true;
     }
     if (notice.phase === "stopped") {
-      exportPanel.hidden = false;
+      sessionActions.hidden = false;
+      partialEl.textContent = "Session paused.";
+      if (transcriptEl.childElementCount > 0) {
+        heardDetails.hidden = false;
+      }
+    }
+    if (listeningPhases.has(notice.phase) && notice.phase !== "stopped") {
+      sessionActions.hidden = true;
     }
   },
   onPartial(text) {
@@ -58,7 +91,6 @@ bindMicrophone({
   onFinal(text) {
     partialEl.textContent = "Waiting for speech.";
     heardLive.textContent = text;
-    heardBlock.hidden = false;
     const li = document.createElement("li");
     li.textContent = text;
     transcriptEl.appendChild(li);
@@ -71,6 +103,11 @@ bindMicrophone({
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot);
   },
+});
+
+btnRecordAgain?.addEventListener("click", () => {
+  sessionActions.hidden = true;
+  btnMic?.click();
 });
 
 btnDownload?.addEventListener("click", () => {

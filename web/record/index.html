@@ -6,6 +6,10 @@
   <title>CNTXT | Live session</title>
   <meta name="description" content="Record a live CNTXT session on the web. Finished sentences become cited insights with Wikipedia facts while you speak.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/record/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/record/">
+  <meta property="og:title" content="CNTXT | Live session">
+  <meta property="og:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
   <meta name="theme-color" content="#f7f4ee">
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
@@ -28,34 +32,28 @@
   <main class="cntxt-main session-layout record-layout">
     <div class="session-head">
       <h1 id="session-title">Live session</h1>
+      <p class="session-mission">Claims you speak become cited cards.</p>
       <p class="session-meta" id="session-meta">Live · insights appear as you speak</p>
     </div>
 
-    <section class="mic-strip" aria-labelledby="mic-heading">
-      <div class="mic-strip__head">
-        <h2 id="mic-heading">Microphone</h2>
-        <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
+    <section class="mic-strip" aria-label="Live microphone">
+      <div class="mic-strip__row">
+        <button type="button" id="btn-mic" class="mic-button" aria-pressed="false" aria-describedby="mic-status">
+          <span id="mic-label">Start listening</span>
+        </button>
+        <div class="mic-strip__meta">
+          <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
+          <div class="meter" aria-hidden="true"><span id="mic-meter"></span></div>
+          <p id="mic-status" class="mic-status" role="status">Microphone is idle.</p>
+        </div>
       </div>
-      <button type="button" id="btn-mic" class="mic-button" aria-pressed="false">
-        <span id="mic-label">Use microphone</span>
-      </button>
-      <div class="meter" aria-hidden="true"><span id="mic-meter"></span></div>
-      <p id="mic-status" class="mic-status" role="status">Microphone is idle.</p>
       <p id="mic-hint" class="partial-line token-hint" hidden></p>
-      <p id="partial" class="partial-line">Waiting for speech.</p>
+      <p id="partial" class="partial-line" aria-live="polite">Waiting for speech.</p>
       <p id="heard-live" class="sr-only" aria-live="polite"></p>
-      <div id="heard-block" class="heard-block" hidden>
-        <h3 class="heard-heading">Heard</h3>
+      <details id="heard-details" class="heard-disclosure" hidden>
+        <summary>What you said</summary>
         <ol id="transcript" class="transcript-compact"></ol>
-      </div>
-      <h3 class="sr-only">Snapshot export</h3>
-      <div id="export-panel" class="export-panel" hidden>
-        <p>Session lives in browser memory only. Download JSON, then run <code>npm run bake:session</code> locally to publish.</p>
-        <button type="button" class="btn-secondary" id="btn-download-snapshot">Download snapshot JSON</button>
-        <p class="muted" style="margin-top:0.5rem;font-size:0.85rem">
-          <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/session-publish.md" rel="noreferrer">Session publish guide</a>
-        </p>
-      </div>
+      </details>
     </section>
 
     <div class="workspace" id="workspace">
@@ -78,7 +76,7 @@
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
-          <h2 id="moments-heading">Moments</h2>
+          <h2 id="moments-heading">Timeline</h2>
           <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
@@ -97,6 +95,20 @@
         <ol id="feed" class="feed"></ol>
       </aside>
     </div>
+
+    <section class="session-actions" id="session-actions" hidden aria-label="After recording">
+      <button type="button" class="btn-primary" id="btn-record-again">Record again</button>
+      <details class="session-save">
+        <summary>Save session</summary>
+        <div class="session-save__body">
+          <p class="session-save__lede">Download a JSON snapshot, then publish a named session when you are ready.</p>
+          <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
+          <p class="muted session-save__link">
+            <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/session-publish.md" rel="noreferrer">Session publish guide</a>
+          </p>
+        </div>
+      </details>
+    </section>
   </main>
 
   <footer class="cntxt-foot">
@@ -109,7 +121,7 @@
           <li><a href="https://github.com/marvelus-tech/contxt" rel="noreferrer">GitHub</a></li>
         </ul>
       </nav>
-      <p class="cntxt-foot__note">Live record has no deck until you bake a named session.</p>
+      <p class="cntxt-foot__note">Present mode comes after you publish a named session. See the <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/session-publish.md" rel="noreferrer">session publish guide</a>.</p>
     </div>
   </footer>
 
