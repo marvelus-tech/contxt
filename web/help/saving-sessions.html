@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Saving sessions</title>
+  <meta name="description" content="How CNTXT saves sessions on the web: live record, JSON backup, and when named sessions appear in the hub.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/help/saving-sessions.html">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../../shared.css">
+  <style>
+    .help {
+      width: 100%;
+      max-width: var(--cntxt-measure);
+      margin: 0 auto;
+      padding: 2rem var(--cntxt-gutter) 4rem;
+      box-sizing: border-box;
+    }
+    .help h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .help .lede {
+      margin-top: 0.65rem;
+      color: var(--muted);
+      max-width: 36rem;
+    }
+    .help section {
+      margin-top: 2rem;
+    }
+    .help h2 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      margin-bottom: 0.5rem;
+    }
+    .help p,
+    .help li {
+      color: var(--ink);
+      max-width: 36rem;
+    }
+    .help ul {
+      margin-top: 0.5rem;
+      padding-left: 1.25rem;
+    }
+    .help li + li {
+      margin-top: 0.35rem;
+    }
+    .help .explore {
+      margin-top: 2.5rem;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+    .help .explore ul {
+      list-style: none;
+      padding: 0;
+      margin-top: 0.65rem;
+    }
+    .help .explore li + li {
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#main">Skip to help</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../../">CNTXT</a>
+      <nav aria-label="Help">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../">Sessions</a></li>
+          <li><a class="cntxt-link" href="../1992-debate/">Demo</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main help" id="main">
+    <h1>Saving sessions</h1>
+    <p class="lede">A short guide for anyone using Record on this site. No coding required.</p>
+
+    <section aria-labelledby="live-heading">
+      <h2 id="live-heading">While you record</h2>
+      <p>
+        Live Record keeps your session in this browser tab. Insights and transcript lines stay here until you
+        refresh the page, close the tab, or leave the site. Nothing is sent to a server automatically during
+        live record on this public site.
+      </p>
+    </section>
+
+    <section aria-labelledby="save-heading">
+      <h2 id="save-heading">Save session (JSON download)</h2>
+      <p>
+        When you pause or stop, open <strong>Save session</strong> and choose <strong>Download JSON</strong>.
+        That file is a backup you can store on your computer. It captures the cited topic cards from your
+        recording so you can keep them for your own records.
+      </p>
+    </section>
+
+    <section aria-labelledby="hub-heading">
+      <h2 id="hub-heading">Sessions hub and Present mode</h2>
+      <p>
+        The <a href="../">Sessions hub</a> lists named sessions once they are published on this website, like the
+        1992 debate demo. Each listed session has a workspace you can browse and a <strong>Present</strong> deck for
+        full-screen playback.
+      </p>
+      <p>
+        Present and deck view are only for those published sessions. They are not available during live Record.
+      </p>
+    </section>
+
+    <section class="explore" aria-labelledby="explore-heading">
+      <h2 id="explore-heading">Try it</h2>
+      <ul>
+        <li><a href="../record/">Record</a> a live session (when enabled on this site)</li>
+        <li><a href="../1992-debate/">1992 debate demo</a> to browse a finished session and Present mode</li>
+        <li><a href="../">Sessions hub</a> to see everything listed here</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <nav aria-label="Footer">
+        <ul class="cntxt-foot__nav">
+          <li><a href="../">Sessions</a></li>
+          <li><a href="../1992-debate/">Demo</a></li>
+          <li><a href="../record/">Record</a></li>
+        </ul>
+      </nav>
+      <p class="cntxt-foot__note">CNTXT turns speech into cited topic pages you can browse and present.</p>
+    </div>
+  </footer>
+</body>
+</html>
