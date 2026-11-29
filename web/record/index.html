@@ -25,7 +25,6 @@
       <a class="cntxt-brand" href="../../">CNTXT</a>
       <nav aria-label="Record">
         <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" href="../../">Home</a></li>
           <li><a class="cntxt-link" href="../">Sessions</a></li>
         </ul>
       </nav>
@@ -104,10 +103,10 @@
       <details class="session-save">
         <summary>Save session</summary>
         <div class="session-save__body">
-          <p class="session-save__lede">Download a JSON snapshot, then publish a named session when you are ready.</p>
+          <p class="session-save__lede">Download a JSON file you can keep as a backup of what you recorded in this browser.</p>
           <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
           <p class="muted session-save__link">
-            <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/session-publish.md" rel="noreferrer">Session publish guide</a>
+            <a href="../help/saving-sessions.html">How saving and sessions work</a>
           </p>
         </div>
       </details>
@@ -118,13 +117,12 @@
     <div class="cntxt-foot__inner">
       <nav aria-label="Footer">
         <ul class="cntxt-foot__nav">
-          <li><a href="../../">Home</a></li>
           <li><a href="../">Sessions</a></li>
           <li><a href="../1992-debate/">Demo</a></li>
-          <li><a href="https://github.com/marvelus-tech/contxt" rel="noreferrer">GitHub</a></li>
+          <li><a href="../help/saving-sessions.html">Help</a></li>
         </ul>
       </nav>
-      <p class="cntxt-foot__note">Present mode comes after you publish a named session. See the <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/session-publish.md" rel="noreferrer">session publish guide</a>.</p>
+      <p class="cntxt-foot__note">Present mode is for published sessions in the hub. <a href="../help/saving-sessions.html">How saving works</a></p>
     </div>
   </footer>
 
@@ -149,12 +147,12 @@
     if (!tokenUrl) {
       const status = document.getElementById("mic-status");
       const hint = document.getElementById("mic-hint");
-      status.textContent = "Live speech is not connected on this site yet.";
+      status.textContent = "Live recording is not enabled on this site.";
       hint.hidden = false;
       hint.innerHTML =
-        'Set <code>tokenUrl</code> in <code>mic-config.json</code> to your Worker <code>/api/mic/token</code> after deploy. Until then, open the <a href="../1992-debate/">1992 debate demo</a>. See <a href="https://github.com/marvelus-tech/contxt/blob/main/docs/DEPLOY-MIC.md" rel="noreferrer">DEPLOY-MIC.md</a>.';
+        'Live recording is not enabled on this site yet. Explore the <a href="../1992-debate/">1992 debate demo</a> to see how CNTXT presents a finished session.';
       document.getElementById("btn-mic").disabled = true;
-      document.getElementById("partial").textContent = "Mic unavailable without a speech token.";
+      document.getElementById("partial").textContent = "Live recording is not available here.";
     } else {
       await import("./record.js");
     }
