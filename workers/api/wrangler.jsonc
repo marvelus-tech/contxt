@@ -1,0 +1,36 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "contxt-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  // Replace database_id after: wrangler d1 create contxt-api
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "contxt-api",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Create bucket: wrangler r2 bucket create contxt-snapshots
+  "r2_buckets": [
+    {
+      "binding": "SNAPSHOTS",
+      "bucket_name": "contxt-snapshots"
+    }
+  ],
+  "vars": {
+    "API_ALLOWED_ORIGINS": "https://marvelus-tech.github.io",
+    "GOOGLE_REDIRECT_PATH": "/auth/google/callback",
+    "MAGIC_LINK_TTL_MINUTES": "30",
+    "SESSION_TTL_DAYS": "30",
+    "SNAPSHOT_MAX_BYTES": "2097152"
+  }
+}

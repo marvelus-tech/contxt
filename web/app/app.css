@@ -1,0 +1,78 @@
+.app-main {
+  width: 100%;
+  max-width: var(--cntxt-measure);
+  margin: 0 auto;
+  padding: 2rem var(--cntxt-gutter) 4rem;
+  box-sizing: border-box;
+}
+
+.app-card {
+  margin-top: 1.25rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.app-form label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.app-form input[type="email"],
+.app-form input[type="text"] {
+  width: 100%;
+  max-width: 22rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.session-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0 0;
+}
+
+.session-list li {
+  border-top: 1px solid var(--line);
+  padding: 0.85rem 0;
+}
+
+.session-list a {
+  font-weight: 650;
+}
+
+.session-list .meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+}
+
+.status-banner {
+  margin-top: 1rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.status-banner.is-bad {
+  border-color: #c44;
+}
+
+.legal {
+  max-width: 36rem;
+  color: var(--ink);
+}
+
+.legal h2 {
+  font-size: 1.05rem;
+  margin-top: 1.5rem;
+}

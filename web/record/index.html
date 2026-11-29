@@ -103,8 +103,13 @@
       <details class="session-save">
         <summary>Save session</summary>
         <div class="session-save__body">
-          <p class="session-save__lede">Download a JSON file you can keep as a backup of what you recorded in this browser.</p>
+          <p class="session-save__lede">Save privately to your account (recommended), or download a JSON backup on this device.</p>
+          <button type="button" class="btn-primary" id="btn-save-account">Save to my account</button>
           <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
+          <p class="muted session-save__link">
+            <a href="../../app/sessions.html">My sessions</a> ·
+            <a href="../../app/index.html">Sign in</a>
+          </p>
           <p class="muted session-save__link">
             <a href="../help/saving-sessions.html">How saving and sessions work</a>
           </p>
@@ -141,6 +146,7 @@
     } catch {
       config = { tokenUrl: "" };
     }
+    // api-config.json is read by record-save.js when saving to an account
 
     const tokenUrl = typeof config.tokenUrl === "string" ? config.tokenUrl.trim() : "";
 

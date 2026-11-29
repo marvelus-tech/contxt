@@ -1,0 +1,57 @@
+export type SessionVisibility = "private" | "pending" | "published";
+
+export interface UserRow {
+  id: string;
+  email: string | null;
+  google_sub: string | null;
+  created_at: string;
+}
+
+export interface SessionRow {
+  id: string;
+  user_id: string;
+  title: string;
+  slug: string;
+  visibility: SessionVisibility;
+  r2_key: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface SessionSnapshotPayload {
+  exportedAt?: string;
+  title?: string;
+  pages: unknown[];
+  timeline?: unknown[];
+  meta?: Record<string, unknown>;
+}
+
+/** Minimal bindings for Worker; Cloudflare types attach at deploy time. */
+export interface ApiEnv {
+  DB: {
+    prepare(query: string): {
+      bind(...args: unknown[]): {
+        run(): Promise<unknown>;
+        first<T>(): Promise<T | null>;
+        all<T>(): Promise<{ results?: T[] }>;
+      };
+    };
+  };
+  SNAPSHOTS: {
+    get(key: string): Promise<{ json(): Promise<unknown> } | null>;
+    put(key: string, value: string, opts?: unknown): Promise<void>;
+    delete(key: string): Promise<void>;
+  };
+  SESSION_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  API_ALLOWED_ORIGINS?: string;
+  API_PUBLIC_URL?: string;
+  MAGIC_FROM_EMAIL?: string;
+  GOOGLE_REDIRECT_PATH?: string;
+  MAGIC_LINK_TTL_MINUTES?: string;
+  SESSION_TTL_DAYS?: string;
+  SNAPSHOT_MAX_BYTES?: string;
+}

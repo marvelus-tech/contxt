@@ -29,7 +29,7 @@
     "bake:play": "npm run build && node scripts/bake-play-demo.mjs",
     "bake:session": "npm run build && node scripts/bake-session.mjs",
     "publish:record": "npm run build && node scripts/publish-record-assets.mjs",
-    "mic:serve": "npm run build && node dist/harness/mic-server.js"
+    "publish:app": "npm run build && node scripts/publish-app-assets.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",
