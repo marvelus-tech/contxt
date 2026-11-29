@@ -20,6 +20,12 @@ const HEADLINE_MAX = 56;
 const EMPTY_HERO =
   '<p class="muted">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>';
 
+const EMPTY_HERO_LIVE_NO_FACTS =
+  '<p class="muted">No cited facts on this moment yet. Name a date, person, or number we can verify on Wikipedia.</p>';
+
+const EMPTY_HERO_SKIPPED =
+  '<p class="muted">We could not verify this from Wikipedia. Try a specific date, name, or number.</p>';
+
 function escapeHtml(text) {
   return String(text)
     .replace(/&/g, "&amp;")
@@ -41,12 +47,28 @@ function formatClock(ms) {
   return `${minutes}:${seconds}`;
 }
 
-function insightHeadline(page) {
+function insightHeadline(page, liveMode = false) {
   if (!page) return "Moment";
   const fact = page.facts?.[0]?.text;
   if (fact) return truncate(fact, HEADLINE_MAX);
+  if (liveMode && page.currentClaim) {
+    const quote = truncate(page.currentClaim, HEADLINE_MAX - 2);
+    return `"${quote}"`;
+  }
   if (page.title) return truncate(page.title, HEADLINE_MAX);
   return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
+}
+
+function isPlaceholderSpeaker(speaker) {
+  if (speaker == null || speaker === "") return true;
+  return speaker === "Speaker 0" || speaker === 0 || speaker === "0";
+}
+
+function formatSpeaker(speaker, liveMode) {
+  const raw = String(speaker ?? "").trim();
+  if (!raw) return liveMode ? "" : "Unknown speaker";
+  if (liveMode && isPlaceholderSpeaker(speaker)) return "";
+  return raw;
 }
 
 function normalizeForCompare(text) {
@@ -111,6 +133,7 @@ export function createInsightWorkspace(refs, options = {}) {
   let momentsOpen = false;
   let ready = false;
   let lastSnapshot = null;
+  let autoOpenedMoments = false;
 
   function setMomentsOpen(open) {
     momentsOpen = open;
@@ -133,7 +156,7 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function feedRowLabel(event, page) {
-    if (page) return insightHeadline(page);
+    if (page) return insightHeadline(page, live);
     if (event.claim) {
       const who = event.speaker ? `${event.speaker}: ` : "";
       return truncate(`${who}${event.claim}`, HEADLINE_MAX);
@@ -157,7 +180,7 @@ export function createInsightWorkspace(refs, options = {}) {
       li.dataset.mediaMs = String(event.mediaMs ?? 0);
       li.dataset.refId = event.refId ?? "";
       const badge = TYPE_LABEL[event.type];
-      const speaker = page?.currentSpeaker ?? event.speaker ?? "";
+      const speaker = formatSpeaker(page?.currentSpeaker ?? event.speaker ?? "", live);
       li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
         badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
       }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
@@ -191,9 +214,18 @@ export function createInsightWorkspace(refs, options = {}) {
         <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
       </li>`,
     );
+    const skipped =
+      live &&
+      feedEvents.some(
+        (event) => event.type === "claim-not-checkable" && event.refId === page.id,
+      );
     const factsBlock = facts.length
       ? `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`
-      : `<p class="muted">No cited facts on this moment yet.</p>`;
+      : live
+        ? skipped
+          ? EMPTY_HERO_SKIPPED
+          : EMPTY_HERO_LIVE_NO_FACTS
+        : `<p class="muted">No cited facts on this moment yet.</p>`;
 
     const claims = (page.claims ?? [])
       .slice(0, 12)
@@ -216,9 +248,14 @@ export function createInsightWorkspace(refs, options = {}) {
       ? ""
       : `<a class="btn-primary present-link" href="deck.html#${encodeURIComponent(page.id)}">Present this topic</a>`;
 
+    const speakerLabel = formatSpeaker(page.currentSpeaker, live);
+    const speakerLine = speakerLabel
+      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
+      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+
     detailEl.innerHTML = `
-    <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-    <h3 class="sr-only">${escapeHtml(insightHeadline(page))}</h3>
+    ${speakerLine}
+    <h3 class="sr-only">${escapeHtml(insightHeadline(page, live))}</h3>
     ${factsBlock}
     ${hookBlock}
     ${transcriptBlock}
@@ -305,6 +342,16 @@ export function createInsightWorkspace(refs, options = {}) {
       .reverse()
       .find((event) => event.type === "page-created" || event.type === "page-updated");
     revealWorkspace();
+    const createdCount = (snapshot.timeline ?? []).filter((event) => event.type === "page-created").length;
+    if (
+      live &&
+      !autoOpenedMoments &&
+      createdCount > 0 &&
+      window.matchMedia("(min-width: 821px)").matches
+    ) {
+      autoOpenedMoments = true;
+      setMomentsOpen(true);
+    }
     if (newest?.refId) {
       selectPage(newest.refId, false);
     } else if (pages.length === 0) {

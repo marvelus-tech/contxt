@@ -6,26 +6,41 @@
   box-sizing: border-box;
 }
 
-.mic-strip {
-  margin: 1rem 0 1.25rem;
-  padding: 1rem 1.05rem;
-  border: 1px solid var(--line);
-  background: var(--card);
+.record-layout .session-head {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
 }
 
-.mic-strip__head {
+.session-mission {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  color: var(--ink);
+  max-width: var(--cntxt-measure);
+  line-height: 1.4;
+}
+
+.mic-strip {
+  position: sticky;
+  top: var(--cntxt-top-h, 0);
+  z-index: 4;
+  margin: 0.75rem 0 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 94%, var(--paper));
+  backdrop-filter: blur(6px);
+}
+
+.mic-strip__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.65rem;
+  align-items: center;
+  gap: 0.65rem 1rem;
 }
 
-.mic-strip__head h2 {
-  font-size: 1rem;
-  font-weight: 650;
-  margin: 0;
+.mic-strip__meta {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 .research-pill {
@@ -34,13 +49,16 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
+  margin: 0;
 }
 
 .mic-button {
   font: inherit;
   font-weight: 650;
-  width: 100%;
-  min-height: 3rem;
+  flex: 0 1 auto;
+  min-width: 9.5rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
   border: none;
   background: var(--ink);
   color: var(--paper);
@@ -58,14 +76,18 @@
 
 .mic-status,
 .partial-line {
-  margin-top: 0.65rem;
-  font-size: 0.92rem;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
   color: var(--muted);
   line-height: 1.45;
 }
 
 .mic-status.is-bad {
   color: #8b2e2e;
+}
+
+.partial-line {
+  margin-top: 0.35rem;
 }
 
 .partial-line code {
@@ -75,9 +97,9 @@
 }
 
 .meter {
-  height: 4px;
+  height: 3px;
   background: var(--line);
-  margin-top: 0.5rem;
+  margin-top: 0.35rem;
 }
 
 .meter span {
@@ -88,48 +110,86 @@
   transition: width 0.08s linear;
 }
 
-.heard-block {
-  margin-top: 0.85rem;
+.heard-disclosure {
+  margin-top: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--muted);
 }
 
-.heard-block[hidden] {
+.heard-disclosure[hidden] {
   display: none !important;
 }
 
-.heard-heading {
+.heard-disclosure summary {
   font-family: var(--mono);
   font-size: 0.68rem;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  cursor: pointer;
   color: var(--muted);
-  margin: 0 0 0.35rem;
 }
 
 .transcript-compact {
-  margin: 0;
+  margin: 0.35rem 0 0;
   padding-left: 1.1rem;
-  max-height: 8rem;
+  max-height: 6rem;
   overflow-y: auto;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 
-.export-panel {
-  margin-top: 1rem;
-  padding: 0.85rem 1rem;
-  border: 1px dashed var(--line);
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--line);
+  max-width: var(--cntxt-content-max);
+}
+
+.session-actions[hidden] {
+  display: none !important;
+}
+
+.session-save {
+  flex: 1 1 14rem;
   font-size: 0.9rem;
   color: var(--muted);
 }
 
-.export-panel[hidden] {
-  display: none !important;
+.session-save summary {
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
 }
 
-.export-panel .btn-secondary {
+.session-save__body {
   margin-top: 0.65rem;
+}
+
+.session-save__lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.session-save__link {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.session-save__body .btn-secondary {
+  margin-top: 0.25rem;
 }
 
 .token-hint a {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+@media (min-width: 821px) {
+  .record-layout .browse-btn {
+    display: none;
+  }
 }
