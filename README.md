@@ -155,14 +155,24 @@ npm run eval:research   # offline check on recorded Tavily JSON
 
 ## Play demo bake (Pages)
 
-Bake static artifacts for the interactive debate demo (fixture research, no Tavily):
+Bake static artifacts for the interactive debate demo. Research stays **fixture plus offline keyword context**. That path never calls Tavily (`researchRequests` must be 0 or bake exits).
+
+The play UI opens on a live microphone. Finished sentences become cited topics through the existing pipeline, with Wikipedia citations in the browser. The 1992 debate is one click away and still uses fixture research. File upload stays deferred. `npm run mic:serve` hosts the page and the token route. See [docs/LIVE.md](docs/LIVE.md).
 
 ```bash
 npm run bake:play
-# optional: write into marvelus-tech.github.io checkout
-PAGES_PLAY_DIR=../marvelus-tech.github.io/contxt/play npm run bake:play
+# legacy play folder (redirects to sessions on Pages)
+
+npm run bake:session -- --slug 1992-debate \
+  --title "First 1992 presidential debate (Bush, Clinton, Perot), opening segment" \
+  --fixture samples/debate1992.json \
+  --audio samples/audio/debate1992.opus \
+  --clip samples/debate1992.clip.json \
+  --kind demo
+# writes ../marvelus-tech.github.io/cntxt/sessions/<slug>/ and updates sessions.json
 ```
 
+Canonical session UI is `web/session/`. See [docs/session-publish.md](docs/session-publish.md) and [docs/DEPLOY-MIC.md](docs/DEPLOY-MIC.md).
 ## Claims, types and speaker names (step 3)
 
 - **Speaker naming.**
@@ -175,6 +185,18 @@ PAGES_PLAY_DIR=../marvelus-tech.github.io/contxt/play npm run bake:play
   - Each claim is typed `statistic`, `factual`, `prediction`, `promise` or `opinion`. Only statistic and factual claims are `checkable`, and only checkable claims go to research and pages.
   - Repeats merge across the whole recording. `claims.json` lists each unique claim with every `occurrence` (time, speaker, wording).
 - **Evaluation.** `npm run eval:claims` re-runs naming accuracy and claim metrics on the committed provider output. Results are in [docs/CLAIMS.md](docs/CLAIMS.md).
+
+## Live ingestion (step 5)
+
+Run the pipeline on a wall-clock schedule as segments arrive (not batch replay):
+
+```bash
+npm run live -- --fixture samples/demo.json
+npm run live -- recording.wav --transcriber deepgram-live   # needs DEEPGRAM_API_KEY
+npm run ci:live
+```
+
+See [docs/LIVE.md](docs/LIVE.md) for Deepgram streaming, the browser microphone, fixture timing and API notes.
 
 ## Agent API
 
@@ -199,6 +221,7 @@ See `llms.txt` for the compact command reference.
 npm test
 npm run ci:replay
 npm run ci:debate
+npm run ci:live
 npm run eval:claims
 npm run eval:research
 ```

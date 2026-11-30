@@ -1,0 +1,203 @@
+.record-layout {
+  width: 100%;
+  max-width: var(--cntxt-wide, 72rem);
+  margin: 0 auto;
+  padding: 0 var(--cntxt-gutter) 3rem;
+  box-sizing: border-box;
+}
+
+.record-layout .session-head {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.session-mission {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  color: var(--ink);
+  max-width: var(--cntxt-measure);
+  line-height: 1.4;
+}
+
+.mic-strip {
+  position: sticky;
+  top: calc(var(--cntxt-top-h, 0px) + env(safe-area-inset-top, 0px));
+  z-index: 4;
+  margin: 0.75rem 0 1rem;
+  padding: 0.55rem max(0.75rem, env(safe-area-inset-right, 0px)) 0.55rem
+    max(0.75rem, env(safe-area-inset-left, 0px));
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 94%, var(--paper));
+  backdrop-filter: blur(6px);
+}
+
+.mic-strip__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.mic-strip__meta {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.research-pill {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+
+.mic-button {
+  font: inherit;
+  font-weight: 650;
+  flex: 0 1 auto;
+  min-width: 9.5rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
+  border: none;
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.mic-button[aria-pressed="true"] {
+  background: #2a251f;
+}
+
+.mic-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mic-button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.mic-status,
+.partial-line {
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.mic-status.is-bad {
+  color: #8b2e2e;
+}
+
+.partial-line {
+  margin-top: 0.35rem;
+}
+
+.partial-line code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--ink);
+}
+
+.meter {
+  height: 3px;
+  background: var(--line);
+  margin-top: 0.35rem;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--ink);
+  transition: width 0.08s linear;
+}
+
+.heard-disclosure {
+  margin-top: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.heard-disclosure[hidden] {
+  display: none !important;
+}
+
+.heard-disclosure summary {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.transcript-compact {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+  max-height: 6rem;
+  overflow-y: auto;
+  font-size: 0.86rem;
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 1rem 1rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--card) 88%, var(--paper));
+  max-width: var(--cntxt-content-max);
+}
+
+.session-actions[hidden] {
+  display: none !important;
+}
+
+.session-save {
+  flex: 1 1 14rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.session-save summary {
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.session-save__body {
+  margin-top: 0.65rem;
+}
+
+.session-save__lede {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.session-save__link {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.session-save__body .btn-secondary {
+  margin-top: 0.25rem;
+}
+
+.token-hint a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (min-width: 821px) {
+  .record-layout .browse-btn {
+    display: none;
+  }
+}

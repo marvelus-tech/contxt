@@ -11,6 +11,12 @@ npm run replay -- --fixture samples/demo.json
 Faster fixture:
 npm run replay -- --fixture samples/demo.json --speed 4
 
+Live ingestion (wall-clock chunks, same pipeline):
+npm run live -- --fixture samples/demo.json
+npm run live -- recording.wav --transcriber deepgram-live
+npm run ci:live
+See docs/LIVE.md
+
 Local audio:
 npm run replay -- recording.wav --speed 4 --transcriber whisper
 
@@ -25,8 +31,9 @@ Debate sample with speakers:
 npm run ci:debate   (samples/debate1992.json, 5 named speakers)
 
 Agent API:
-import { runReplay } from "contxt-replay-harness";
+import { runReplay, runLive } from "contxt-replay-harness";
 await runReplay({ inputPath: "samples/demo.json", speed: 4 });
+await runLive({ inputPath: "samples/demo.json", speed: 4 });
 
 Optional runReplay fields:
 transcriber: fixture | whisper | assemblyai | deepgram
@@ -46,6 +53,10 @@ Research (step 4):
 --researcher fixture|web|composite   default fixture
 TAVILY_API_KEY for web/composite Tavily leg; RESEARCH_MAX_FACTS optional (default 5)
 out/<run-id>/research-cache.json caches web results by normalized claim
+Public play demo: npm run bake:play (fixture + samples/research-context.json, 0 Tavily)
+Ingest adapters: preloaded debate, live microphone (short-lived Deepgram grant, browser PCM), file-upload deferred
+Mic server: npm run mic:serve  (GET /api/mic/token, serves web/play)
+Worker: wrangler.jsonc workers/mic (secret DEEPGRAM_API_KEY, never in the page)
 
 Outputs:
 out/<run-id>/claims.json   (unique claims: type, checkable, speaker, speakerConfidence, topicId, occurrences[])
@@ -57,5 +68,6 @@ Checks:
 npm test
 npm run ci:replay
 npm run ci:debate
+npm run ci:live
 npm run eval:claims
 npm run eval:research

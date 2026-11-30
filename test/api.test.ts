@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pickAllowedOrigin, allowedOrigins } from "../pipeline/api/cors.js";
+import {
+  signSessionPayload,
+  verifySessionCookie,
+  parseCookieHeader,
+} from "../pipeline/api/cookies.js";
+import { googleAuthStartUrl } from "../pipeline/api/google-oauth.js";
+import { hashMagicToken, createMagicRawToken } from "../pipeline/api/magic-link.js";
+import { createMemoryRateLimiter, MAGIC_LINK_LIMITS } from "../pipeline/api/rate-limit.js";
+import {
+  assertSessionOwned,
+  canReadSnapshot,
+} from "../pipeline/api/session-policy.js";
+import { slugifyTitle, uniqueSlug } from "../pipeline/api/slug.js";
+import type { SessionRow } from "../pipeline/api/types.js";
+
+test("CORS allows GitHub Pages origin", () => {
+  const allowed = allowedOrigins("");
+  const req = new Request("https://x/", {
+    headers: { origin: "https://marvelus-tech.github.io" },
+  });
+  assert.equal(pickAllowedOrigin(req, allowed), "https://marvelus-tech.github.io");
+});
+
+test("session cookie roundtrip", () => {
+  const secret = "test-secret-at-least-32-chars-long";
+  const token = signSessionPayload(
+    { sid: "ssn_abc", uid: "usr_abc", exp: Math.floor(Date.now() / 1000) + 3600 },
+    secret,
+  );
+  const parsed = verifySessionCookie(token, secret);
+  assert.ok(parsed);
+  assert.equal(parsed!.uid, "usr_abc");
+  assert.equal(verifySessionCookie(token, "wrong"), null);
+});
+
+test("parseCookieHeader reads cntxt_session", () => {
+  const v = parseCookieHeader("foo=1; cntxt_session=abc.def", "cntxt_session");
+  assert.equal(v, "abc.def");
+});
+
+test("magic token hash is stable", () => {
+  const raw = createMagicRawToken();
+  assert.equal(hashMagicToken(raw), hashMagicToken(raw));
+});
+
+test("magic link rate limiter blocks overflow", () => {
+  const limiter = createMemoryRateLimiter(2, MAGIC_LINK_LIMITS.windowMs);
+  const now = 1_000_000;
+  assert.equal(limiter.allow("a", now).allowed, true);
+  assert.equal(limiter.allow("a", now + 1).allowed, true);
+  assert.equal(limiter.allow("a", now + 2).allowed, false);
+});
+
+test("session ownership policy", () => {
+  const row: SessionRow = {
+    id: "ses_1",
+    user_id: "usr_1",
+    title: "t",
+    slug: "t",
+    visibility: "private",
+    r2_key: "k",
+    created_at: "",
+    updated_at: "",
+    deleted_at: null,
+  };
+  assert.equal(assertSessionOwned(row, "usr_1"), true);
+  assert.equal(assertSessionOwned(row, "usr_2"), false);
+  assert.equal(canReadSnapshot(row, "usr_1"), true);
+  row.deleted_at = "x";
+  assert.equal(canReadSnapshot(row, "usr_1"), false);
+});
+
+test("slugify and uniqueSlug", () => {
+  assert.equal(slugifyTitle("Hello World!"), "hello-world");
+  const seen = new Set(["hello-world"]);
+  assert.equal(uniqueSlug("hello-world", seen), "hello-world-2");
+});
+
+test("google auth start url contains client and redirect", () => {
+  const url = new URL(
+    googleAuthStartUrl("cid", "https://api.example.com/cb", "state123"),
+  );
+  assert.equal(url.searchParams.get("client_id"), "cid");
+  assert.equal(url.searchParams.get("redirect_uri"), "https://api.example.com/cb");
+  assert.equal(url.searchParams.get("state"), "state123");
+});

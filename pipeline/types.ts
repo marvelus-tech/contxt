@@ -1,5 +1,7 @@
 export type TranscriberStatus = "ok" | "skipped" | "stub";
 
+export type IngestionMode = "replay" | "live";
+
 export type ResearcherStatus = "ok" | "skipped" | "error";
 
 export interface AudioChunk {
@@ -19,6 +21,13 @@ export interface TranscriptSegment {
   speakerConfidence?: number;
   /** Set for the moderator, whose framing lines are procedural rather than claims. */
   speakerRole?: "moderator";
+}
+
+export interface IngestBatch {
+  index: number;
+  startMs: number;
+  endMs: number;
+  segments: TranscriptSegment[];
 }
 
 export interface Claim {
@@ -44,6 +53,11 @@ export interface Topic {
 export interface Fact {
   text: string;
   sourceUrl?: string | null;
+  sourceTitle?: string;
+  publisher?: string;
+  rating?: string;
+  provider?: "tavily" | "google-fact-check" | string;
+  publishedDate?: string;
 }
 
 export interface Page {
@@ -54,7 +68,12 @@ export interface Page {
   currentSpeaker?: string;
   claimIds: string[];
   claims: PageClaim[];
-  facts: Array<{ text: string; sourceUrl: string }>;
+  facts: Array<
+    {
+      text: string;
+      sourceUrl: string;
+    } & Pick<Fact, "sourceTitle" | "publisher" | "rating" | "provider" | "publishedDate">
+  >;
   createdAtMs: number;
   updatedAtMs: number;
 }
@@ -142,12 +161,16 @@ export interface ClaimToPageMetric {
 
 export interface Scorecard {
   runId: string;
+  /** Wall-clock replay uses speed-scaled chunks; live feeds segments on a timer. */
+  ingestionMode?: IngestionMode;
   transcriber: string;
   transcriberStatus: TranscriberStatus;
   researcher?: string;
   researcherStatus?: ResearcherStatus;
   researchRequests?: number;
   researchCacheHits?: number;
+  claimsResearched?: number;
+  claimsSkippedNonCheckable?: number;
   speed: number;
   chunkMs: number;
   durationMs: number;

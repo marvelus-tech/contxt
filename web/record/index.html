@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Live session</title>
+  <meta name="description" content="Record a live CNTXT session on the web. Finished sentences become cited insights with Wikipedia facts while you speak.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/record/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/record/">
+  <meta property="og:title" content="CNTXT | Live session">
+  <meta property="og:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="CNTXT | Live session">
+  <meta name="twitter:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../../shared.css">
+  <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="record.css">
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#insight-stage">Skip to insights</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../../">CNTXT</a>
+      <nav aria-label="Record">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../">Sessions</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main session-layout record-layout">
+    <div class="session-head">
+      <h1 id="session-title">Live session</h1>
+      <p class="session-mission">Claims you speak become cited cards.</p>
+      <p class="session-meta" id="session-meta">Live · insights appear as you speak</p>
+    </div>
+
+    <section class="mic-strip" aria-label="Live microphone">
+      <div class="mic-strip__row">
+        <button type="button" id="btn-mic" class="mic-button" aria-pressed="false" aria-describedby="mic-status">
+          <span id="mic-label">Start listening</span>
+        </button>
+        <div class="mic-strip__meta">
+          <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
+          <div class="meter" aria-hidden="true"><span id="mic-meter"></span></div>
+          <p id="mic-status" class="mic-status" role="status">Microphone is idle.</p>
+        </div>
+      </div>
+      <p id="mic-hint" class="partial-line token-hint" hidden></p>
+      <p id="partial" class="partial-line" aria-live="polite">Waiting for speech.</p>
+      <p id="heard-live" class="sr-only" aria-live="polite"></p>
+      <details id="heard-details" class="heard-disclosure" hidden>
+        <summary>What you said</summary>
+        <ol id="transcript" class="transcript-compact"></ol>
+      </details>
+    </section>
+
+    <div class="workspace" id="workspace">
+      <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
+        <div class="insight-stage__head">
+          <h2 id="insight-heading" class="sr-only">Current insight</h2>
+          <nav class="carousel-nav" aria-label="Browse moments">
+            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
+            <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
+            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
+          </nav>
+          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
+            Browse moments
+          </button>
+        </div>
+        <article id="topic-detail" class="insight-hero" tabindex="-1">
+          <p class="muted">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
+        </article>
+      </section>
+
+      <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
+        <div class="moments-panel__head">
+          <h2 id="moments-heading">Timeline</h2>
+          <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
+        </div>
+        <p class="moments-peek" id="moments-peek"></p>
+        <div class="moments-panel__tools">
+          <label class="sr-only" for="topic-search">Search moments</label>
+          <input id="topic-search" type="search" placeholder="Search insights or speakers" autocomplete="off">
+          <details class="refine">
+            <summary>Filter timeline</summary>
+            <div class="refine__body filters" role="group" aria-label="Timeline filters">
+              <button type="button" class="chip is-on" data-filter="all">All</button>
+              <button type="button" class="chip" data-filter="page-updated">Updated</button>
+              <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
+            </div>
+          </details>
+        </div>
+        <ol id="feed" class="feed"></ol>
+      </aside>
+    </div>
+
+    <section class="session-actions" id="session-actions" hidden aria-label="After recording">
+      <button type="button" class="btn-primary" id="btn-record-again">Record again</button>
+      <details class="session-save">
+        <summary>Save session</summary>
+        <div class="session-save__body">
+          <p class="session-save__lede">Save privately to your account (recommended), or download a JSON backup on this device.</p>
+          <button type="button" class="btn-primary" id="btn-save-account">Save to my account</button>
+          <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
+          <p class="muted session-save__link">
+            <a href="../../app/sessions.html">My sessions</a> ·
+            <a href="../../app/index.html">Sign in</a>
+          </p>
+          <p class="muted session-save__link">
+            <a href="../help/saving-sessions.html">How saving and sessions work</a>
+          </p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <nav aria-label="Footer">
+        <ul class="cntxt-foot__nav">
+          <li><a href="../">Sessions</a></li>
+          <li><a href="../1992-debate/">Demo</a></li>
+          <li><a href="../help/saving-sessions.html">Help</a></li>
+        </ul>
+      </nav>
+      <p class="cntxt-foot__note">Present mode is for published sessions in the hub. <a href="../help/saving-sessions.html">How saving works</a></p>
+    </div>
+  </footer>
+
+  <script type="module">
+    const params = new URLSearchParams(location.search);
+    const name = params.get("name")?.trim();
+    if (name) {
+      document.getElementById("session-title").textContent = name;
+      document.title = `CNTXT | ${name}`;
+    }
+
+    let config = { tokenUrl: "" };
+    try {
+      const response = await fetch("./mic-config.json", { cache: "no-store" });
+      if (response.ok) config = await response.json();
+    } catch {
+      config = { tokenUrl: "" };
+    }
+    // api-config.json is read by record-save.js when saving to an account
+
+    const tokenUrl = typeof config.tokenUrl === "string" ? config.tokenUrl.trim() : "";
+
+    if (!tokenUrl) {
+      const status = document.getElementById("mic-status");
+      const hint = document.getElementById("mic-hint");
+      status.textContent = "Live recording is not enabled on this site.";
+      hint.hidden = false;
+      hint.innerHTML =
+        'Live recording is not enabled on this site yet. Explore the <a href="../1992-debate/">1992 debate demo</a> to see how CNTXT presents a finished session.';
+      document.getElementById("btn-mic").disabled = true;
+      document.getElementById("partial").textContent = "Live recording is not available here.";
+    } else {
+      await import("./record.js");
+    }
+  </script>
+</body>
+</html>
