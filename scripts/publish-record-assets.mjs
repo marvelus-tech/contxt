@@ -6,7 +6,7 @@
  *   npm run build && node scripts/publish-record-assets.mjs
  *   PAGES_RECORD_DIR=/path/to/marvelus-tech.github.io/cntxt/sessions/record node scripts/publish-record-assets.mjs
  */
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,13 +38,38 @@ const sharedAssets = [
   { src: join(fromLive, "insight-workspace.js"), dest: "insight-workspace.js" },
 ];
 
+/** Keep Pages mic token when repo ships an empty dev placeholder. */
+async function copyRecordAsset(dir, file) {
+  const dest = join(dir, file);
+  const src = join(fromRecord, file);
+  if (file === "mic-config.json" && dir !== staging) {
+    let previousToken = "";
+    try {
+      const prev = JSON.parse(await readFile(dest, "utf8"));
+      previousToken = prev.tokenUrl?.trim() ?? "";
+    } catch {
+      /* no existing Pages config */
+    }
+    await cp(src, dest);
+    if (previousToken) {
+      const next = JSON.parse(await readFile(dest, "utf8"));
+      if (!next.tokenUrl?.trim()) {
+        next.tokenUrl = previousToken;
+        await writeFile(dest, `${JSON.stringify(next, null, 2)}\n`);
+      }
+    }
+    return;
+  }
+  await cp(src, dest);
+}
+
 for (const dir of new Set([staging, outDir])) {
   await mkdir(dir, { recursive: true });
   for (const file of micAssets) {
     await cp(join(fromPlay, file), join(dir, file));
   }
   for (const file of recordAssets) {
-    await cp(join(fromRecord, file), join(dir, file));
+    await copyRecordAsset(dir, file);
   }
   for (const { src, dest } of sharedAssets) {
     await cp(src, join(dir, dest));
