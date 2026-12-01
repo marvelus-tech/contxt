@@ -173,7 +173,6 @@ npm run bake:session -- --slug 1992-debate \
 ```
 
 Canonical session UI is `web/session/`. See [docs/session-publish.md](docs/session-publish.md) and [docs/DEPLOY-MIC.md](docs/DEPLOY-MIC.md).
-
 ## Claims, types and speaker names (step 3)
 
 - **Speaker naming.**
