@@ -98,7 +98,9 @@ export function bindMicrophone(ui) {
     ui.onPhase(notice);
     const listening = next === "live" || next === "connecting" || next === "reconnecting" || next === "requesting-permission";
     ui.button.setAttribute("aria-pressed", listening ? "true" : "false");
-    ui.label.textContent = listening ? "Stop microphone" : "Use microphone";
+    if (ui.manageLabel !== false && ui.label) {
+      ui.label.textContent = listening ? "Stop microphone" : "Use microphone";
+    }
   }
 
   async function publishSegments(segments) {
