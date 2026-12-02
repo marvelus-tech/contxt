@@ -13,12 +13,12 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT | Live session">
   <meta name="twitter:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f4f3f0">
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="record.css">
 </head>
-<body class="cntxt-shell">
+<body class="cntxt-shell record-shell">
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
@@ -26,38 +26,40 @@
       <nav aria-label="Record">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
+          <li>
+            <button type="button" class="cntxt-link text-btn record-timeline-toggle" id="btn-timeline" aria-expanded="false" aria-controls="moments-panel">Timeline</button>
+          </li>
         </ul>
       </nav>
     </div>
   </header>
 
   <main class="cntxt-main session-layout record-layout">
-  <div class="session-head">
+  <div class="session-head session-head--slim">
       <p class="session-breadcrumb">
         <a class="cntxt-link" href="../">Sessions</a>
         <span aria-hidden="true">/</span>
         <span id="session-title" class="session-breadcrumb__current">Live session</span>
       </p>
-      <p class="session-mission">Claims you speak become cited cards.</p>
       <p class="session-meta" id="session-meta">Live · insights appear as you speak</p>
     </div>
 
     <div class="workspace" id="workspace">
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
-        <div class="insight-stage__head">
-          <h2 id="insight-heading" class="sr-only">Current insight</h2>
-          <nav class="carousel-nav" aria-label="Browse moments">
+        <div class="insight-stage__head insight-stage__head--live">
+          <h2 id="insight-heading" class="sr-only">Topic slides</h2>
+          <nav class="carousel-nav carousel-nav--legacy" aria-label="Browse moments" hidden>
             <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
             <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
           </nav>
           <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
-            Browse moments
+            Timeline
           </button>
         </div>
-        <article id="topic-detail" class="insight-hero" tabindex="-1">
-          <p class="muted">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
-        </article>
+        <article id="topic-detail" class="insight-deck" tabindex="-1" aria-live="polite">
+          <p class="muted insight-deck__empty">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
+        </motion.article>
       </section>
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
@@ -82,19 +84,27 @@
       </aside>
     </div>
 
-    <section class="mic-strip" aria-label="Live microphone">
-      <div class="mic-strip__row">
-        <button type="button" id="btn-mic" class="mic-button" aria-pressed="false" aria-describedby="mic-status">
-          <span id="mic-label">Start live session</span>
-        </button>
-        <div class="mic-strip__meta">
+    <section class="record-dock" aria-label="Live microphone">
+      <div class="record-dock__inner">
+        <div class="record-control-wrap">
+          <svg class="record-level-ring" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+            <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
+            <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
+          </svg>
+          <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session" aria-describedby="mic-status">
+            <span class="record-button__idle" aria-hidden="true"></span>
+            <span class="record-button__stop" aria-hidden="true"></span>
+            <span id="mic-label" class="sr-only">Start live session</span>
+          </button>
+        </div>
+        <div class="record-dock__meta">
+          <p class="speech-teaser" id="speech-teaser" aria-live="polite" hidden></p>
           <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
-          <div class="meter" aria-hidden="true"><span id="mic-meter"></span></div>
-          <p id="mic-status" class="mic-status" role="status">Microphone is idle.</p>
+          <p id="mic-status" class="mic-status sr-only" role="status">Microphone is idle.</p>
         </div>
       </div>
       <p id="mic-hint" class="partial-line token-hint" hidden></p>
-      <p id="partial" class="partial-line" aria-live="polite">Waiting for speech.</p>
+      <p id="partial" class="sr-only" aria-live="polite">Waiting for speech.</p>
       <p id="heard-live" class="sr-only" aria-live="polite"></p>
       <details id="heard-details" class="heard-disclosure" hidden>
         <summary>What you said</summary>
@@ -162,7 +172,13 @@
       hint.innerHTML =
         'Live recording is not enabled on this site yet. Explore the <a href="../1992-debate/">1992 debate demo</a> to see how CNTXT presents a finished session.';
       document.getElementById("btn-mic").disabled = true;
-      document.getElementById("partial").textContent = "Live recording is not available here.";
+      const partial = document.getElementById("partial");
+      partial.textContent = "Live recording is not available here.";
+      const teaser = document.getElementById("speech-teaser");
+      if (teaser) {
+        teaser.textContent = "Live recording is not available here.";
+        teaser.hidden = false;
+      }
     } else {
       await import("./record.js");
     }

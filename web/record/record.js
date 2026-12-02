@@ -5,7 +5,7 @@ import { saveSnapshotToAccount } from "./record-save.js";
 const partialEl = document.getElementById("partial");
 const heardLive = document.getElementById("heard-live");
 const transcriptEl = document.getElementById("transcript");
-const meterEl = document.getElementById("mic-meter");
+const levelMeter = document.getElementById("record-level-meter");
 const statusEl = document.getElementById("mic-status");
 const heardDetails = document.getElementById("heard-details");
 const sessionActions = document.getElementById("session-actions");
@@ -15,7 +15,42 @@ const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
 const sessionMeta = document.getElementById("session-meta");
 const workspaceEl = document.getElementById("workspace");
-const micStrip = document.querySelector(".mic-strip");
+const recordDock = document.querySelector(".record-dock");
+const speechTeaser = document.getElementById("speech-teaser");
+
+const TEASER_MAX = 96;
+
+function truncateTeaser(text) {
+  const t = String(text ?? "").trim();
+  if (t.length <= TEASER_MAX) return t;
+  return `${t.slice(0, TEASER_MAX - 1).trimEnd()}…`;
+}
+
+function setSpeechTeaser(text) {
+  const trimmed = String(text ?? "").trim();
+  if (!speechTeaser) return;
+  if (!trimmed || trimmed === "Waiting for speech.") {
+    speechTeaser.hidden = true;
+    speechTeaser.textContent = "";
+    return;
+  }
+  speechTeaser.hidden = false;
+  speechTeaser.textContent = truncateTeaser(trimmed);
+}
+
+function setRecordLabel(pressed, phase) {
+  if (!btnMic) return;
+  if (pressed) {
+    btnMic.setAttribute("aria-label", "Stop live session");
+    micLabel.textContent = "Stop live session";
+  } else if (phase === "live" || phase === "connecting" || phase === "reconnecting") {
+    btnMic.setAttribute("aria-label", "Listening");
+    micLabel.textContent = "Listening";
+  } else {
+    btnMic.setAttribute("aria-label", "Start live session");
+    micLabel.textContent = "Start live session";
+  }
+}
 
 const workspace = createInsightWorkspace(
   {
@@ -28,6 +63,7 @@ const workspace = createInsightWorkspace(
     momentsPanel: document.getElementById("moments-panel"),
     btnBrowse: document.getElementById("btn-browse"),
     btnCloseMoments: document.getElementById("btn-close-moments"),
+    btnTimeline: document.getElementById("btn-timeline"),
     btnPrev: document.getElementById("btn-prev"),
     btnNext: document.getElementById("btn-next"),
     researchNote: document.getElementById("research-note"),
@@ -54,17 +90,10 @@ function setWorkspaceBusy(busy) {
 function updateMicChrome(phase) {
   const listening = listeningPhases.has(phase);
   const live = phase === "live";
-  if (live) {
-    micLabel.textContent = "Stop";
-  } else if (listening) {
-    micLabel.textContent = "Listening";
-  } else if (phase === "stopped") {
-    micLabel.textContent = "Start live session";
-  } else {
-    micLabel.textContent = "Start live session";
-  }
-  micStrip?.classList.toggle("is-live", live);
-  micStrip?.classList.toggle("is-connecting", listening && !live);
+  setRecordLabel(btnMic?.getAttribute("aria-pressed") === "true", phase);
+  if (live) setRecordLabel(true, phase);
+  recordDock?.classList.toggle("is-live", live);
+  recordDock?.classList.toggle("is-connecting", listening && !live);
   if (phase === "live") {
     statusEl.dataset.live = "true";
   } else {
@@ -84,22 +113,28 @@ bindMicrophone({
     }
     statusEl.textContent = message;
     statusEl.classList.toggle("is-bad", failedPhases.has(notice.phase));
-    if (failedPhases.has(notice.phase)) partialEl.textContent = "";
+    if (failedPhases.has(notice.phase)) {
+      setSpeechTeaser("");
+      partialEl.textContent = "";
+    }
     if (notice.phase === "requesting-permission") {
       transcriptEl.replaceChildren();
       heardDetails.hidden = true;
       partialEl.textContent = "Waiting for speech.";
+      setSpeechTeaser("Listening…");
       heardLive.textContent = "";
-      meterEl.style.width = "0%";
+      if (levelMeter) levelMeter.style.strokeDashoffset = "100";
       sessionActions.hidden = true;
       setWorkspaceBusy(true);
     }
     if (notice.phase === "live") {
+      setSpeechTeaser("Listening…");
       setWorkspaceBusy(true);
     }
     if (notice.phase === "stopped") {
       sessionActions.hidden = false;
       partialEl.textContent = "Session paused.";
+      setSpeechTeaser("");
       if (transcriptEl.childElementCount > 0) {
         heardDetails.hidden = false;
       }
@@ -109,10 +144,13 @@ bindMicrophone({
     }
   },
   onPartial(text) {
-    partialEl.textContent = text || "Waiting for speech.";
+    const line = text || "Waiting for speech.";
+    partialEl.textContent = line;
+    setSpeechTeaser(text ? text : "Listening…");
   },
   onFinal(text) {
     partialEl.textContent = "Waiting for speech.";
+    setSpeechTeaser("Listening…");
     heardLive.textContent = text;
     const li = document.createElement("li");
     li.textContent = text;
@@ -120,17 +158,24 @@ bindMicrophone({
     transcriptEl.scrollTop = transcriptEl.scrollHeight;
   },
   onLevel(rms) {
-    const width = Math.max(0, Math.min(100, Math.round(rms * 280)));
-    meterEl.style.width = `${width}%`;
+    if (!levelMeter) return;
+    const level = Math.max(0, Math.min(100, Math.round(rms * 280)));
+    const dash = 100 - level * 0.92;
+    levelMeter.style.strokeDashoffset = String(dash);
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot);
   },
 });
 
+btnMic?.addEventListener("click", () => {
+  const pressed = btnMic.getAttribute("aria-pressed") === "true";
+  setRecordLabel(pressed, pressed ? "live" : "stopped");
+});
+
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
-  micLabel.textContent = "Start live session";
+  setRecordLabel(false, "stopped");
   btnMic?.click();
 });
 

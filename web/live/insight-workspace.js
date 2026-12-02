@@ -157,6 +157,7 @@ export function createInsightWorkspace(refs, options = {}) {
   const btnCloseMoments = refs.btnCloseMoments;
   const btnPrev = refs.btnPrev;
   const btnNext = refs.btnNext;
+  const btnTimeline = refs.btnTimeline ?? null;
   const researchNote = refs.researchNote ?? null;
   const sessionMeta = refs.sessionMeta ?? null;
 
@@ -172,7 +173,6 @@ export function createInsightWorkspace(refs, options = {}) {
   let momentsOpen = false;
   let ready = false;
   let lastSnapshot = null;
-  let autoOpenedMoments = false;
   let lastHeroPageId = null;
   const factCountsByPage = new Map();
   const seenFeedKeys = new Set();
@@ -193,7 +193,10 @@ export function createInsightWorkspace(refs, options = {}) {
     momentsOpen = open;
     workspaceEl?.classList.toggle("moments-open", open);
     btnBrowse?.setAttribute("aria-expanded", String(open));
-    if (window.matchMedia("(max-width: 820px)").matches) {
+    btnTimeline?.setAttribute("aria-expanded", String(open));
+    if (live) {
+      if (momentsPanel) momentsPanel.hidden = !open;
+    } else if (window.matchMedia("(max-width: 820px)").matches) {
       if (momentsPanel) momentsPanel.hidden = !open;
     } else if (momentsPanel) {
       momentsPanel.hidden = false;
@@ -293,6 +296,124 @@ export function createInsightWorkspace(refs, options = {}) {
       });
       feedEl.appendChild(li);
       feedNodes.push(li);
+    }
+  }
+
+  function slideFactsHtml(page, pageId, prevFactCount) {
+    const factsList = page.facts ?? [];
+    const facts = factsList.map((fact, i) => {
+      const animateAttrs =
+        live && i >= prevFactCount ? ` data-animate="enter" style="--stagger:${i - prevFactCount}"` : "";
+      return `<li class="fact-card"${animateAttrs}>
+        <div class="fact-card__head">
+          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
+        </div>
+        <p class="fact-card__text">${escapeHtml(fact.text)}</p>
+        <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
+      </li>`;
+    });
+    const skipped = live && Boolean(skippedClaimEventForPage(page));
+    if (facts.length) {
+      return `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`;
+    }
+    if (live) {
+      return skipped ? skippedHeroCopy(page) : EMPTY_HERO_LIVE_NO_FACTS;
+    }
+    return `<p class="muted">No cited facts on this moment yet.</p>`;
+  }
+
+  function buildSlideFrameHtml(page, prevFactCount = 0) {
+    const pageId = page?.id;
+    const factsBlock = slideFactsHtml(page, pageId, prevFactCount);
+    const hook = spokenHook(page);
+    const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
+    const speakerLabel = formatSpeaker(page.currentSpeaker, live);
+    const speakerLine = speakerLabel
+      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
+      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+  const title = insightHeadline(page, live);
+    return `
+    ${speakerLine}
+    <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
+    ${factsBlock}
+    ${hookBlock}
+  `;
+  }
+
+  function clearDeckEmpty() {
+    if (!detailEl) return;
+    const empty = detailEl.querySelector(".insight-deck__empty");
+    if (empty) empty.remove();
+  }
+
+  function showDeckEmpty() {
+    if (!detailEl || !live) return;
+    if (detailEl.querySelector(".topic-slide")) return;
+    if (!detailEl.querySelector(".insight-deck__empty")) {
+      detailEl.innerHTML = EMPTY_HERO.replace(
+        'class="muted"',
+        'class="muted insight-deck__empty"',
+      );
+    }
+  }
+
+  function upsertSlide(page, { isNew = false } = {}) {
+    if (!detailEl || !page?.id) return;
+    clearDeckEmpty();
+    const pageId = page.id;
+    const prevFactCount = factCountsByPage.get(pageId) ?? 0;
+    const factsList = page.facts ?? [];
+    factCountsByPage.set(pageId, factsList.length);
+    let slide = detailEl.querySelector(`.topic-slide[data-page-id="${CSS.escape(pageId)}"]`);
+    if (!slide) {
+      slide = document.createElement("article");
+      slide.className = "topic-slide";
+      slide.dataset.pageId = pageId;
+      detailEl.appendChild(slide);
+      isNew = true;
+    }
+    const skipped = live && Boolean(skippedClaimEventForPage(page));
+    slide.classList.toggle("insight-hero--skipped", skipped);
+    const frame = document.createElement("div");
+    frame.className = "topic-slide__frame";
+    frame.innerHTML = buildSlideFrameHtml(page, isNew ? 0 : prevFactCount);
+    slide.replaceChildren(frame);
+    if (isNew) {
+      slide.dataset.animate = "enter";
+      markEnterAnimation(slide);
+    }
+    if (live) {
+      for (const card of slide.querySelectorAll(".fact-card[data-animate='enter']")) {
+        markEnterAnimation(card);
+      }
+    }
+  }
+
+  function syncDeckClasses() {
+    if (!detailEl || !live) return;
+    const idx = selectedId ? pageOrder.indexOf(selectedId) : -1;
+    for (const id of pageOrder) {
+      const slide = detailEl.querySelector(`.topic-slide[data-page-id="${CSS.escape(id)}"]`);
+      if (!slide) continue;
+      const slideIdx = pageOrder.indexOf(id);
+      slide.classList.toggle("is-active", id === selectedId);
+      slide.classList.toggle("is-prior", idx >= 0 && slideIdx < idx);
+      slide.classList.remove("is-building");
+      if (id === selectedId) {
+        const page = pageById.get(id);
+        const hasFacts = (page?.facts?.length ?? 0) > 0;
+        const skipped = Boolean(skippedClaimEventForPage(page));
+        if (page && !hasFacts && !skipped) slide.classList.add("is-building");
+      }
+    }
+    const active = detailEl.querySelector(".topic-slide.is-active");
+    if (active) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      active.scrollIntoView({
+        inline: "center",
+        block: "nearest",
+        behavior: reduced ? "auto" : "smooth",
+      });
     }
   }
 
@@ -400,7 +521,13 @@ export function createInsightWorkspace(refs, options = {}) {
   function selectPage(pageId, writeHash = true) {
     if (!pageId || !pageById.has(pageId)) return;
     selectedId = pageId;
-    renderInsightHero(pageById.get(pageId));
+    const page = pageById.get(pageId);
+    if (live) {
+      upsertSlide(page);
+      syncDeckClasses();
+    } else {
+      renderInsightHero(page);
+    }
     for (const node of feedNodes) {
       node.classList.toggle("hot", node.dataset.refId === pageId);
     }
@@ -416,6 +543,11 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function initMomentsPanel() {
+    if (live) {
+      setMomentsOpen(false);
+      if (momentsPanel) momentsPanel.hidden = true;
+      return;
+    }
     const desktop = window.matchMedia("(min-width: 821px)").matches;
     let stored = false;
     try {
@@ -433,7 +565,8 @@ export function createInsightWorkspace(refs, options = {}) {
     renderFeed();
     initMomentsPanel();
     if (!selectedId && pages.length === 0 && detailEl) {
-      detailEl.innerHTML = EMPTY_HERO;
+      if (live) showDeckEmpty();
+      else detailEl.innerHTML = EMPTY_HERO;
     }
     updateCarouselChrome();
   }
@@ -460,23 +593,21 @@ export function createInsightWorkspace(refs, options = {}) {
       .reverse()
       .find((event) => event.type === "page-created" || event.type === "page-updated");
     revealWorkspace();
-    const createdCount = (snapshot.timeline ?? []).filter((event) => event.type === "page-created").length;
-    if (
-      live &&
-      !autoOpenedMoments &&
-      createdCount > 0 &&
-      window.matchMedia("(min-width: 821px)").matches
-    ) {
-      autoOpenedMoments = true;
-      setMomentsOpen(true);
-      if (momentsPanel) markEnterAnimation(momentsPanel);
+    if (live) {
+      for (const page of pages) {
+        const isNew = newest?.refId === page.id && newest?.type === "page-created";
+        upsertSlide(page, { isNew });
+      }
     }
     if (newest?.refId) {
       selectPage(newest.refId, false);
     } else if (pages.length === 0) {
       selectedId = null;
-      renderInsightHero(null);
+      if (live) showDeckEmpty();
+      else renderInsightHero(null);
       updateCarouselChrome();
+    } else if (live) {
+      syncDeckClasses();
     }
     if (researchNote) {
       const lookups = snapshot.researchRequests ?? 0;
@@ -506,7 +637,9 @@ export function createInsightWorkspace(refs, options = {}) {
     });
   }
 
-  btnBrowse?.addEventListener("click", () => setMomentsOpen(!momentsOpen));
+  const toggleMoments = () => setMomentsOpen(!momentsOpen);
+  btnBrowse?.addEventListener("click", toggleMoments);
+  btnTimeline?.addEventListener("click", toggleMoments);
   btnCloseMoments?.addEventListener("click", () => setMomentsOpen(false));
   btnPrev?.addEventListener("click", () => moveTopic(-1));
   btnNext?.addEventListener("click", () => moveTopic(1));
@@ -533,7 +666,8 @@ export function createInsightWorkspace(refs, options = {}) {
   });
 
   if (detailEl && live) {
-    detailEl.innerHTML = EMPTY_HERO;
+    detailEl.classList.add("insight-deck");
+    showDeckEmpty();
   }
 
   return {
