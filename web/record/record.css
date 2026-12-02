@@ -10,26 +10,73 @@
   max-width: none;
   padding-left: 0;
   padding-right: 0;
+  margin-bottom: 0.35rem;
+}
+
+.record-layout .workspace {
+  margin: 0 auto;
+  padding: 0;
+  max-width: none;
+  width: 100%;
+}
+
+.record-layout .insight-stage {
+  padding-top: 0.25rem;
+}
+
+.session-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.session-breadcrumb__current {
+  color: var(--ink);
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-family: var(--body, inherit);
+  font-size: 0.95rem;
 }
 
 .session-mission {
   margin: 0.35rem 0 0;
-  font-size: 0.95rem;
-  color: var(--ink);
+  font-size: 0.88rem;
+  color: var(--muted);
   max-width: var(--cntxt-measure);
   line-height: 1.4;
 }
 
+.session-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+
 .mic-strip {
   position: sticky;
-  top: calc(var(--cntxt-top-h, 0px) + env(safe-area-inset-top, 0px));
+  bottom: 0;
   z-index: 4;
-  margin: 0.75rem 0 1rem;
-  padding: 0.55rem max(0.75rem, env(safe-area-inset-right, 0px)) 0.55rem
-    max(0.75rem, env(safe-area-inset-left, 0px));
+  margin: 0.85rem 0 0;
+  padding: 0.45rem max(0.65rem, env(safe-area-inset-right, 0px)) 0.55rem
+    max(0.65rem, env(safe-area-inset-left, 0px));
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--card) 94%, var(--paper));
   backdrop-filter: blur(6px);
+  transition: padding 0.28s ease-out, box-shadow 0.28s ease-out;
+}
+
+.mic-strip.is-live,
+.mic-strip.is-connecting {
+  padding-top: 0.55rem;
+  padding-bottom: 0.65rem;
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .mic-strip__row {
@@ -57,13 +104,22 @@
   font: inherit;
   font-weight: 650;
   flex: 0 1 auto;
-  min-width: 9.5rem;
-  min-height: 2.5rem;
-  padding: 0.45rem 1rem;
+  min-width: 10.5rem;
+  min-height: 2.65rem;
+  padding: 0.5rem 1.1rem;
   border: none;
   background: var(--ink);
   color: var(--paper);
   cursor: pointer;
+  transition: background 0.22s ease-out, transform 0.22s ease-out;
+}
+
+.mic-strip.is-connecting .mic-button {
+  background: #2a251f;
+}
+
+.mic-strip.is-live .mic-button {
+  background: #1a1714;
 }
 
 .mic-button[aria-pressed="true"] {
@@ -194,6 +250,113 @@
 .token-hint a {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.record-layout .insight-hero .muted:first-child:last-child {
+  animation: record-empty-pulse 2.6s ease-in-out infinite;
+}
+
+.insight-hero.insight-hero--skipped {
+  border-color: #c9a227;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c9a227 35%, transparent);
+}
+
+.record-layout .insight-hero[data-animate="enter"] {
+  animation: record-hero-enter 0.36s ease-out both;
+}
+
+.record-layout .fact-card[data-animate="enter"] {
+  --stagger: 0;
+  animation: record-fact-enter 0.34s ease-out both;
+  animation-delay: calc(0.12s + var(--stagger, 0) * 0.09s);
+}
+
+.record-layout .moments-row[data-animate="enter"] {
+  animation: record-row-enter 0.32s ease-out both;
+}
+
+.record-layout .moments-row[data-flash="true"] {
+  animation: record-row-flash 0.52s ease-out both;
+}
+
+.record-layout .moments-panel[data-animate="enter"] {
+  animation: record-panel-enter 0.38s ease-out both;
+}
+
+@keyframes record-hero-enter {
+  from {
+    opacity: 0.35;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes record-fact-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes record-row-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes record-row-flash {
+  0% {
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes record-panel-enter {
+  from {
+    opacity: 0.65;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes record-empty-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-layout .insight-hero[data-animate="enter"],
+  .record-layout .fact-card[data-animate="enter"],
+  .record-layout .moments-row[data-animate="enter"],
+  .record-layout .moments-row[data-flash="true"],
+  .record-layout .moments-panel[data-animate="enter"],
+  .record-layout .insight-hero .muted:first-child:last-child,
+  .mic-strip {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 @media (min-width: 821px) {

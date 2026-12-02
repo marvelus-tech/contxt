@@ -173,6 +173,21 @@ export function createInsightWorkspace(refs, options = {}) {
   let ready = false;
   let lastSnapshot = null;
   let autoOpenedMoments = false;
+  let lastHeroPageId = null;
+  const factCountsByPage = new Map();
+  const seenFeedKeys = new Set();
+
+  function feedEventKey(event) {
+    return `${event.type}|${event.refId ?? ""}|${event.mediaMs ?? 0}|${String(event.claim ?? "").slice(0, 80)}`;
+  }
+
+  function markEnterAnimation(el) {
+    if (!el || !live) return;
+    el.dataset.animate = "enter";
+    window.setTimeout(() => {
+      delete el.dataset.animate;
+    }, 480);
+  }
 
   function setMomentsOpen(open) {
     momentsOpen = open;
@@ -257,6 +272,17 @@ export function createInsightWorkspace(refs, options = {}) {
       }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
         feedRowLabel(event, page),
       )}</span>`;
+      const key = feedEventKey(event);
+      if (!seenFeedKeys.has(key)) {
+        seenFeedKeys.add(key);
+        if (live) li.dataset.animate = "enter";
+      }
+      if (live && event.refId && event.refId === selectedId) {
+        li.dataset.flash = "true";
+        window.setTimeout(() => {
+          delete li.dataset.flash;
+        }, 520);
+      }
       li.tabIndex = 0;
       li.addEventListener("click", () => selectPage(event.refId, false));
       li.addEventListener("keydown", (e) => {
@@ -273,19 +299,35 @@ export function createInsightWorkspace(refs, options = {}) {
   function renderInsightHero(page) {
     if (!detailEl) return;
     if (!page) {
+      lastHeroPageId = null;
+      detailEl.classList.remove("insight-hero--skipped");
+      delete detailEl.dataset.animate;
       detailEl.innerHTML = EMPTY_HERO;
       return;
     }
-    const facts = (page.facts ?? []).map(
-      (fact, i) => `<li class="fact-card">
+    const pageId = page.id;
+    const heroEnter = live && pageId && pageId !== lastHeroPageId;
+    if (pageId) lastHeroPageId = pageId;
+    const prevFactCount = factCountsByPage.get(pageId) ?? 0;
+    const factsList = page.facts ?? [];
+    factCountsByPage.set(pageId, factsList.length);
+    const facts = factsList.map(
+      (fact, i) => {
+        const animateAttrs =
+          live && i >= prevFactCount
+            ? ` data-animate="enter" style="--stagger:${i - prevFactCount}"`
+            : "";
+        return `<li class="fact-card"${animateAttrs}>
         <div class="fact-card__head">
           <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
         </div>
         <p class="fact-card__text">${escapeHtml(fact.text)}</p>
         <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
-      </li>`,
+      </li>`;
+      },
     );
     const skipped = live && Boolean(skippedClaimEventForPage(page));
+    detailEl.classList.toggle("insight-hero--skipped", skipped);
     const factsBlock = facts.length
       ? `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`
       : live
@@ -331,6 +373,12 @@ export function createInsightWorkspace(refs, options = {}) {
     ${transcriptBlock}
     ${presentBlock}
   `;
+    if (heroEnter) markEnterAnimation(detailEl);
+    if (live) {
+      for (const card of detailEl.querySelectorAll(".fact-card[data-animate='enter']")) {
+        markEnterAnimation(card);
+      }
+    }
   }
 
   function updateCarouselChrome() {
@@ -421,6 +469,7 @@ export function createInsightWorkspace(refs, options = {}) {
     ) {
       autoOpenedMoments = true;
       setMomentsOpen(true);
+      if (momentsPanel) markEnterAnimation(momentsPanel);
     }
     if (newest?.refId) {
       selectPage(newest.refId, false);

@@ -14,6 +14,8 @@ const btnDownload = document.getElementById("btn-download-snapshot");
 const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
 const sessionMeta = document.getElementById("session-meta");
+const workspaceEl = document.getElementById("workspace");
+const micStrip = document.querySelector(".mic-strip");
 
 const workspace = createInsightWorkspace(
   {
@@ -39,15 +41,30 @@ workspace.revealWorkspace();
 const failedPhases = new Set(["denied", "no-device", "insecure", "token-missing", "token-error", "error"]);
 const listeningPhases = new Set(["live", "connecting", "reconnecting", "requesting-permission"]);
 
+function setWorkspaceBusy(busy) {
+  if (!workspaceEl) return;
+  if (busy) {
+    workspaceEl.setAttribute("aria-busy", "true");
+    window.setTimeout(() => workspaceEl.removeAttribute("aria-busy"), 380);
+  } else {
+    workspaceEl.removeAttribute("aria-busy");
+  }
+}
+
 function updateMicChrome(phase) {
   const listening = listeningPhases.has(phase);
-  if (listening) {
-    micLabel.textContent = phase === "live" ? "Stop" : "Stop";
+  const live = phase === "live";
+  if (live) {
+    micLabel.textContent = "Stop";
+  } else if (listening) {
+    micLabel.textContent = "Listening";
   } else if (phase === "stopped") {
-    micLabel.textContent = "Start listening";
+    micLabel.textContent = "Start live session";
   } else {
-    micLabel.textContent = "Start listening";
+    micLabel.textContent = "Start live session";
   }
+  micStrip?.classList.toggle("is-live", live);
+  micStrip?.classList.toggle("is-connecting", listening && !live);
   if (phase === "live") {
     statusEl.dataset.live = "true";
   } else {
@@ -74,6 +91,10 @@ bindMicrophone({
       heardLive.textContent = "";
       meterEl.style.width = "0%";
       sessionActions.hidden = true;
+      setWorkspaceBusy(true);
+    }
+    if (notice.phase === "live") {
+      setWorkspaceBusy(true);
     }
     if (notice.phase === "stopped") {
       sessionActions.hidden = false;
@@ -108,6 +129,7 @@ bindMicrophone({
 
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
+  micLabel.textContent = "Start live session";
   btnMic?.click();
 });
 
