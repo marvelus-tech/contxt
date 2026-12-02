@@ -14,6 +14,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.ok(desc.length >= 100 && desc.length <= 160, `description length ${desc.length}`);
   assert.match(html, /id="workspace"/);
   assert.match(html, /id="insight-stage"/);
+  assert.match(html, /insight-deck/);
+  assert.match(html, /record-dock/);
+  assert.match(html, /record-button/);
+  assert.match(html, /speech-teaser/);
+  assert.match(html, /id="btn-timeline"/);
   assert.match(html, /href="session\.css"/);
   assert.match(html, /id="btn-mic"/);
   assert.match(html, /name="twitter:card"/);
@@ -39,4 +44,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(workspace, /return "You"/);
   assert.match(workspace, /looksLikeTokenTitle/);
   assert.match(workspace, /skip-reason/);
+  assert.match(workspace, /topic-slide/);
+  assert.match(workspace, /upsertSlide/);
+  assert.match(workspace, /insight-deck/);
 });

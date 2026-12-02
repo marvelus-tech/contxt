@@ -33,10 +33,13 @@ const recordAssets = [
   "mic-config.json",
   "mic-config.example.json",
 ];
+const fromWeb = join(root, "web");
 const sharedAssets = [
   { src: join(fromSession, "session.css"), dest: "session.css" },
   { src: join(fromLive, "insight-workspace.js"), dest: "insight-workspace.js" },
+  { src: join(fromWeb, "shared.css"), dest: "../shared.css" },
 ];
+const fontAssets = ["inter-latin-wght-normal.woff2"];
 
 /** Keep Pages mic token when repo ships an empty dev placeholder. */
 async function copyRecordAsset(dir, file) {
@@ -72,7 +75,14 @@ for (const dir of new Set([staging, outDir])) {
     await copyRecordAsset(dir, file);
   }
   for (const { src, dest } of sharedAssets) {
-    await cp(src, join(dir, dest));
+    const destPath = join(dir, dest);
+    await mkdir(dirname(destPath), { recursive: true });
+    await cp(src, destPath);
+  }
+  const fontsDir = join(dirname(dir), "fonts");
+  await mkdir(fontsDir, { recursive: true });
+  for (const file of fontAssets) {
+    await cp(join(fromWeb, "fonts", file), join(fontsDir, file));
   }
 }
 
