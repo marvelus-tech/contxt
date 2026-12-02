@@ -37,9 +37,19 @@ const fromWeb = join(root, "web");
 const sharedAssets = [
   { src: join(fromSession, "session.css"), dest: "session.css" },
   { src: join(fromLive, "insight-workspace.js"), dest: "insight-workspace.js" },
-  { src: join(fromWeb, "shared.css"), dest: "../shared.css" },
 ];
 const fontAssets = ["inter-latin-wght-normal.woff2"];
+const sharedCssSrc = join(fromWeb, "shared.css");
+
+/** Record HTML links ../../shared.css (cntxt root), not sessions/. */
+async function syncCntxtTokens(cntxtRoot) {
+  await mkdir(join(cntxtRoot, "fonts"), { recursive: true });
+  await cp(sharedCssSrc, join(cntxtRoot, "shared.css"));
+  for (const file of fontAssets) {
+    await cp(join(fromWeb, "fonts", file), join(cntxtRoot, "fonts", file));
+  }
+  console.log(`cntxt tokens → ${cntxtRoot}`);
+}
 
 /** Keep Pages mic token when repo ships an empty dev placeholder. */
 async function copyRecordAsset(dir, file) {
@@ -79,11 +89,10 @@ for (const dir of new Set([staging, outDir])) {
     await mkdir(dirname(destPath), { recursive: true });
     await cp(src, destPath);
   }
-  const fontsDir = join(dirname(dir), "fonts");
-  await mkdir(fontsDir, { recursive: true });
-  for (const file of fontAssets) {
-    await cp(join(fromWeb, "fonts", file), join(fontsDir, file));
-  }
+}
+
+if (outDir !== staging) {
+  await syncCntxtTokens(resolve(outDir, "../.."));
 }
 
 const helpTargets = new Set([
