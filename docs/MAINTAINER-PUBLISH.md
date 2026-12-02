@@ -19,3 +19,15 @@ This document is for operators only. Do not link it from public Pages.
 5. Set D1 `visibility = 'published'` for the hosted session row.
 
 Until automation ships, all hub listings are human-reviewed.
+
+## Landing (`cntxt/index.html`)
+
+Source of truth: `web/landing/` in this repo. Sync to github.io:
+
+```bash
+npm run publish:landing
+# or:
+PAGES_CNTXT_DIR=/path/to/marvelus-tech.github.io/cntxt npm run publish:landing
+```
+
+Copies `index.html`, `wave-mask.js`, and `field.js`. Hero stills under `cntxt/assets/hero/` live only on github.io.
