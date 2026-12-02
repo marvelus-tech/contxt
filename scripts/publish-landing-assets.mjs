@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+/**
+ * Copy CNTXT landing page for GitHub Pages (cntxt/index.html + wave scripts).
+ *
+ * Usage:
+ *   npm run publish:landing
+ *   PAGES_CNTXT_DIR=/path/to/marvelus-tech.github.io/cntxt node scripts/publish-landing-assets.mjs
+ */
+import { cp, mkdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const staging = join(root, "export/landing-pages");
+const outDir = process.env.PAGES_CNTXT_DIR
+  ? resolve(process.env.PAGES_CNTXT_DIR)
+  : staging;
+
+const fromLanding = join(root, "web/landing");
+const landingFiles = ["index.html", "wave-mask.js", "field.js"];
+
+for (const dir of new Set([staging, outDir])) {
+  await mkdir(dir, { recursive: true });
+  for (const file of landingFiles) {
+    await cp(join(fromLanding, file), join(dir, file));
+  }
+}
+
+console.log(`publish-landing-assets → ${outDir}`);
+if (outDir === staging) {
+  console.log("Set PAGES_CNTXT_DIR to sync marvelus-tech.github.io/cntxt/");
+  console.log("Hero stills stay in cntxt/assets/hero/ on github.io (not copied by this script).");
+}
