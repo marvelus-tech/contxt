@@ -75,6 +75,7 @@ function updateMicChrome(phase) {
 bindMicrophone({
   button: btnMic,
   label: micLabel,
+  manageLabel: false,
   onPhase(notice) {
     updateMicChrome(notice.phase);
     let message = notice.message;
