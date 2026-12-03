@@ -21,7 +21,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="btn-timeline"/);
   assert.match(html, /Moments in this session/);
   assert.match(html, /record-dock--instrument/);
-  assert.match(html, /id="record-level-bars"/);
+  assert.match(html, /id="record-spectrum"/);
+  assert.match(html, /record-spectrum__cols/);
+  assert.match(html, /record-dock__transport/);
+  assert.doesNotMatch(html, /record-dock__bars/);
+  assert.doesNotMatch(html, /record-level-bars/);
   assert.doesNotMatch(html, />\s*Timeline\s*</);
   assert.match(html, /href="session\.css"/);
   assert.match(html, /id="btn-mic"/);
@@ -32,6 +36,8 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /help\/saving-sessions\.html/);
 
   const recordJs = await readRecord("web/record/record.js");
+  assert.match(recordJs, /initSpectrum/);
+  assert.match(recordJs, /BAND_COUNT\s*=\s*20/);
   assert.match(recordJs, /createInsightWorkspace/);
   assert.match(recordJs, /onSnapshot/);
   assert.match(recordJs, /mode:\s*"live"/);
