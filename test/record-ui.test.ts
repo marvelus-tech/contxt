@@ -23,8 +23,18 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-dock--instrument/);
   assert.match(html, /id="record-spectrum"/);
   assert.match(html, /record-spectrum__cols/);
-  assert.match(html, /record-dock__transport/);
+  assert.match(html, /record-dock__instrument-row/);
+  assert.match(html, /record-dock__footer/);
+  assert.doesNotMatch(html, /record-dock__transport/);
+  assert.match(html, /record-spectrum[\s\S]*record-dock__instrument-row|record-dock__instrument-row[\s\S]*id="record-spectrum"/);
   assert.match(html, /id="heard-now"/);
+  assert.match(html, /record-dock__footer[\s\S]*id="heard-now"/);
+
+  const recordCss = await readRecord("web/record/record.css");
+  assert.match(recordCss, /\.record-button\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--record\)/);
+  assert.match(recordCss, /\.record-button\[aria-pressed="true"\][\s\S]*\.record-button__stop[\s\S]*background:\s*#fff/);
+  assert.doesNotMatch(recordCss, /\.research-pill::before/);
+  assert.doesNotMatch(recordCss, /\.record-dock\.is-live \.record-dock__status\s*\{[^}]*font-size:\s*0/);
   assert.doesNotMatch(html, /record-dock__bars/);
   assert.doesNotMatch(html, /record-level-bars/);
   assert.doesNotMatch(html, />\s*Timeline\s*</);

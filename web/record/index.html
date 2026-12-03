@@ -89,18 +89,7 @@
     </div>
 
     <section class="record-dock record-dock--instrument" aria-label="Live microphone">
-      <div
-        class="record-spectrum record-spectrum--reflect"
-        id="record-spectrum"
-        role="meter"
-        aria-label="Input level"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow="0"
-      >
-        <div class="record-spectrum__cols" id="record-spectrum-cols"></div>
-      </div>
-      <div class="record-dock__transport">
+      <div class="record-dock__instrument-row">
         <div class="record-control-wrap">
           <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
             <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
@@ -112,11 +101,24 @@
             <span id="mic-label" class="sr-only">Start live session</span>
           </button>
         </div>
-        <p id="heard-now" class="heard-now" aria-live="polite" hidden></p>
-        <div class="record-dock__meta">
-          <p id="mic-status" class="mic-status record-dock__status" role="status">Microphone is idle.</p>
-          <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
+        <div
+          class="record-spectrum record-spectrum--reflect"
+          id="record-spectrum"
+          role="meter"
+          aria-label="Input level"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <div class="record-spectrum__cols" id="record-spectrum-cols"></div>
         </div>
+      </div>
+      <div class="record-dock__footer" aria-label="Recording status">
+        <p id="mic-status" class="mic-status record-dock__status" role="status">Microphone is idle.</p>
+        <span class="record-dock__footer-sep" aria-hidden="true">·</span>
+        <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
+        <span class="record-dock__footer-sep heard-now-sep" aria-hidden="true" hidden>·</span>
+        <p id="heard-now" class="heard-now" aria-live="polite" hidden></p>
       </div>
       <p class="speech-teaser speech-teaser--desktop" id="speech-teaser" aria-live="polite" hidden></p>
       <details id="heard-details" class="heard-disclosure heard-disclosure--instrument" hidden>
