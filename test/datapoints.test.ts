@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { extractDatapointsFromFacts } from "../pipeline/datapoints.js";
+
+test("extractDatapointsFromFacts ranks percent and money heroes", () => {
+  const facts = [
+    { text: "The company holds 73% of the regional market." },
+    { text: "Revenue was reported at $4 trillion in nominal terms." },
+    { text: "Penguins live in Antarctica and nearby islands." },
+  ];
+  const points = extractDatapointsFromFacts(facts, { claimType: "statistic" });
+  assert.equal(points.length, 2);
+  assert.match(points[0]!.value, /73/);
+  assert.equal(points[0]!.unit, "%");
+  assert.match(points[1]!.value, /\$/);
+});
+
+test("extractDatapointsFromFacts skips bare years", () => {
+  const facts = [{ text: "The treaty was signed in 1992 after long talks." }];
+  const points = extractDatapointsFromFacts(facts);
+  assert.equal(points.length, 0);
+});
+
+test("extractDatapointsFromFacts caps at two heroes", () => {
+  const facts = [
+    { text: "Output grew 40 percent year over year." },
+    { text: "Installations passed 2 million units." },
+    { text: "Exports rose 18 percent in the last quarter." },
+  ];
+  const points = extractDatapointsFromFacts(facts, { maxHero: 2 });
+  assert.equal(points.length, 2);
+});

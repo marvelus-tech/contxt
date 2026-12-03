@@ -68,4 +68,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(workspace, /topic-slide/);
   assert.match(workspace, /upsertSlide/);
   assert.match(workspace, /insight-deck/);
+  assert.match(workspace, /patchPagePresentation/);
+  assert.match(workspace, /topic-slide__frame--present/);
+
+  assert.match(recordHtml, /data-presentation="v1"/);
+  assert.match(recordCss, /\.topic-slide__hero-stat/);
+  assert.match(recordJs, /topic-presentation\.js/);
+  assert.match(recordJs, /schedulePresentationEnrichment/);
 });

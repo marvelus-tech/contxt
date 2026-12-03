@@ -60,6 +60,24 @@ export interface Fact {
   publishedDate?: string;
 }
 
+export interface Datapoint {
+  value: string;
+  unit?: string;
+  label: string;
+  factIndex: number;
+  prominence: number;
+}
+
+export interface PagePresentation {
+  heroImageUrl?: string;
+  heroImageAlt?: string;
+  heroImageCredit?: string;
+  thumbWidth?: number;
+  thumbHeight?: number;
+  datapoints?: Datapoint[];
+  imageStatus?: "loading" | "ready" | "miss";
+}
+
 export interface Page {
   id: string;
   topicId: string;
@@ -74,6 +92,7 @@ export interface Page {
       sourceUrl: string;
     } & Pick<Fact, "sourceTitle" | "publisher" | "rating" | "provider" | "publishedDate">
   >;
+  presentation?: PagePresentation;
   createdAtMs: number;
   updatedAtMs: number;
 }

@@ -1,6 +1,11 @@
 import { bindMicrophone } from "./mic.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { saveSnapshotToAccount } from "./record-save.js";
+import {
+  enrichPagePresentation,
+  enqueuePageEnrichment,
+  extractDatapointsForPage,
+} from "./topic-presentation.js";
 
 const partialEl = document.getElementById("partial");
 const heardNow = document.getElementById("heard-now");
@@ -191,8 +196,36 @@ const workspace = createInsightWorkspace(
     researchNote: document.getElementById("research-note"),
     sessionMeta,
   },
-  { mode: "live" },
+  { mode: "live", presentation: true },
 );
+
+function schedulePresentationEnrichment(snapshot) {
+  for (const page of snapshot?.pages ?? []) {
+    const factCount = page.facts?.length ?? 0;
+    if (factCount === 0) continue;
+  const hasPresentation =
+      page.presentation?.imageStatus === "ready" ||
+      page.presentation?.imageStatus === "miss";
+    if (hasPresentation && (page.presentation?.datapoints?.length ?? 0) > 0) continue;
+    if (!page.presentation?.datapoints?.length) {
+      workspace.patchPagePresentation(page.id, {
+        datapoints: extractDatapointsForPage(page),
+        imageStatus: page.presentation?.heroImageUrl ? "ready" : "loading",
+      });
+    } else if (!hasPresentation) {
+      workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
+    }
+    enqueuePageEnrichment(page.id, async (signal) => {
+      const presentation = await enrichPagePresentation(page, { signal });
+      workspace.patchPagePresentation(page.id, presentation);
+    }).catch(() => {
+      workspace.patchPagePresentation(page.id, {
+        imageStatus: "miss",
+        datapoints: extractDatapointsForPage(page),
+      });
+    });
+  }
+}
 
 workspace.revealWorkspace();
 
@@ -314,6 +347,7 @@ bindMicrophone({
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
+    schedulePresentationEnrichment(snapshot);
   },
 });
 

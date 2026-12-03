@@ -228,10 +228,15 @@ function spokenHook(page) {
 
 /**
  * @param {Record<string, HTMLElement | null | undefined>} refs
- * @param {{ mode?: 'live' | 'session' }} [options]
+ * @param {{ mode?: 'live' | 'session', presentation?: boolean }} [options]
  */
 export function createInsightWorkspace(refs, options = {}) {
   const live = (options.mode ?? "live") === "live";
+  const presentationEnabled =
+    live &&
+    (options.presentation === true ||
+      refs.detailEl?.dataset.presentation === "v1" ||
+      document.querySelector("#topic-detail")?.dataset.presentation === "v1");
 
   const workspaceEl = refs.workspaceEl;
   const feedEl = refs.feedEl;
@@ -428,8 +433,92 @@ export function createInsightWorkspace(refs, options = {}) {
     return `<p class="muted">No cited facts on this moment yet.</p>`;
   }
 
+  function primarySourceFact(page) {
+    const facts = page?.facts ?? [];
+    return facts[0] ?? null;
+  }
+
+  function supportingLinesHtml(page, presentation) {
+    const facts = page?.facts ?? [];
+    const heroes = new Set((presentation?.datapoints ?? []).map((d) => d.factIndex));
+    const lines = [];
+    facts.forEach((fact, i) => {
+      if (heroes.has(i)) return;
+      const text = truncate(fact.text ?? "", 140);
+      if (text) lines.push(`<li>${escapeHtml(text)}</li>`);
+    });
+    if (!lines.length) return "";
+    return `<ul class="topic-slide__support" aria-label="Supporting context">${lines.slice(0, 2).join("")}</ul>`;
+  }
+
+  function heroStatHtml(datapoint, secondary = false) {
+    if (!datapoint) return "";
+    const cls = secondary
+      ? "topic-slide__hero-stat topic-slide__hero-stat--secondary"
+      : "topic-slide__hero-stat";
+    const unit = datapoint.unit
+      ? `<span class="topic-slide__hero-unit">${escapeHtml(datapoint.unit)}</span>`
+      : "";
+    return `<p class="${cls}" data-animate="enter"><span class="topic-slide__hero-value">${escapeHtml(datapoint.value)}</span>${unit}</p>`;
+  }
+
+  function visualBlockHtml(page, presentation) {
+    const status = presentation?.imageStatus;
+    if (presentation?.heroImageUrl) {
+      const w = presentation.thumbWidth ?? 640;
+      const h = presentation.thumbHeight ?? 480;
+      const alt = escapeHtml(presentation.heroImageAlt ?? page.title ?? "Topic image");
+      const credit = presentation.heroImageCredit
+        ? `<p class="topic-slide__credit">${escapeHtml(presentation.heroImageCredit)}</p>`
+        : "";
+      return `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(presentation.heroImageUrl)}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async">${credit}</div>`;
+    }
+    const loading = status === "loading" || (live && !status && (page.facts?.length ?? 0) > 0);
+    const cls = loading
+      ? "topic-slide__visual topic-slide__visual--placeholder topic-slide__visual--loading"
+      : "topic-slide__visual topic-slide__visual--placeholder";
+    return `<div class="${cls}" aria-hidden="true"></div>`;
+  }
+
+  function buildPresentationSlideHtml(page, prevFactCount = 0) {
+    const presentation = page?.presentation ?? {};
+    const factsList = page?.facts ?? [];
+    const speakerLabel = formatSpeaker(page.currentSpeaker, live);
+    const eyebrow = speakerLabel
+      ? `${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}`
+      : formatClock(page.createdAtMs);
+    const title = insightHeadline(page, live);
+    const heroes = presentation.datapoints ?? [];
+    const insightText =
+      factsList[heroes[0]?.factIndex ?? 0]?.text ?? factsList[0]?.text ?? "";
+    const insightBlock = insightText
+      ? `<p class="topic-slide__insight">${escapeHtml(truncate(insightText, 220))}</p>`
+      : "";
+    const source = primarySourceFact(page);
+    const sourceBlock = source?.sourceUrl
+      ? `<a class="topic-slide__source" href="${escapeHtml(source.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(sourceDomain(source.sourceUrl))}</a>`
+      : "";
+    const legacyFacts = slideFactsHtml(page, page.id, prevFactCount);
+    return `
+    <div class="topic-slide__visual-wrap">${visualBlockHtml(page, presentation)}</div>
+    <div class="topic-slide__body">
+      <p class="topic-slide__eyebrow">${eyebrow}</p>
+      <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
+      ${heroStatHtml(heroes[0], false)}
+      ${heroStatHtml(heroes[1], true)}
+      ${insightBlock}
+      ${supportingLinesHtml(page, presentation)}
+      ${sourceBlock}
+    </div>
+    <div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${legacyFacts}</div>
+  `;
+  }
+
   function buildSlideFrameHtml(page, prevFactCount = 0) {
     const pageId = page?.id;
+    if (live && presentationEnabled && (page?.facts?.length ?? 0) > 0) {
+      return buildPresentationSlideHtml(page, prevFactCount);
+    }
     const factsBlock = slideFactsHtml(page, pageId, prevFactCount);
     const hook = spokenHook(page);
     const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
@@ -437,7 +526,7 @@ export function createInsightWorkspace(refs, options = {}) {
     const speakerLine = speakerLabel
       ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
       : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
-  const title = insightHeadline(page, live);
+    const title = insightHeadline(page, live);
     return `
     ${speakerLine}
     <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
@@ -557,7 +646,11 @@ export function createInsightWorkspace(refs, options = {}) {
     const skipped = live && Boolean(skippedClaimEventForPage(page));
     slide.classList.toggle("insight-hero--skipped", skipped);
     const frame = document.createElement("div");
-    frame.className = "topic-slide__frame";
+    const usePresent =
+      live && presentationEnabled && (factsList.length ?? 0) > 0;
+    frame.className = usePresent
+      ? "topic-slide__frame topic-slide__frame--present"
+      : "topic-slide__frame";
     frame.innerHTML = buildSlideFrameHtml(page, isNew ? 0 : prevFactCount);
     slide.replaceChildren(frame);
     if (isNew) {
@@ -585,7 +678,12 @@ export function createInsightWorkspace(refs, options = {}) {
         const page = pageById.get(id);
         const hasFacts = (page?.facts?.length ?? 0) > 0;
         const skipped = Boolean(skippedClaimEventForPage(page));
+        const imageLoading =
+          presentationEnabled &&
+          hasFacts &&
+          page.presentation?.imageStatus === "loading";
         if (page && !hasFacts && !skipped) slide.classList.add("is-building");
+        else if (imageLoading) slide.classList.add("is-building");
       }
     }
     const active = detailEl.querySelector(".topic-slide.is-active");
@@ -800,6 +898,24 @@ export function createInsightWorkspace(refs, options = {}) {
     return lastSnapshot;
   }
 
+  function patchPagePresentation(pageId, presentation) {
+    const page = pageById.get(pageId);
+    if (!page) return;
+    page.presentation = { ...(page.presentation ?? {}), ...presentation };
+    pageById.set(pageId, page);
+    pages = pages.map((p) => (p.id === pageId ? page : p));
+    if (lastSnapshot?.pages) {
+      lastSnapshot = {
+        ...lastSnapshot,
+        pages: lastSnapshot.pages.map((p) => (p.id === pageId ? page : p)),
+      };
+    }
+    const prevFactCount = factCountsByPage.get(pageId) ?? (page.facts?.length ?? 0);
+    upsertSlide(page, { isNew: false });
+    factCountsByPage.set(pageId, page.facts?.length ?? prevFactCount);
+    if (pageId === selectedId) syncDeckClasses();
+  }
+
   if (searchEl) searchEl.addEventListener("input", () => renderFeed());
 
   for (const chip of document.querySelectorAll("[data-filter]")) {
@@ -853,6 +969,7 @@ export function createInsightWorkspace(refs, options = {}) {
     selectPage,
     moveTopic,
     updateLiveContext,
+    patchPagePresentation,
     deriveLiveStatus: (ctx) =>
       deriveLiveStatus(lastSnapshot, {
         partialText: livePartialText,
