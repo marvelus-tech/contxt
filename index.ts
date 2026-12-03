@@ -24,11 +24,14 @@ export {
 export type { CloudTranscription, TimedWord } from "./pipeline/cloud.js";
 export type { Claim, PageClaim, TranscriptSegment } from "./pipeline/types.js";
 export {
+  buildIntentQuery,
   buildResearchQuery,
   TavilySearchProvider,
   WebResearcher,
   hitsToFacts,
 } from "./pipeline/research.js";
+export { SessionDiscourseBuffer } from "./pipeline/discourse.js";
+export type { DiscourseSnapshot } from "./pipeline/discourse.js";
 export {
   buildCompositeResearchQuery,
   createResearcher,

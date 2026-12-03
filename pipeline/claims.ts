@@ -44,6 +44,7 @@ export interface Classification {
   reason?: DropReason;
   type?: ClaimType;
   checkable: boolean;
+  curiosity?: boolean;
 }
 
 function wordCount(text: string): number {
@@ -66,7 +67,7 @@ export function classifyClaim(text: string, context: { moderator?: boolean } = {
   const curiosityWonder =
     /\b(?:i|we)\s+wonder(?:ing)?\b/i.test(trimmed) ||
     /\bwonder(?:ing)?\s+(?:where|if|whether|how|why|when)\b/i.test(trimmed);
-  if (curiosityWonder) return { keep: true, type: "opinion", checkable: false };
+  if (curiosityWonder) return { keep: true, type: "opinion", checkable: false, curiosity: true };
   // The moderator introduces, frames and hands over; only figures are kept.
   if (context.moderator && !hasStatistic(trimmed)) {
     return { keep: false, reason: "procedural", checkable: false };

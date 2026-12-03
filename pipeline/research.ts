@@ -1,6 +1,9 @@
 import { matchTokens } from "./claims.js";
+import { filterRelevantHits } from "./relevance.js";
 import { isCitedFact } from "./stages.js";
-import type { Claim, Fact, Researcher, Topic } from "./types.js";
+import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
+
+export { filterRelevantHits, scoreHitRelevance } from "./relevance.js";
 
 export type { ResearcherStatus } from "./types.js";
 
@@ -45,45 +48,45 @@ export function researchTokensFromText(text: string): string[] {
   return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
 }
 
-export function buildResearchQuery(claim: Claim, topic: Topic): string {
-  const claimTokens = researchTokensFromText(claim.text);
-  let query = claimTokens.join(" ").trim();
-  if (!query) return "";
-  const title = topic.title.trim();
-  if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
-    const titleTokens = researchTokensFromText(title);
-    if (titleTokens.length) {
-      query = `${query} ${titleTokens.join(" ")}`.trim();
-    }
-  }
-  return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}…` : query;
-}
-
-function normalizeHaystack(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
+function stripCuriosityPrefix(text: string): string {
+  return text
+    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "")
+    .replace(/\?["')\]]?\s*$/i, "")
     .trim();
 }
 
-/** Score whether a search hit matches spoken subject tokens (not homonyms like Wonder). */
-export function scoreHitRelevance(hit: SearchHit, claimText: string): number {
-  const anchors = researchTokensFromText(claimText);
-  if (anchors.length === 0) return 0;
-  const title = (hit.title ?? "").toLowerCase();
-  const hay = normalizeHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
-  if (title.includes("wonder") && !anchors.includes("wonder")) return 0;
-  const hits = anchors.filter((token) => hay.includes(token));
-  return hits.length / anchors.length;
+function meaningfulTokenCount(tokens: string[]): number {
+  return tokens.filter((t) => t.length > 2).length;
 }
 
-export function filterRelevantHits(
-  hits: SearchHit[],
-  claimText: string,
-  minScore = 0.2,
-): SearchHit[] {
-  return hits.filter((hit) => scoreHitRelevance(hit, claimText) >= minScore);
+/** Intent-first Wikipedia query: anchors, stopwords stripped, curiosity prefixes removed. */
+export function buildIntentQuery(
+  claim: Claim,
+  topic: Topic,
+  context?: ResearchContext,
+): string | null {
+  const base = stripCuriosityPrefix(claim.text);
+  let claimTokens = researchTokensFromText(base);
+  if (context?.discourse?.primaryAnchor) {
+    const anchor = context.discourse.primaryAnchor;
+    if (!claimTokens.includes(anchor)) {
+      claimTokens = [anchor, ...claimTokens];
+    }
+  }
+  if (meaningfulTokenCount(claimTokens) < 1) return null;
+  let query = claimTokens.join(" ").trim();
+  const title = topic.title.trim();
+  if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
+    const titleTokens = researchTokensFromText(title);
+    if (titleTokens.length) query = `${query} ${titleTokens.join(" ")}`.trim();
+  }
+  if (meaningfulTokenCount(researchTokensFromText(query)) < 1) return null;
+  return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}…` : query;
+}
+
+/** @deprecated Use buildIntentQuery; kept for tests and legacy callers. */
+export function buildResearchQuery(claim: Claim, topic: Topic, context?: ResearchContext): string {
+  return buildIntentQuery(claim, topic, context) ?? "";
 }
 
 function factTextFromHit(hit: SearchHit): string {
@@ -205,7 +208,7 @@ export class WebResearcher implements Researcher {
     if (this.options.stats) this.options.stats.cacheHits += 1;
   }
 
-  async research(claim: Claim, topic: Topic): Promise<Fact[]> {
+  async research(claim: Claim, topic: Topic, context?: ResearchContext): Promise<Fact[]> {
     await this.ensureCache();
     const key = claim.normalized;
     if (key in this.cache) {
@@ -214,9 +217,9 @@ export class WebResearcher implements Researcher {
     }
     this.recordRequest();
     const maxFacts = this.options.maxFacts ?? 5;
-    const query = buildResearchQuery(claim, topic);
+    const query = buildIntentQuery(claim, topic, context);
     let facts: Fact[] = [];
-    if (!query.trim()) {
+    if (query === null || !query.trim()) {
       this.cache[key] = [];
       this.dirty = true;
       await saveCache(this.options.cachePath, this.cache);
@@ -224,7 +227,7 @@ export class WebResearcher implements Researcher {
     }
     try {
       const hits = await this.options.provider.search(query, maxFacts * 2);
-      const relevant = filterRelevantHits(hits, claim.text);
+      const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
       facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
     } catch {
       facts = [];

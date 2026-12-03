@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | How live research works</title>
+  <meta name="description" content="How CNTXT turns live speech into cited Wikipedia facts: session anchors, intent queries, relevance scoring, and what Record shows while you talk.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/help/live-research.html">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../../shared.css">
+  <style>
+    .help {
+      width: 100%;
+      max-width: var(--cntxt-measure);
+      margin: 0 auto;
+      padding: 2rem var(--cntxt-gutter) 4rem;
+      box-sizing: border-box;
+    }
+    .help h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .help .lede {
+      margin-top: 0.65rem;
+      color: var(--muted);
+      max-width: 40rem;
+    }
+    .help section {
+      margin-top: 2rem;
+    }
+    .help h2 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      margin-bottom: 0.5rem;
+    }
+    .help p,
+    .help li {
+      color: var(--ink);
+      max-width: 40rem;
+      line-height: 1.55;
+    }
+    .help ul {
+      margin-top: 0.5rem;
+      padding-left: 1.25rem;
+    }
+    .help li + li {
+      margin-top: 0.35rem;
+    }
+    .help .explore {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--line);
+    }
+    .help code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+    }
+  </style>
+</head>
+<body class="cntxt-shell">
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../../">CNTXT</a>
+      <nav aria-label="Help">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../">Sessions</a></li>
+          <li><a class="cntxt-link" href="../record/">Record</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main">
+    <article class="help">
+      <h1>How live research works</h1>
+      <p class="lede">
+        CNTXT listens while you speak, pulls out checkable claims, searches Wikipedia from your browser,
+        and shows cited facts on topic slides. This page explains the intent pipeline behind Record.
+      </p>
+
+      <section>
+        <h2>What CNTXT does in one minute</h2>
+        <p>
+          Finished sentences become <strong>claims</strong>. Checkable statistics and factual statements
+          open or update a <strong>topic slide</strong>. The app looks up matching encyclopedia articles,
+          keeps only on-topic hits, and renders fact cards with source links. Questions and casual curiosity
+          do not trigger a misleading search.
+        </p>
+      </section>
+
+      <section>
+        <h2>Why keyword search fails on voice</h2>
+        <p>
+          Speech-to-text is messy. Question marks drop out. Homonyms appear everywhere.
+          The word <em>wonder</em> in “I wonder where…” is not the TV show <em>Wonder Years</em>.
+          Sending the raw transcript to Wikipedia often surfaces unrelated articles with similar keywords.
+          CNTXT treats voice as <strong>discourse</strong>, not a search box.
+        </p>
+      </section>
+
+      <section>
+        <h2>Our stack: discourse, claim, intent query, score, cite</h2>
+        <ol>
+          <li><strong>Session buffer.</strong> Recent finals (about two minutes) build anchors such as <em>penguin</em> from your actual topic.</li>
+          <li><strong>Claim classification.</strong> Greetings, filler, and “I wonder…” curiosity are not researched.</li>
+          <li><strong>Intent query rewrite.</strong> Stopwords and curiosity prefixes are stripped; the session anchor is prepended when needed.</li>
+          <li><strong>Retrieve.</strong> The browser calls the public Wikipedia search API (no Tavily key required on Record).</li>
+          <li><strong>Score.</strong> Hits must overlap your anchors. Titles that only match <em>Wonder</em> when you spoke about penguins are discarded.</li>
+          <li><strong>Cite or skip.</strong> Relevant snippets become fact cards; weak matches never open a junk slide.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>What we skip</h2>
+        <ul>
+          <li>Questions and explicit curiosity (“I wonder where…”).</li>
+          <li>Queries with too little substance after rewrite.</li>
+          <li>Wikipedia hits with no token overlap to your speech or session anchors.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>What you see on Record</h2>
+        <ul>
+          <li><strong>Deck:</strong> topic slides with cited facts or clear “not yet verified” copy.</li>
+          <li><strong>Moments:</strong> a tap-to-jump list of topics from this session.</li>
+          <li><strong>Instrument dock:</strong> a wide bar meter and status while the microphone is live.</li>
+        </ul>
+        <p>
+          Try Record from the <a href="../record/">live session page</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <p>
+          Live research runs in your browser. Wikipedia search requests go to <code>en.wikipedia.org</code>
+          with the rewritten query, not your full audio. Audio is handled by the configured speech provider
+          through a short-lived token. Saving sessions is optional and described on
+          <a href="saving-sessions.html">How saving works</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>What is next</h2>
+        <p>
+          We may add optional server-side relevance scoring for borderline hits, richer entity anchors,
+          and paid research backends for teams. The public Record path will stay Wikipedia-first and
+          citation-focused.
+        </p>
+      </section>
+
+      <section class="explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="../record/">Record a live session</a></li>
+          <li><a href="saving-sessions.html">How saving works</a></li>
+          <li><a href="../1992-debate/">1992 debate demo</a></li>
+          <li><a href="../">Sessions hub</a></li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <nav aria-label="Footer">
+        <ul class="cntxt-foot__nav">
+          <li><a href="../">Sessions</a></li>
+          <li><a href="../record/">Record</a></li>
+          <li><a href="saving-sessions.html">Saving sessions</a></li>
+        </ul>
+      </nav>
+      <p class="cntxt-foot__note">CNTXT turns speech into cited topic pages while you talk.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { isCitedFact, normalizeClaim } from "./stages.js";
-import type { Claim, Fact, Researcher, Topic } from "./types.js";
+import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
 export interface ContextPack {
   id: string;
@@ -49,7 +49,7 @@ export class KeywordContextResearcher implements Researcher {
     });
   }
 
-  async research(claim: Claim, topic?: Topic): Promise<Fact[]> {
+  async research(claim: Claim, topic?: Topic, _context?: ResearchContext): Promise<Fact[]> {
     const hay = haystack(claim, topic);
     const pack = this.spec.packs.find((candidate) => packMatches(hay, candidate));
     const facts = citedOnly(pack?.facts ?? this.spec.fallback);
@@ -63,11 +63,11 @@ export async function createOfflineDemoResearcher(options: {
 }): Promise<Researcher> {
   const context = await KeywordContextResearcher.fromFile(options.contextPath);
   return {
-    async research(claim: Claim, topic: Topic) {
-      const fromFixture = await options.fixture.research(claim, topic);
+    async research(claim: Claim, topic: Topic, ctx?: ResearchContext) {
+      const fromFixture = await options.fixture.research(claim, topic, ctx);
       const cited = citedOnly(fromFixture);
       if (cited.length > 0) return cited;
-      return context.research(claim, topic);
+      return context.research(claim, topic, ctx);
     },
   };
 }
