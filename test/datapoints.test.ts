@@ -21,6 +21,14 @@ test("extractDatapointsFromFacts skips bare years", () => {
   assert.equal(points.length, 0);
 });
 
+test("extractDatapointsFromFacts skips numbers that appear in article titles", () => {
+  const facts = [{ text: "The Northrop P-61 Black Widow was a night fighter." }];
+  const points = extractDatapointsFromFacts(facts, {
+    skipNumbersInTitles: ["Northrop P-61 Black Widow"],
+  });
+  assert.equal(points.length, 0);
+});
+
 test("extractDatapointsFromFacts caps at two heroes", () => {
   const facts = [
     { text: "Output grew 40 percent year over year." },

@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { runReplay } from "../harness/replay.js";
-import { ClaimIndex, classifyClaim } from "../pipeline/claims.js";
+import { ClaimIndex, classifyClaim, rewriteQuestionToClaim } from "../pipeline/claims.js";
+import { extractEntityPhrases } from "../pipeline/entities.js";
+import { HeuristicClaimExtractor } from "../pipeline/stages.js";
 import { assemblyAiToSegments, deepgramToSegments } from "../pipeline/cloud.js";
 import { digitizeNumbers, hasNumber } from "../pipeline/numbers.js";
 import { applySpeakerNames, nameSpeakers } from "../pipeline/speakers.js";
@@ -110,6 +112,38 @@ test("speaker naming on real AssemblyAI and Deepgram output, no names given", as
     const surnames = result.speakers.filter((s) => s.named).map((s) => s.name.split(" ").at(-1)!.toLowerCase());
     assert.deepEqual([...surnames].sort(), [...expected].sort(), file);
   }
+});
+
+test("rewriteQuestionToClaim turns checkable questions into declaratives", () => {
+  const spiders = rewriteQuestionToClaim("Are black widow spiders in the United States?");
+  assert.ok(spiders && !("unresolved" in spiders));
+  assert.match((spiders as { text: string }).text, /black widow spiders are in/i);
+  const poison = rewriteQuestionToClaim("Are they poisonous?", "Black widow spiders");
+  assert.ok(poison && !("unresolved" in poison));
+  assert.match((poison as { text: string }).text, /black widow spiders are poisonous/i);
+  const unresolved = rewriteQuestionToClaim("Are they poisonous?");
+  assert.ok(unresolved && "unresolved" in unresolved);
+});
+
+test("extractEntityPhrases prefers Lake Ontario over loose tokens", () => {
+  const phrases = extractEntityPhrases("Lake Ontario is a tiny lake near Toronto.");
+  assert.ok(phrases.some((p) => /lake ontario/i.test(p)));
+});
+
+test("extractor marks derivedFromQuestion and resolves they", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const first = await extractor.extract(
+    [{ startMs: 0, endMs: 1000, text: "Are black widow spiders in the United States?" }],
+    { mediaTimeMs: 1000 },
+  );
+  assert.equal(first.length, 1);
+  assert.equal(first[0]?.derivedFromQuestion, true);
+  const second = await extractor.extract(
+    [{ startMs: 1000, endMs: 2000, text: "Are they poisonous?" }],
+    { mediaTimeMs: 2000 },
+  );
+  assert.equal(second.length, 1);
+  assert.match(second[0]?.text ?? "", /poisonous/i);
 });
 
 test("replay sends only checkable claims to pages and lists all claims with types", async () => {

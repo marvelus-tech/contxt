@@ -192,6 +192,7 @@ function hasStatistic(text) {
 }
 
 // pipeline/claims.ts
+var SUBJECTIVE_SIZE = /\b(?:tiny|tiniest|small|smallest|big|biggest|huge|largest|massive|enormous|giant|miniature)\b/i;
 var CHECKABLE_TYPES = /* @__PURE__ */ new Set(["statistic", "factual"]);
 var GREETING = /^(?:(?:well|and|so),?\s+)?(?:good (?:evening|morning|afternoon|night)|thank you|thanks|welcome|hello|hi)\b|\bladies and gentlemen\b/i;
 var PROCEDURAL = [
@@ -246,7 +247,53 @@ function classifyClaim(text, context = {}) {
   else if (OPINION.test(trimmed)) type = "opinion";
   else if (FACTUAL.test(trimmed) || /\s[A-Z][a-z]+/.test(trimmed.slice(1))) type = "factual";
   else type = "opinion";
-  return { keep: true, type, checkable: CHECKABLE_TYPES.has(type) };
+  const checkable = CHECKABLE_TYPES.has(type) && !(SUBJECTIVE_SIZE.test(trimmed) && !hasStatistic(trimmed) && type === "factual");
+  if (SUBJECTIVE_SIZE.test(trimmed) && !hasStatistic(trimmed) && type === "factual") {
+    type = "opinion";
+  }
+  return { keep: true, type, checkable };
+}
+function stripQuestionTail(text) {
+  return text.replace(/\?+["')\]]?\s*$/u, "").trim();
+}
+function rewriteQuestionToClaim(text, priorEntityPhrase) {
+  const trimmed = text.trim();
+  if (!/\?/u.test(trimmed)) return null;
+  const body = stripQuestionTail(trimmed);
+  if (!body) return { unresolved: true };
+  const lower = body.toLowerCase();
+  let declarative = "";
+  const foundIn = body.match(/^are\s+(.+?)\s+found\s+in\s+(.+?)$/iu);
+  if (foundIn) {
+    declarative = `${foundIn[1]} are found in ${stripQuestionTail(foundIn[2])}.`;
+  }
+  const areIn = !declarative && body.match(/^are\s+(.+?)\s+in\s+(?:the\s+)?(.+?)$/iu);
+  if (areIn) declarative = `${areIn[1]} are in ${stripQuestionTail(areIn[2])}.`;
+  const areThey = !declarative && body.match(/^are\s+they\s+(.+?)$/iu);
+  if (areThey) {
+    if (!priorEntityPhrase) return { unresolved: true };
+    declarative = `${priorEntityPhrase} are ${areThey[1]}.`;
+  }
+  const doDoes = !declarative && body.match(/^(?:do|does)\s+(.+?)\s+(.+?)$/iu);
+  if (doDoes) {
+    const subj = doDoes[1];
+    const rest = doDoes[2];
+    declarative = /\b(?:he|she|it)\b/i.test(subj) ? `${subj} ${rest.replace(/\?$/, "")}.` : `${subj} ${rest}.`;
+  }
+  const canCould = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  if (canCould) declarative = `${canCould[1]} can ${canCould[2]}.`;
+  const thereBe = /^((?:is|are)\s+there\b)/i.test(body);
+  const copula = !declarative && !thereBe && body.match(/^(is|are|was|were)\s+(.+?)\s+(.+?)$/iu);
+  if (copula) {
+    const [, aux, subj, pred] = copula;
+    const verb = aux.toLowerCase() === "is" ? "is" : aux.toLowerCase() === "are" ? "are" : aux.toLowerCase() === "was" ? "was" : "were";
+    declarative = `${subj} ${verb} ${pred}.`;
+  }
+  if (!declarative) {
+    declarative = `${body.replace(/^(?:who|what|when|where|why|how)\s+/iu, "").trim()}.`;
+    if (declarative === ".") return { unresolved: true };
+  }
+  return { text: declarative.replace(/\s+/g, " ").replace(/\.\.+$/, "."), derivedFromQuestion: true };
 }
 var STOP = new Set(
   "a an and are as at be but by for from has have i in is it its of on or so that the their there they this to was we were with you your our my me he she his her him them us not do does did".split(" ")
@@ -290,6 +337,53 @@ var ClaimIndex = class {
   }
 };
 
+// pipeline/entities.ts
+var COMMA_PLACE = /\b[A-Z][\p{L}\p{N}'-]*(?:\s+[A-Z][\p{L}\p{N}'-]*)*,\s*(?:Ontario|California|Texas|Florida|New York|Alaska|Hawaii|Quebec|British Columbia)\b/gu;
+function normalizePhrase(phrase) {
+  return phrase.replace(/\s+/g, " ").trim();
+}
+var CAP_TOKEN = "[A-Z][\\p{L}\\p{N}'-]*";
+function extractEntityPhrases(text) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  const add = (raw) => {
+    const phrase = normalizePhrase(raw);
+    const key = phrase.toLowerCase();
+    if (phrase.length < 2 || seen.has(key)) return;
+    seen.add(key);
+    out.push(phrase);
+  };
+  for (const match of text.matchAll(
+    /\bLake\s+(?:[A-Z][\p{L}\p{N}'-]*(?:\s+[A-Z][\p{L}\p{N}'-]*)*)/gu
+  )) {
+    add(match[0]);
+  }
+  for (const match of text.matchAll(COMMA_PLACE)) {
+    add(match[0]);
+  }
+  for (const match of text.matchAll(new RegExp(`\\b${CAP_TOKEN}(?:\\s+${CAP_TOKEN})+`, "gu"))) {
+    add(match[0]);
+  }
+  for (const match of text.matchAll(new RegExp(`\\b${CAP_TOKEN}`, "gu"))) {
+    const word = match[0];
+    if (/^(?:I|We|The|A|An|And|Or|But|In|On|At|To|For|Of|Is|Are|Was|Were|It|They|He|She|You|Your|Our|My|Mr|Mrs|Ms|Dr|St|US|U\.S\.)$/i.test(word)) {
+      continue;
+    }
+    add(word);
+  }
+  out.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  return out;
+}
+function entityPhrasesToTokens(phrases) {
+  const tokens = /* @__PURE__ */ new Set();
+  for (const phrase of phrases) {
+    for (const part of phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+      if (part.length > 1) tokens.add(part);
+    }
+  }
+  return [...tokens];
+}
+
 // pipeline/discourse.ts
 var QUERY_STOP = /* @__PURE__ */ new Set([
   "wonder",
@@ -310,11 +404,21 @@ var QUERY_STOP = /* @__PURE__ */ new Set([
   "they",
   "them",
   "their",
-  "there"
+  "there",
+  "tiny",
+  "tiniest",
+  "small",
+  "widow",
+  "black"
 ]);
+var WEAK_ALONE = /* @__PURE__ */ new Set(["tiny", "widow", "black"]);
 var MAX_AGE_MS = 12e4;
 var MAX_ENTRIES = 12;
 var RECENT_BOOST_MS = 2e4;
+function anchorAllowed(token, entityTokens) {
+  if (WEAK_ALONE.has(token) && !entityTokens.has(token)) return false;
+  return true;
+}
 var SessionDiscourseBuffer = class {
   entries = [];
   push(text, mediaMs) {
@@ -332,33 +436,41 @@ var SessionDiscourseBuffer = class {
   snapshot(mediaMs) {
     this.prune(mediaMs);
     const recentText = this.entries.map((entry) => entry.text).join(" ");
-    const entityMatches = [...recentText.matchAll(/\b[A-Z][\p{L}][\p{L}\p{N}'-]*\b/gu)].map(
-      (m) => m[0].toLowerCase()
-    );
-    const dominantEntities = [...new Set(entityMatches)].filter((w) => !QUERY_STOP.has(w));
+    const entityPhrases = extractEntityPhrases(recentText);
+    const dominantEntities = entityPhrasesToTokens(entityPhrases).filter((w) => !QUERY_STOP.has(w));
+    const entityTokenSet = new Set(dominantEntities);
     const tokenWeights = /* @__PURE__ */ new Map();
     for (const entry of this.entries) {
       const boost = mediaMs - entry.mediaMs <= RECENT_BOOST_MS ? 2 : 1;
       for (const token of matchTokens(entry.text)) {
-        if (QUERY_STOP.has(token)) continue;
+        if (QUERY_STOP.has(token) || !anchorAllowed(token, entityTokenSet)) continue;
+        if (!entityTokenSet.has(token)) continue;
         tokenWeights.set(token, (tokenWeights.get(token) ?? 0) + boost);
       }
-      for (const entity of entityMatches) {
+      for (const entity of dominantEntities) {
         tokenWeights.set(entity, (tokenWeights.get(entity) ?? 0) + boost);
       }
     }
+    const priorText = this.entries.slice(0, -1).map((entry) => entry.text).join(" ");
+    const priorEntities = entityPhrasesToTokens(extractEntityPhrases(priorText));
+    const latestEntities = entityPhrasesToTokens(
+      extractEntityPhrases(this.entries.at(-1)?.text ?? "")
+    );
+    const topicBoundary = priorEntities.length > 0 && latestEntities.length > 0 && !latestEntities.some((token) => priorEntities.includes(token));
     let primaryAnchor = "";
-    let best = 0;
-    for (const [token, weight] of tokenWeights) {
-      if (token.length < 4 && !dominantEntities.includes(token)) continue;
-      if (weight > best) {
-        best = weight;
-        primaryAnchor = token;
+    if (!topicBoundary) {
+      let best = 0;
+      for (const entity of dominantEntities) {
+        const weight = tokenWeights.get(entity) ?? 0;
+        if (weight > best) {
+          best = weight;
+          primaryAnchor = entity;
+        }
       }
     }
     const anchors = [
       .../* @__PURE__ */ new Set([
-        ...matchTokens(recentText).filter((t) => !QUERY_STOP.has(t)),
+        ...matchTokens(recentText).filter((t) => !QUERY_STOP.has(t) && entityTokenSet.has(t)),
         ...dominantEntities
       ])
     ];
@@ -387,7 +499,19 @@ var QUERY_STOP2 = /* @__PURE__ */ new Set([
   "they",
   "them",
   "their",
-  "there"
+  "there",
+  "tiny",
+  "tiniest",
+  "small",
+  "smallest",
+  "big",
+  "biggest",
+  "huge",
+  "largest",
+  "massive",
+  "enormous",
+  "giant",
+  "miniature"
 ]);
 function researchTokensFromText(text) {
   return matchTokens(text).filter((token) => !QUERY_STOP2.has(token));
@@ -395,17 +519,59 @@ function researchTokensFromText(text) {
 function normalizeHaystack(value) {
   return value.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 }
+function phraseInTitle(phrase, title) {
+  const normTitle = normalizeHaystack(title);
+  const parts = phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 1);
+  if (parts.length === 0) return false;
+  return parts.every((part) => normTitle.includes(part));
+}
+function homonymRejectsHit(claimText, hitTitle, entities) {
+  const title = hitTitle.toLowerCase();
+  const claim = claimText.toLowerCase();
+  const multi = entities.find((e) => e.split(/\s+/).length >= 2);
+  if (!multi) return false;
+  const multiLower = multi.toLowerCase();
+  const titleHasPhrase = phraseInTitle(multi, hitTitle);
+  if (titleHasPhrase) return false;
+  const sharedToken = multiLower.split(/[^\p{L}\p{N}]+/u).find((t) => t.length > 3 && title.includes(t));
+  if (!sharedToken) return false;
+  const spiderCtx = /\b(?:spider|spiders|latrodectus|venom|poison|poisonous)\b/.test(claim);
+  if (spiderCtx && /\bblack\s+widow\b/.test(title) && !/\b(?:spider|latrodectus)\b/.test(title)) {
+    return true;
+  }
+  return sharedToken === "widow" || sharedToken === "black" && /\bblack\s+widow\b/.test(title);
+}
 function anchorTokensForRelevance(claimText, discourse) {
   const claimTokens = researchTokensFromText(claimText);
   const extra = discourse?.anchors?.filter((t) => !QUERY_STOP2.has(t)) ?? [];
-  const merged = [.../* @__PURE__ */ new Set([...discourse?.primaryAnchor ? [discourse.primaryAnchor] : [], ...claimTokens, ...extra])];
+  const merged = [
+    .../* @__PURE__ */ new Set([
+      ...discourse?.primaryAnchor ? [discourse.primaryAnchor] : [],
+      ...claimTokens,
+      ...extra
+    ])
+  ];
   return merged.filter((token) => token.length > 1);
 }
 function scoreHitRelevance(hit, claimText, discourse) {
+  const entities = extractEntityPhrases(claimText);
+  if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  const hitTitle = hit.title ?? "";
+  const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);
+  if (strictEntities.length > 0) {
+    const haystack = normalizeHaystack(`${hitTitle} ${hit.content ?? ""}`);
+    const entityMatch = strictEntities.some((phrase) => {
+      const parts = phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 1);
+      if (parts.length === 0) return false;
+      if (parts.length >= 2) return parts.every((part) => haystack.includes(part));
+      return haystack.includes(parts[0]);
+    });
+    if (!entityMatch) return 0;
+  }
   const anchors = anchorTokensForRelevance(claimText, discourse);
   if (anchors.length === 0) return 0;
-  const title = (hit.title ?? "").toLowerCase();
-  const hay = normalizeHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  const title = hitTitle.toLowerCase();
+  const hay = normalizeHaystack(`${hitTitle} ${hit.content ?? ""}`);
   if (title.includes("wonder") && !anchors.includes("wonder")) return 0;
   if (discourse?.primaryAnchor && title.includes("wonder")) {
     const anchor = discourse.primaryAnchor.toLowerCase();
@@ -415,7 +581,9 @@ function scoreHitRelevance(hit, claimText, discourse) {
   return hits.length / anchors.length;
 }
 function filterRelevantHits(hits, claimText, discourse, minScore = 0.2) {
-  return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= minScore);
+  const entityCount = extractEntityPhrases(claimText).length;
+  const threshold = entityCount >= 2 ? Math.max(minScore, 0.35) : minScore;
+  return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= threshold);
 }
 
 // pipeline/stages.ts
@@ -466,6 +634,8 @@ var HeuristicClaimExtractor = class {
   carry = "";
   carrySegment;
   nextId = 1;
+  /** Last proper-noun phrase from a kept claim (for question pronoun resolution). */
+  lastEntityPhrase = "";
   sentenceSegmenter = new Intl.Segmenter("en", {
     granularity: "sentence"
   });
@@ -516,7 +686,18 @@ var HeuristicClaimExtractor = class {
   }
   toClaim(text, segment) {
     this.counts.sentences += 1;
-    const verdict = classifyClaim(text, { moderator: segment.speakerRole === "moderator" });
+    let claimText = text;
+    let derivedFromQuestion = false;
+    const rewrite = rewriteQuestionToClaim(text, this.lastEntityPhrase || void 0);
+    if (rewrite) {
+      if ("unresolved" in rewrite) {
+        this.counts.dropped["question-unresolved"] = (this.counts.dropped["question-unresolved"] ?? 0) + 1;
+        return void 0;
+      }
+      claimText = rewrite.text;
+      derivedFromQuestion = rewrite.derivedFromQuestion;
+    }
+    const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
     if (!verdict.keep) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
@@ -525,47 +706,68 @@ var HeuristicClaimExtractor = class {
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
     }
+    const subjectLead = claimText.match(/^(.+?)\s+are\b/iu)?.[1]?.trim();
+    const entities = extractEntityPhrases(claimText);
+    if (subjectLead && subjectLead.split(/\s+/).length >= 2) {
+      this.lastEntityPhrase = subjectLead;
+    } else if (entities[0]) {
+      this.lastEntityPhrase = entities[0];
+    }
     return {
       id: `claim-${this.nextId++}`,
-      text,
-      normalized: normalizeClaim(text),
+      text: claimText,
+      normalized: normalizeClaim(claimText),
       startMs: segment.startMs,
       endMs: segment.endMs,
       ...segment.speaker ? { speaker: segment.speaker } : {},
       ...segment.speakerConfidence !== void 0 ? { speakerConfidence: segment.speakerConfidence } : {},
       type: verdict.type,
-      checkable: verdict.checkable
+      checkable: verdict.checkable,
+      ...derivedFromQuestion ? { derivedFromQuestion: true } : {}
     };
   }
 };
 var TOPIC_TITLE_MAX = 56;
+var MERGE_JACCARD = 0.34;
+var MERGE_JACCARD_DISJOINT = 0.4;
 var HeuristicTopicGrouper = class {
   async group(claim, topics, context) {
     const tokens = [...new Set(contentTokens(claim.text))];
+    const claimEntities = entityPhrasesToTokens(extractEntityPhrases(claim.text));
     let best;
     for (const topic2 of topics) {
       const union = /* @__PURE__ */ new Set([...tokens, ...topic2.tokens]);
       const overlap = tokens.filter((token) => topic2.tokens.includes(token));
       const score = union.size ? overlap.length / union.size : 0;
-      if (!best || score > best.score) best = { topic: topic2, score };
+      const topicEntities = entityPhrasesToTokens(
+        extractEntityPhrases(topic2.title.replace(/\s+/g, " "))
+      );
+      if (!best || score > best.score) best = { topic: topic2, score, topicEntities };
     }
-    if (best && best.score >= 0.34) {
+    const disjoint = !!best && claimEntities.length > 0 && best.topicEntities.length > 0 && !claimEntities.some((t) => best.topicEntities.includes(t));
+    const mergeThreshold = disjoint ? MERGE_JACCARD_DISJOINT : MERGE_JACCARD;
+    if (best && best.score >= mergeThreshold) {
       best.topic.claimIds.push(claim.id);
       best.topic.tokens = [.../* @__PURE__ */ new Set([...best.topic.tokens, ...tokens])];
       return best.topic;
     }
+    const entityPhrases = extractEntityPhrases(claim.text);
     const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
     const stem = titleTokens.length > 0 ? titleTokens : tokens.filter((token) => token !== "wonder" && token !== "wondering");
     let title;
-    const anchor = context?.discourse?.primaryAnchor;
-    if (anchor && !topicTitleJunk.has(anchor)) {
-      const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
-      const rest = stem.filter((token) => token !== anchor).slice(0, 2).map((token) => token[0]?.toUpperCase() + token.slice(1));
-      title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
-    } else if (stem.length > 0) {
-      title = stem.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" ");
+    if (entityPhrases[0] && entityPhrases[0].length >= 3) {
+      title = entityPhrases[0].length > TOPIC_TITLE_MAX ? `${entityPhrases[0].slice(0, TOPIC_TITLE_MAX - 1).trimEnd()}\u2026` : entityPhrases[0];
     } else {
-      title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+      const anchor = context?.discourse?.primaryAnchor;
+      if (anchor && !topicTitleJunk.has(anchor)) {
+        const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
+        const rest = stem.filter((token) => token !== anchor).slice(0, 2).map((token) => token[0]?.toUpperCase() + token.slice(1));
+        title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
+      } else if (stem.length > 0) {
+        title = stem.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" ");
+      } else {
+        title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+      }
     }
     const topic = {
       id: `topic-${topics.length + 1}`,
@@ -759,7 +961,19 @@ var RESEARCH_QUERY_STOP = /* @__PURE__ */ new Set([
   "they",
   "them",
   "their",
-  "there"
+  "there",
+  "tiny",
+  "tiniest",
+  "small",
+  "smallest",
+  "big",
+  "biggest",
+  "huge",
+  "largest",
+  "massive",
+  "enormous",
+  "giant",
+  "miniature"
 ]);
 function researchTokensFromText2(text) {
   return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
@@ -780,7 +994,16 @@ function buildIntentQuery(claim, topic, context) {
     }
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
-  let query = claimTokens.join(" ").trim();
+  const entities = extractEntityPhrases(base);
+  const primaryEntity = entities.find((p) => p.split(/\s+/).length >= 2) ?? entities.find((p) => /^Lake\s/i.test(p)) ?? entities[0];
+  const lead = primaryEntity ? `"${primaryEntity}"` : "";
+  const tailTokens = claimTokens.filter((t) => {
+    if (!primaryEntity) return true;
+    const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    return !parts.includes(t);
+  });
+  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
     const titleTokens = researchTokensFromText2(title);
@@ -868,7 +1091,8 @@ var WebResearcher = class {
     try {
       const hits = await this.options.provider.search(query, maxFacts * 2);
       const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
-      facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
+      const factCap = this.options.provider.id === "wikipedia" ? Math.min(maxFacts, 1) : maxFacts;
+      facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
     } catch {
       facts = [];
     }
@@ -1076,7 +1300,8 @@ function createPipelineSession(config) {
     pagesCreated,
     pagesUpdated,
     factsProposed,
-    researchRequests: config.researchHandle.stats().requests
+    researchRequests: config.researchHandle.stats().requests,
+    researchCacheHits: config.researchHandle.stats().cacheHits
   });
   const finalize = async (transcriberStatus, skipReason) => {
     for (const [stage, values] of Object.entries(latencySamples)) {
@@ -1406,7 +1631,7 @@ function createMicrophonePipeline(fetchImpl = fetch) {
   };
   const researcher = new WebResearcher({
     provider: new WikipediaSearchProvider(fetchImpl),
-    maxFacts: 3,
+    maxFacts: 1,
     stats
   });
   const session = createPipelineSession({

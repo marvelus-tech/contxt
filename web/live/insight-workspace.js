@@ -558,7 +558,7 @@ export function createInsightWorkspace(refs, options = {}) {
       partialText: livePartialText,
       isLive: sessionIsLive,
     });
-    const lookups = snapshot.researchRequests ?? 0;
+    const lookups = (snapshot.researchRequests ?? 0) + (snapshot.researchCacheHits ?? 0);
     const insightCount = (snapshot.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
     const skippedCount = feedEvents.filter((e) => FEED_SKIP_TYPES.has(e.type)).length;
 

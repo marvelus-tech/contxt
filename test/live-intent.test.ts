@@ -84,3 +84,60 @@ test("filterRelevantHits rejects Wonder when discourse anchor is penguin", () =>
   assert.equal(hits.length, 1);
   assert.match(hits[0]?.title ?? "", /Penguin/i);
 });
+
+test("buildIntentQuery quotes Lake Ontario and drops tiny from search", () => {
+  const claim: Claim = {
+    id: "c-lake",
+    text: "Lake Ontario is a tiny lake.",
+    normalized: normalizeClaim("Lake Ontario is a tiny lake."),
+    startMs: 0,
+    endMs: 1000,
+    checkable: true,
+    type: "factual",
+  };
+  const topic: Topic = { id: "t-lake", title: "Lake Ontario", tokens: ["lake", "ontario"], claimIds: [] };
+  const query = buildIntentQuery(claim, topic, {});
+  assert.ok(query);
+  assert.match(query!, /"Lake Ontario"/);
+  assert.doesNotMatch(query!.toLowerCase(), /\btiny\b/);
+});
+
+test("black widow live pipeline avoids aircraft homonym", async () => {
+  const fetchImpl = async () =>
+    new Response(
+      JSON.stringify({
+        query: {
+          search: [
+            { title: "Northrop P-61 Black Widow", snippet: "World War II night fighter." },
+            { title: "Black Widow (Natasha Romanova)", snippet: "Marvel character." },
+            {
+              title: "Latrodectus",
+              snippet: "Widow spiders including species found in the United States.",
+            },
+          ],
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const { session } = createMicrophonePipeline(fetchImpl);
+  assert.equal(session.researchHandle.id, "web:wikipedia");
+  await session.processSegments(
+    [
+      {
+        startMs: 0,
+        endMs: 2000,
+        text: "Are black widow spiders in the United States?",
+      },
+    ],
+    2000,
+  );
+  const snapshot = session.snapshot();
+  const facts = snapshot.pages.flatMap((p) => p.facts);
+  assert.ok(facts.length >= 1);
+  assert.doesNotMatch(facts[0]?.text ?? "", /P-61|Marvel/i);
+  assert.ok(
+    /latrodectus|spider|widow/i.test(
+      `${facts[0]?.text ?? ""} ${facts[0]?.sourceUrl ?? ""}`,
+    ),
+  );
+});

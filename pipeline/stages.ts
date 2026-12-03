@@ -1,4 +1,5 @@
-import { classifyClaim } from "./claims.js";
+import { classifyClaim, rewriteQuestionToClaim } from "./claims.js";
+import { entityPhrasesToTokens, extractEntityPhrases } from "./entities.js";
 import type {
   BuildPageInput,
   BuildPageResult,
@@ -78,6 +79,8 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
   private carry = "";
   private carrySegment: TranscriptSegment | undefined;
   private nextId = 1;
+  /** Last proper-noun phrase from a kept claim (for question pronoun resolution). */
+  private lastEntityPhrase = "";
   private readonly sentenceSegmenter = new Intl.Segmenter("en", {
     granularity: "sentence",
   });
@@ -143,7 +146,19 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
 
   private toClaim(text: string, segment: TranscriptSegment): Claim | undefined {
     this.counts.sentences += 1;
-    const verdict = classifyClaim(text, { moderator: segment.speakerRole === "moderator" });
+    let claimText = text;
+    let derivedFromQuestion = false;
+    const rewrite = rewriteQuestionToClaim(text, this.lastEntityPhrase || undefined);
+    if (rewrite) {
+      if ("unresolved" in rewrite) {
+        this.counts.dropped["question-unresolved"] =
+          (this.counts.dropped["question-unresolved"] ?? 0) + 1;
+        return undefined;
+      }
+      claimText = rewrite.text;
+      derivedFromQuestion = rewrite.derivedFromQuestion;
+    }
+    const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
     if (!verdict.keep) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
@@ -152,10 +167,17 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
     }
+    const subjectLead = claimText.match(/^(.+?)\s+are\b/iu)?.[1]?.trim();
+    const entities = extractEntityPhrases(claimText);
+    if (subjectLead && subjectLead.split(/\s+/).length >= 2) {
+      this.lastEntityPhrase = subjectLead;
+    } else if (entities[0]) {
+      this.lastEntityPhrase = entities[0]!;
+    }
     return {
       id: `claim-${this.nextId++}`,
-      text,
-      normalized: normalizeClaim(text),
+      text: claimText,
+      normalized: normalizeClaim(claimText),
       startMs: segment.startMs,
       endMs: segment.endMs,
       ...(segment.speaker ? { speaker: segment.speaker } : {}),
@@ -164,36 +186,58 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
         : {}),
       type: verdict.type!,
       checkable: verdict.checkable,
+      ...(derivedFromQuestion ? { derivedFromQuestion: true } : {}),
     };
   }
 }
 
 const TOPIC_TITLE_MAX = 56;
 
+const MERGE_JACCARD = 0.34;
+const MERGE_JACCARD_DISJOINT = 0.4;
+
 export class HeuristicTopicGrouper implements TopicGrouper {
   async group(claim: Claim, topics: Topic[], context?: ResearchContext): Promise<Topic> {
     const tokens = [...new Set(contentTokens(claim.text))];
-    let best: { topic: Topic; score: number } | undefined;
+    const claimEntities = entityPhrasesToTokens(extractEntityPhrases(claim.text));
+    let best: { topic: Topic; score: number; topicEntities: string[] } | undefined;
 
     for (const topic of topics) {
       const union = new Set([...tokens, ...topic.tokens]);
       const overlap = tokens.filter((token) => topic.tokens.includes(token));
       const score = union.size ? overlap.length / union.size : 0;
-      if (!best || score > best.score) best = { topic, score };
+      const topicEntities = entityPhrasesToTokens(
+        extractEntityPhrases(topic.title.replace(/\s+/g, " ")),
+      );
+      if (!best || score > best.score) best = { topic, score, topicEntities };
     }
 
-    if (best && best.score >= 0.34) {
+    const disjoint =
+      !!best &&
+      claimEntities.length > 0 &&
+      best.topicEntities.length > 0 &&
+      !claimEntities.some((t) => best!.topicEntities.includes(t));
+    const mergeThreshold = disjoint ? MERGE_JACCARD_DISJOINT : MERGE_JACCARD;
+
+    if (best && best.score >= mergeThreshold) {
       best.topic.claimIds.push(claim.id);
       best.topic.tokens = [...new Set([...best.topic.tokens, ...tokens])];
       return best.topic;
     }
 
+    const entityPhrases = extractEntityPhrases(claim.text);
     const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
     const stem =
       titleTokens.length > 0
         ? titleTokens
         : tokens.filter((token) => token !== "wonder" && token !== "wondering");
     let title: string;
+    if (entityPhrases[0] && entityPhrases[0]!.length >= 3) {
+      title =
+        entityPhrases[0]!.length > TOPIC_TITLE_MAX
+          ? `${entityPhrases[0]!.slice(0, TOPIC_TITLE_MAX - 1).trimEnd()}…`
+          : entityPhrases[0]!;
+    } else {
     const anchor = context?.discourse?.primaryAnchor;
     if (anchor && !topicTitleJunk.has(anchor)) {
       const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
@@ -209,6 +253,7 @@ export class HeuristicTopicGrouper implements TopicGrouper {
         .join(" ");
     } else {
       title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+    }
     }
     const topic: Topic = {
       id: `topic-${topics.length + 1}`,
