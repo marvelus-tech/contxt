@@ -75,16 +75,20 @@ function isRecordLive() {
   return recordDock?.classList.contains("is-live") === true;
 }
 
+const heardNowSep = document.querySelector(".heard-now-sep");
+
 function setHeardNow(text) {
   if (!heardNow) return;
   const trimmed = String(text ?? "").trim();
-  if (!isRecordLive()) {
+  if (!isRecordLive() || !trimmed) {
     heardNow.hidden = true;
     heardNow.textContent = "";
+    if (heardNowSep) heardNowSep.hidden = true;
     return;
   }
   heardNow.hidden = false;
-  heardNow.textContent = trimmed ? truncateTeaser(trimmed) : "Listening…";
+  heardNow.textContent = truncateTeaser(trimmed);
+  if (heardNowSep) heardNowSep.hidden = false;
 }
 
 let lastPartialForWorkspace = "";
@@ -227,7 +231,7 @@ bindMicrophone({
     updateMicChrome(notice.phase);
     let message = notice.message;
     if (notice.phase === "live") {
-      message = "Listening…";
+      message = "Listening";
     }
     statusEl.textContent = message;
     statusEl.classList.toggle("is-bad", failedPhases.has(notice.phase));

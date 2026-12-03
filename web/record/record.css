@@ -2,7 +2,7 @@
   width: 100%;
   max-width: var(--cntxt-wide, 72rem);
   margin: 0 auto;
-  padding: 0 var(--cntxt-gutter) calc(8.25rem + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--cntxt-gutter) calc(6.35rem + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
@@ -43,7 +43,7 @@
 
 .record-layout .insight-stage {
   padding-top: 0.15rem;
-  min-height: calc(100vh - var(--cntxt-top-h) - 9rem);
+  min-height: calc(100vh - var(--cntxt-top-h) - 7.5rem);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -80,7 +80,7 @@
 .record-layout .moments-panel {
   display: none;
   position: fixed;
-  inset: auto 0 calc(8rem + env(safe-area-inset-bottom, 0px)) 0;
+  inset: auto 0 calc(6.25rem + env(safe-area-inset-bottom, 0px)) 0;
   z-index: 15;
   max-height: min(48vh, 24rem);
   border-left: none;
@@ -250,7 +250,7 @@
   --record-seg-dim: rgba(255, 255, 255, 0.14);
   --record-seg-lit: rgba(255, 255, 255, 0.92);
   --record-seg-live: color-mix(in srgb, var(--record) 55%, #fff);
-  --record-spectrum-h: clamp(3rem, 11vw, 4rem);
+  --record-spectrum-h: clamp(2.75rem, 9vw, 4rem);
   padding-left: 0;
   padding-right: 0;
   padding-top: 0;
@@ -258,21 +258,34 @@
   border-top-color: color-mix(in srgb, var(--ink) 18%, var(--line));
 }
 
-.record-spectrum {
-  width: 100%;
+.record-dock__instrument-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: var(--cntxt-content-max);
+  margin: 0 auto;
   padding: 0.45rem var(--cntxt-gutter) 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
+}
+
+.record-spectrum {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  padding: 0.35rem 0.55rem 0.3rem 0.65rem;
   background: var(--record-instrument-bg);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 0.45rem 0.45rem 0;
   position: relative;
 }
 
 .record-spectrum__cols {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: stretch;
   gap: clamp(2px, 0.65vw, 5px);
-  max-width: 28rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   min-height: var(--record-spectrum-h);
   padding-bottom: 2px;
 }
@@ -326,12 +339,10 @@
   content: "";
   pointer-events: none;
   position: absolute;
-  left: var(--cntxt-gutter);
-  right: var(--cntxt-gutter);
+  left: 0.35rem;
+  right: 0.35rem;
   bottom: 0;
   height: calc(var(--record-spectrum-h) * 0.55);
-  margin: 0 auto;
-  max-width: 28rem;
   background: linear-gradient(
     to bottom,
     rgba(255, 255, 255, 0.14) 0%,
@@ -343,31 +354,49 @@
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
 }
 
-.record-dock__transport {
-  max-width: var(--cntxt-content-max);
-  margin: 0 auto;
-  padding: 0.55rem var(--cntxt-gutter) 0;
+.record-dock__footer {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: 0.85rem 1rem;
+  gap: 0.4rem;
+  max-width: var(--cntxt-content-max);
+  margin: 0 auto;
+  padding: 0.35rem var(--cntxt-gutter);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--muted);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, var(--line));
 }
 
-.heard-now {
-  flex: 1 1 6rem;
-  min-width: 0;
+.record-dock__footer > .record-dock__status,
+.record-dock__footer > .research-pill,
+.record-dock__footer > .heard-now {
   margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.35;
-  color: color-mix(in srgb, var(--paper) 72%, var(--muted));
+  flex: 0 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.record-dock.is-live .heard-now {
+.record-dock__footer > .heard-now {
+  flex: 1 1 4rem;
+  font-family: var(--sans);
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
   color: var(--ink);
+}
+
+.record-dock__footer-sep {
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--muted) 75%, var(--line));
+  user-select: none;
+}
+
+.heard-now {
+  margin: 0;
 }
 
 #btn-timeline.has-moments-badge {
@@ -398,15 +427,12 @@
 }
 
 .record-dock__status {
-  margin: 0;
-  font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink);
 }
 
-.record-dock--instrument .research-pill {
-  color: var(--muted);
-  margin: 0.15rem 0 0;
+.record-dock__footer .research-pill {
+  color: inherit;
 }
 
 .speech-teaser--desktop {
@@ -506,39 +532,6 @@
   z-index: 1;
 }
 
-.record-dock__meta {
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: left;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 0.75rem;
-}
-
-.record-dock__meta .research-pill {
-  margin: 0;
-}
-
-.record-dock.is-live .record-dock__status {
-  font-size: 0;
-  line-height: 0;
-  height: 0;
-  overflow: hidden;
-  margin: 0;
-  padding: 0;
-}
-
-.record-dock.is-live .record-dock__meta .research-pill::before {
-  content: "Listening · ";
-  font-family: var(--sans);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink);
-}
-
 .record-control-wrap {
   position: relative;
   width: 4rem;
@@ -596,12 +589,18 @@
   background: var(--ink);
 }
 
+.record-button[aria-pressed="true"] {
+  background: var(--record);
+  border-color: color-mix(in srgb, var(--record) 85%, #000);
+}
+
 .record-button[aria-pressed="true"] .record-button__idle {
   display: none;
 }
 
 .record-button[aria-pressed="true"] .record-button__stop {
   display: block;
+  background: #fff;
 }
 
 .record-dock.is-live .record-button {
