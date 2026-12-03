@@ -45,6 +45,7 @@ test("penguin live pipeline does not surface Wonder homonym Wikipedia hits", asy
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const { session } = createMicrophonePipeline(fetchImpl);
+  assert.ok(session.researchHandle.id.startsWith("web:"));
   await session.processSegments(
     [
       { startMs: 0, endMs: 2400, text: "Penguins are an interesting species." },

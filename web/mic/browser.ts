@@ -54,7 +54,7 @@ export function createMicrophonePipeline(fetchImpl: typeof fetch = fetch) {
     transcriberId: "deepgram-browser",
     persist: false,
     researchHandle: {
-      id: "wikipedia",
+      id: researcher.id,
       researcher,
       async status() {
         return { status: "ok" as const };
