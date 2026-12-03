@@ -5,12 +5,16 @@ const FEED_TYPES = new Set([
   "page-updated",
   "claim-not-checkable",
   "duplicate-merged",
+  "research-no-relevant-hit",
+  "research-skipped-empty-query",
 ]);
 
 const TYPE_LABEL = {
   "page-updated": "Updated",
   "claim-not-checkable": "Skipped",
   "duplicate-merged": "Merged",
+  "research-no-relevant-hit": "No match",
+  "research-skipped-empty-query": "No query",
 };
 
 const SHEET_KEY = "cntxt_moments_open_v1";
@@ -25,6 +29,81 @@ const EMPTY_HERO_LIVE_NO_FACTS =
 
 const EMPTY_HERO_SKIPPED =
   '<p class="muted">We could not verify this from Wikipedia. Try a specific date, name, or number.</p>';
+
+const EMPTY_HERO_WAITING =
+  '<p class="muted insight-deck__empty">Finish the sentence (name, date, or number).</p>';
+
+const FEED_SKIP_TYPES = new Set([
+  "claim-not-checkable",
+  "research-no-relevant-hit",
+  "research-skipped-empty-query",
+]);
+
+function latestTimelineEvent(timeline, types) {
+  const want = new Set(types);
+  for (let i = timeline.length - 1; i >= 0; i -= 1) {
+    const event = timeline[i];
+    if (want.has(event.type)) return event;
+  }
+  return null;
+}
+
+/** @param {{ pages?: unknown[], timeline?: { type: string, mediaMs?: number, detail?: string, message?: string }[] } | null | undefined} snapshot */
+export function deriveLiveStatus(snapshot, ctx = {}) {
+  const isLive = Boolean(ctx.isLive);
+  if (!isLive) return { state: "idle" };
+
+  const pages = snapshot?.pages ?? [];
+  const timeline = snapshot?.timeline ?? [];
+  const partial = String(ctx.partialText ?? "").trim();
+  const withFacts = pages.filter((p) => (p.facts?.length ?? 0) > 0);
+  if (withFacts.length > 0) return { state: "insight" };
+
+  const skipped = latestTimelineEvent(timeline, ["claim-not-checkable"]);
+  const noMatch = latestTimelineEvent(timeline, [
+    "research-no-relevant-hit",
+    "research-skipped-empty-query",
+  ]);
+  const skippedMs = skipped?.mediaMs ?? -1;
+  const noMatchMs = noMatch?.mediaMs ?? -1;
+
+  if (skipped && skippedMs >= noMatchMs) {
+    return { state: "skipped", detail: String(skipped.detail ?? skipped.message ?? "").trim() };
+  }
+  if (noMatch) return { state: "noMatch" };
+  if (partial) return { state: "hearing", partial };
+
+  const feedish = timeline.some((e) => FEED_TYPES.has(e.type));
+  if (pages.length === 0 && !feedish && !partial) return { state: "waitingSentence" };
+  return { state: "waitingSentence" };
+}
+
+function deckEmptyHtml(status) {
+  const wrap = (inner) => inner.replace('class="muted"', 'class="muted insight-deck__empty"');
+  switch (status.state) {
+    case "hearing": {
+      const quote = escapeHtml(truncate(status.partial ?? "", HOOK_MAX));
+      return `<p class="muted insight-deck__empty">Hearing you…</p>${
+        quote ? `<p class="muted insight-deck__partial">${quote}</p>` : ""
+      }`;
+    }
+    case "waitingSentence":
+      return EMPTY_HERO_WAITING;
+    case "skipped": {
+      const base = wrap(EMPTY_HERO_SKIPPED);
+      if (status.detail && status.detail !== "not checkable") {
+        return `${base}<p class="muted skip-reason">${escapeHtml(status.detail)}</p>`;
+      }
+      return base;
+    }
+    case "noMatch":
+      return wrap(EMPTY_HERO_SKIPPED);
+    case "idle":
+      return wrap(EMPTY_HERO);
+    default:
+      return wrap(EMPTY_HERO_LIVE_NO_FACTS);
+  }
+}
 
 function escapeHtml(text) {
   return String(text)
@@ -181,6 +260,8 @@ export function createInsightWorkspace(refs, options = {}) {
   let momentsOpen = false;
   let ready = false;
   let lastSnapshot = null;
+  let livePartialText = "";
+  let sessionIsLive = live;
   let lastHeroPageId = null;
   const factCountsByPage = new Map();
   const seenFeedKeys = new Set();
@@ -214,6 +295,7 @@ export function createInsightWorkspace(refs, options = {}) {
     } catch {
       /* ignore */
     }
+    if (live) refreshLiveChrome();
   }
 
   function eventMatchesFilter(event) {
@@ -373,12 +455,88 @@ export function createInsightWorkspace(refs, options = {}) {
   function showDeckEmpty() {
     if (!detailEl || !live) return;
     if (detailEl.querySelector(".topic-slide")) return;
-    if (!detailEl.querySelector(".insight-deck__empty")) {
-      detailEl.innerHTML = EMPTY_HERO.replace(
-        'class="muted"',
-        'class="muted insight-deck__empty"',
-      );
+    const status = deriveLiveStatus(lastSnapshot, {
+      partialText: livePartialText,
+      isLive: sessionIsLive,
+    });
+    detailEl.innerHTML = deckEmptyHtml(status);
+  }
+
+  function refreshLiveChrome() {
+    if (!live) return;
+    const snapshot = lastSnapshot ?? { pages: [], timeline: [] };
+    const status = deriveLiveStatus(snapshot, {
+      partialText: livePartialText,
+      isLive: sessionIsLive,
+    });
+    const lookups = snapshot.researchRequests ?? 0;
+    const insightCount = (snapshot.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
+    const skippedCount = feedEvents.filter((e) => FEED_SKIP_TYPES.has(e.type)).length;
+
+    if (sessionMeta) {
+      if (!sessionIsLive) {
+        sessionMeta.textContent = "Mic idle · tap Record when you are ready";
+      } else {
+        switch (status.state) {
+          case "hearing":
+            sessionMeta.textContent = "Hearing you · Wikipedia on standby";
+            break;
+          case "waitingSentence":
+            sessionMeta.textContent = "Listening · finish a checkable sentence";
+            break;
+          case "skipped":
+            sessionMeta.textContent = "Last claim skipped · open Moments for why";
+            break;
+          case "noMatch":
+            sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
+            break;
+          case "insight":
+            sessionMeta.textContent = `${insightCount} insight${insightCount === 1 ? "" : "s"} so far · live`;
+            break;
+          default:
+            sessionMeta.textContent = "Live · insights appear as you speak";
+        }
+      }
     }
+
+    if (researchNote) {
+      if (!sessionIsLive) {
+        researchNote.textContent = "Wikipedia · 0 lookups";
+      } else if (status.state === "skipped") {
+        researchNote.textContent = "Skipped · tap Moments";
+      } else if (status.state === "noMatch") {
+        researchNote.textContent = "No on-topic source";
+      } else if (status.state === "hearing" || status.state === "waitingSentence") {
+        researchNote.textContent = `Listening · Wikipedia ${lookups}`;
+      } else {
+        researchNote.textContent = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+      }
+    }
+
+    if (momentsPeek) {
+      if (insightCount > 0 || skippedCount > 0) {
+        momentsPeek.textContent = `${insightCount} insight${insightCount === 1 ? "" : "s"} · ${skippedCount} skipped`;
+      } else if (sessionIsLive) {
+        momentsPeek.textContent = "Moments list insights and skips as you talk";
+      } else {
+        momentsPeek.textContent = "";
+      }
+    }
+
+    if (btnTimeline) {
+      const hasFeed = feedEvents.length > 0;
+      btnTimeline.classList.toggle("has-moments-badge", hasFeed && !momentsOpen);
+    }
+
+    if ((snapshot.pages ?? []).length === 0 && detailEl && !detailEl.querySelector(".topic-slide")) {
+      showDeckEmpty();
+    }
+  }
+
+  function updateLiveContext(ctx = {}) {
+    if (typeof ctx.partialText === "string") livePartialText = ctx.partialText;
+    if (typeof ctx.isLive === "boolean") sessionIsLive = ctx.isLive;
+    refreshLiveChrome();
   }
 
   function upsertSlide(page, { isNew = false } = {}) {
@@ -610,8 +768,10 @@ export function createInsightWorkspace(refs, options = {}) {
     renderFeed();
   }
 
-  function applySnapshot(snapshot) {
+  function applySnapshot(snapshot, ctx = {}) {
     lastSnapshot = snapshot;
+    if (typeof ctx.partialText === "string") livePartialText = ctx.partialText;
+    if (typeof ctx.isLive === "boolean") sessionIsLive = ctx.isLive;
     replaceSession(snapshot.pages ?? [], snapshot.timeline ?? []);
     const newest = [...(snapshot.timeline ?? [])]
       .reverse()
@@ -633,21 +793,7 @@ export function createInsightWorkspace(refs, options = {}) {
     } else if (live) {
       syncDeckClasses();
     }
-    if (researchNote) {
-      const lookups = snapshot.researchRequests ?? 0;
-      const pagesWithFacts = (snapshot.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
-      const skipped = (snapshot.timeline ?? []).some((e) => e.type === "research-no-relevant-hit");
-      if (lookups > 0 && pagesWithFacts === 0 && skipped) {
-        researchNote.textContent = "No on-topic source found";
-      } else {
-        researchNote.textContent = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
-      }
-    }
-    if (sessionMeta) {
-      const n = snapshot.pages?.length ?? 0;
-      sessionMeta.textContent =
-        n > 0 ? `${n} insight${n === 1 ? "" : "s"} so far · live` : "Live · insights appear as you speak";
-    }
+    refreshLiveChrome();
   }
 
   function getLastSnapshot() {
@@ -706,5 +852,12 @@ export function createInsightWorkspace(refs, options = {}) {
     revealWorkspace,
     selectPage,
     moveTopic,
+    updateLiveContext,
+    deriveLiveStatus: (ctx) =>
+      deriveLiveStatus(lastSnapshot, {
+        partialText: livePartialText,
+        isLive: sessionIsLive,
+        ...ctx,
+      }),
   };
 }

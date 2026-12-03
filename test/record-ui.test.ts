@@ -24,6 +24,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="record-spectrum"/);
   assert.match(html, /record-spectrum__cols/);
   assert.match(html, /record-dock__transport/);
+  assert.match(html, /id="heard-now"/);
   assert.doesNotMatch(html, /record-dock__bars/);
   assert.doesNotMatch(html, /record-level-bars/);
   assert.doesNotMatch(html, />\s*Timeline\s*</);
