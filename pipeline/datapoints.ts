@@ -79,9 +79,25 @@ function scoreProminence(
   return score;
 }
 
+function numberInTitle(value: string, titles: string[]): boolean {
+  const digits = value.replace(/[^\d]/g, "");
+  if (!digits) return false;
+  for (const title of titles) {
+    const hay = title.toLowerCase();
+    const re = new RegExp(`\\b${digits}\\b`);
+    if (re.test(hay)) return true;
+    if (hay.includes(value.toLowerCase())) return true;
+  }
+  return false;
+}
+
 export function extractDatapointsFromFacts(
   facts: Array<{ text: string }>,
-  options: { claimType?: string; maxHero?: number } = {},
+  options: {
+    claimType?: string;
+    maxHero?: number;
+    skipNumbersInTitles?: string[];
+  } = {},
 ): Datapoint[] {
   const maxHero = options.maxHero ?? 2;
   const candidates: Datapoint[] = [];
@@ -94,6 +110,12 @@ export function extractDatapointsFromFacts(
     const match = heroValueMatch(text);
     if (!match) return;
     if (YEAR_RE.test(match.value) && match.unit == null) return;
+    if (
+      options.skipNumbersInTitles?.length &&
+      numberInTitle(match.value, options.skipNumbersInTitles)
+    ) {
+      return;
+    }
 
     candidates.push({
       value: match.unit === "$" ? `$${match.value}` : match.value,

@@ -41,6 +41,8 @@ export interface Claim {
   type?: "statistic" | "factual" | "prediction" | "promise" | "opinion";
   /** Statistic and factual claims are checkable. */
   checkable?: boolean;
+  /** Set when a spoken question was rewritten into a declarative claim. */
+  derivedFromQuestion?: boolean;
 }
 
 export interface Topic {

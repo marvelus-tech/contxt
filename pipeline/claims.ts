@@ -2,7 +2,10 @@
 import { digitizeNumbers, extractFigures, hasNumber, hasStatistic } from "./numbers.js";
 
 export type ClaimType = "statistic" | "factual" | "prediction" | "promise" | "opinion";
-export type DropReason = "greeting" | "procedural" | "question" | "filler";
+export type DropReason = "greeting" | "procedural" | "question" | "filler" | "question-unresolved";
+
+const SUBJECTIVE_SIZE =
+  /\b(?:tiny|tiniest|small|smallest|big|biggest|huge|largest|massive|enormous|giant|miniature)\b/i;
 
 export const CHECKABLE_TYPES: ReadonlySet<ClaimType> = new Set(["statistic", "factual"]);
 
@@ -82,7 +85,78 @@ export function classifyClaim(text: string, context: { moderator?: boolean } = {
   else if (OPINION.test(trimmed)) type = "opinion";
   else if (FACTUAL.test(trimmed) || /\s[A-Z][a-z]+/.test(trimmed.slice(1))) type = "factual";
   else type = "opinion";
-  return { keep: true, type, checkable: CHECKABLE_TYPES.has(type) };
+  const checkable =
+    CHECKABLE_TYPES.has(type) && !(SUBJECTIVE_SIZE.test(trimmed) && !hasStatistic(trimmed) && type === "factual");
+  if (SUBJECTIVE_SIZE.test(trimmed) && !hasStatistic(trimmed) && type === "factual") {
+    type = "opinion";
+  }
+  return { keep: true, type, checkable };
+}
+
+export interface QuestionRewriteResult {
+  text: string;
+  derivedFromQuestion: boolean;
+}
+
+function stripQuestionTail(text: string): string {
+  return text.replace(/\?+["')\]]?\s*$/u, "").trim();
+}
+
+/** Deterministic question to declarative rewrite for live research (no LLM). */
+export function rewriteQuestionToClaim(
+  text: string,
+  priorEntityPhrase?: string,
+): QuestionRewriteResult | { unresolved: true } | null {
+  const trimmed = text.trim();
+  if (!/\?/u.test(trimmed)) return null;
+  const body = stripQuestionTail(trimmed);
+  if (!body) return { unresolved: true };
+
+  const lower = body.toLowerCase();
+
+  let declarative = "";
+  const foundIn = body.match(/^are\s+(.+?)\s+found\s+in\s+(.+?)$/iu);
+  if (foundIn) {
+    declarative = `${foundIn[1]!} are found in ${stripQuestionTail(foundIn[2]!)}.`;
+  }
+  const areIn = !declarative && body.match(/^are\s+(.+?)\s+in\s+(?:the\s+)?(.+?)$/iu);
+  if (areIn) declarative = `${areIn[1]!} are in ${stripQuestionTail(areIn[2]!)}.`;
+  const areThey = !declarative && body.match(/^are\s+they\s+(.+?)$/iu);
+  if (areThey) {
+    if (!priorEntityPhrase) return { unresolved: true };
+    declarative = `${priorEntityPhrase} are ${areThey[1]!}.`;
+  }
+  const doDoes = !declarative && body.match(/^(?:do|does)\s+(.+?)\s+(.+?)$/iu);
+  if (doDoes) {
+    const subj = doDoes[1]!;
+    const rest = doDoes[2]!;
+    declarative = /\b(?:he|she|it)\b/i.test(subj)
+      ? `${subj} ${rest.replace(/\?$/, "")}.`
+      : `${subj} ${rest}.`;
+  }
+  const canCould = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  if (canCould) declarative = `${canCould[1]!} can ${canCould[2]!}.`;
+  const thereBe = /^((?:is|are)\s+there\b)/i.test(body);
+  const copula = !declarative && !thereBe && body.match(/^(is|are|was|were)\s+(.+?)\s+(.+?)$/iu);
+  if (copula) {
+    const [, aux, subj, pred] = copula;
+    const verb =
+      aux!.toLowerCase() === "is"
+        ? "is"
+        : aux!.toLowerCase() === "are"
+          ? "are"
+          : aux!.toLowerCase() === "was"
+            ? "was"
+            : "were";
+    declarative = `${subj!} ${verb} ${pred!}.`;
+  }
+
+  if (!declarative) {
+    declarative = `${body.replace(/^(?:who|what|when|where|why|how)\s+/iu, "").trim()}.`;
+    if (declarative === ".") return { unresolved: true };
+  }
+
+  return { text: declarative.replace(/\s+/g, " ").replace(/\.\.+$/, "."), derivedFromQuestion: true };
 }
 
 const STOP = new Set(
