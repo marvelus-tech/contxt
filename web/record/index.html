@@ -89,8 +89,18 @@
     </div>
 
     <section class="record-dock record-dock--instrument" aria-label="Live microphone">
-      <div class="record-dock__bars" id="record-level-bars" role="meter" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-      <div class="record-dock__inner">
+      <div
+        class="record-spectrum record-spectrum--reflect"
+        id="record-spectrum"
+        role="meter"
+        aria-label="Input level"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <div class="record-spectrum__cols" id="record-spectrum-cols"></div>
+      </div>
+      <div class="record-dock__transport">
         <div class="record-control-wrap">
           <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
             <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
@@ -103,11 +113,11 @@
           </button>
         </div>
         <div class="record-dock__meta">
-          <p class="speech-teaser" id="speech-teaser" aria-live="polite" hidden></p>
           <p id="mic-status" class="mic-status record-dock__status" role="status">Microphone is idle.</p>
           <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
         </div>
       </div>
+      <p class="speech-teaser speech-teaser--desktop" id="speech-teaser" aria-live="polite" hidden></p>
       <details id="heard-details" class="heard-disclosure heard-disclosure--instrument" hidden>
         <summary>What you said</summary>
         <ol id="transcript" class="transcript-compact"></ol>

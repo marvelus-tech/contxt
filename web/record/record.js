@@ -6,22 +6,50 @@ const partialEl = document.getElementById("partial");
 const heardLive = document.getElementById("heard-live");
 const transcriptEl = document.getElementById("transcript");
 const levelMeter = document.getElementById("record-level-meter");
-const levelBars = document.getElementById("record-level-bars");
-const BAR_COUNT = 16;
-const barHeights = Array(BAR_COUNT).fill(0);
+const spectrumRoot = document.getElementById("record-spectrum");
+const spectrumCols = document.getElementById("record-spectrum-cols");
 
-function initLevelBars() {
-  if (!levelBars) return;
-  levelBars.replaceChildren();
-  for (let i = 0; i < BAR_COUNT; i += 1) {
-    const bar = document.createElement("span");
-    bar.className = "record-dock__bar";
-    bar.style.setProperty("--bar-h", "12%");
-    levelBars.appendChild(bar);
+const BAND_COUNT = 20;
+const SEGMENTS = 12;
+const bandState = [];
+
+function initSpectrum() {
+  if (!spectrumCols) return;
+  spectrumCols.replaceChildren();
+  bandState.length = 0;
+  for (let i = 0; i < BAND_COUNT; i += 1) {
+    const col = document.createElement("div");
+    col.className = "record-spectrum__col";
+    col.setAttribute("aria-hidden", "true");
+
+    const peak = document.createElement("span");
+    peak.className = "record-spectrum__peak";
+    col.appendChild(peak);
+
+    const stack = document.createElement("div");
+    stack.className = "record-spectrum__stack";
+    const segs = [];
+    for (let s = 0; s < SEGMENTS; s += 1) {
+      const seg = document.createElement("span");
+      seg.className = "record-spectrum__seg";
+      stack.appendChild(seg);
+      segs.push(seg);
+    }
+    col.appendChild(stack);
+    spectrumCols.appendChild(col);
+
+    bandState.push({
+      lit: 0,
+      peak: 0,
+      jitter: 0.85 + ((i * 17) % 31) / 100,
+      peakEl: peak,
+      segs,
+    });
   }
 }
 
-initLevelBars();
+initSpectrum();
+
 const statusEl = document.getElementById("mic-status");
 const heardDetails = document.getElementById("heard-details");
 const sessionActions = document.getElementById("session-actions");
@@ -68,19 +96,52 @@ function setRecordLabel(pressed, phase) {
   }
 }
 
-function updateBarMeter(level) {
-  if (!levelBars) return;
-  const bars = levelBars.querySelectorAll(".record-dock__bar");
-  const target = Math.max(8, Math.min(100, level));
-  const slice = target / BAR_COUNT;
-  for (let i = 0; i < BAR_COUNT; i += 1) {
-    const want = Math.min(100, Math.max(0, target - slice * (BAR_COUNT - 1 - i)));
-    barHeights[i] = Math.max(barHeights[i] * 0.72, want);
-    const el = bars[i];
-    if (el) el.style.setProperty("--bar-h", `${barHeights[i].toFixed(1)}%`);
+function applyBandLit(band, litCount) {
+  const lit = Math.max(0, Math.min(SEGMENTS, Math.round(litCount)));
+  band.lit = lit;
+  for (let s = 0; s < SEGMENTS; s += 1) {
+    band.segs[s].classList.toggle("is-on", s < lit);
   }
-  levelBars.setAttribute("aria-valuenow", String(Math.round(target)));
-  recordDock?.classList.toggle("is-metering", target > 6);
+}
+
+function updatePeakDisplay(band, peakLit) {
+  const show = peakLit > band.lit ? 1 : peakLit >= 1 ? 0.85 : 0;
+  band.peakEl.style.setProperty("--peak-lit", String(show));
+}
+
+function updateSpectrum(level) {
+  if (!spectrumRoot || !bandState.length) return;
+  const target = Math.max(0, Math.min(100, level));
+  const center = (BAND_COUNT - 1) / 2;
+
+  for (let i = 0; i < BAND_COUNT; i += 1) {
+    const band = bandState[i];
+    const dist = Math.abs(i - center) / center;
+    const shape = 1 - dist * 0.55;
+    const wobble = Math.sin(Date.now() / 90 + i * 0.7) * 0.12;
+    const want01 = (target / 100) * shape * band.jitter + wobble * (target / 100);
+    let lit = Math.round(want01 * SEGMENTS);
+    lit = Math.max(band.lit * 0.55 | 0, lit);
+    if (target < 4) lit = Math.min(lit, 1);
+    applyBandLit(band, lit);
+
+    band.peak = Math.max(band.peak * 0.92, lit);
+    updatePeakDisplay(band, band.peak);
+  }
+
+  spectrumRoot.setAttribute("aria-valuenow", String(Math.round(target)));
+  recordDock?.classList.toggle("is-metering", target > 5);
+}
+
+function resetSpectrum() {
+  for (const band of bandState) {
+    band.lit = 0;
+    band.peak = 0;
+    applyBandLit(band, 0);
+    updatePeakDisplay(band, 0);
+  }
+  spectrumRoot?.setAttribute("aria-valuenow", "0");
+  recordDock?.classList.remove("is-metering");
 }
 
 const workspace = createInsightWorkspace(
@@ -155,13 +216,12 @@ bindMicrophone({
       setSpeechTeaser("Listening…");
       heardLive.textContent = "";
       if (levelMeter) levelMeter.style.strokeDashoffset = "100";
-      barHeights.fill(0);
-      updateBarMeter(0);
+      resetSpectrum();
       sessionActions.hidden = true;
       setWorkspaceBusy(true);
     }
     if (notice.phase === "live") {
-      setSpeechTeaser("Listening…");
+      setSpeechTeaser("");
       setWorkspaceBusy(true);
     }
     if (notice.phase === "stopped") {
@@ -179,11 +239,17 @@ bindMicrophone({
   onPartial(text) {
     const line = text || "Waiting for speech.";
     partialEl.textContent = line;
-    setSpeechTeaser(text ? text : "Listening…");
+    if (text) {
+      setSpeechTeaser(text);
+    } else if (recordDock?.classList.contains("is-live")) {
+      setSpeechTeaser("");
+    } else {
+      setSpeechTeaser("Listening…");
+    }
   },
   onFinal(text) {
     partialEl.textContent = "Waiting for speech.";
-    setSpeechTeaser("Listening…");
+    setSpeechTeaser(recordDock?.classList.contains("is-live") ? "" : "Listening…");
     heardLive.textContent = text;
     const li = document.createElement("li");
     li.textContent = text;
@@ -196,7 +262,7 @@ bindMicrophone({
       const dash = 100 - level * 0.92;
       levelMeter.style.strokeDashoffset = String(dash);
     }
-    updateBarMeter(level);
+    updateSpectrum(level);
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot);
