@@ -6,6 +6,22 @@ const partialEl = document.getElementById("partial");
 const heardLive = document.getElementById("heard-live");
 const transcriptEl = document.getElementById("transcript");
 const levelMeter = document.getElementById("record-level-meter");
+const levelBars = document.getElementById("record-level-bars");
+const BAR_COUNT = 16;
+const barHeights = Array(BAR_COUNT).fill(0);
+
+function initLevelBars() {
+  if (!levelBars) return;
+  levelBars.replaceChildren();
+  for (let i = 0; i < BAR_COUNT; i += 1) {
+    const bar = document.createElement("span");
+    bar.className = "record-dock__bar";
+    bar.style.setProperty("--bar-h", "12%");
+    levelBars.appendChild(bar);
+  }
+}
+
+initLevelBars();
 const statusEl = document.getElementById("mic-status");
 const heardDetails = document.getElementById("heard-details");
 const sessionActions = document.getElementById("session-actions");
@@ -50,6 +66,21 @@ function setRecordLabel(pressed, phase) {
     btnMic.setAttribute("aria-label", "Start live session");
     micLabel.textContent = "Start live session";
   }
+}
+
+function updateBarMeter(level) {
+  if (!levelBars) return;
+  const bars = levelBars.querySelectorAll(".record-dock__bar");
+  const target = Math.max(8, Math.min(100, level));
+  const slice = target / BAR_COUNT;
+  for (let i = 0; i < BAR_COUNT; i += 1) {
+    const want = Math.min(100, Math.max(0, target - slice * (BAR_COUNT - 1 - i)));
+    barHeights[i] = Math.max(barHeights[i] * 0.72, want);
+    const el = bars[i];
+    if (el) el.style.setProperty("--bar-h", `${barHeights[i].toFixed(1)}%`);
+  }
+  levelBars.setAttribute("aria-valuenow", String(Math.round(target)));
+  recordDock?.classList.toggle("is-metering", target > 6);
 }
 
 const workspace = createInsightWorkspace(
@@ -124,6 +155,8 @@ bindMicrophone({
       setSpeechTeaser("Listening…");
       heardLive.textContent = "";
       if (levelMeter) levelMeter.style.strokeDashoffset = "100";
+      barHeights.fill(0);
+      updateBarMeter(0);
       sessionActions.hidden = true;
       setWorkspaceBusy(true);
     }
@@ -158,10 +191,12 @@ bindMicrophone({
     transcriptEl.scrollTop = transcriptEl.scrollHeight;
   },
   onLevel(rms) {
-    if (!levelMeter) return;
     const level = Math.max(0, Math.min(100, Math.round(rms * 280)));
-    const dash = 100 - level * 0.92;
-    levelMeter.style.strokeDashoffset = String(dash);
+    if (levelMeter) {
+      const dash = 100 - level * 0.92;
+      levelMeter.style.strokeDashoffset = String(dash);
+    }
+    updateBarMeter(level);
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot);

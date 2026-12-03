@@ -202,6 +202,20 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       factsDroppedForNoSource += proposedFacts.length - facts.length;
     }
 
+    const liveWebResearch = config.researchHandle.id.startsWith("web:");
+    if (!existingPage && facts.length === 0 && liveWebResearch) {
+      record(
+        claim.endMs,
+        "researcher",
+        "research-no-relevant-hit",
+        "No on-topic Wikipedia match",
+        topic.id,
+        undefined,
+        claim,
+      );
+      return;
+    }
+
     const built = await timed("pageBuilder", () =>
       config.pageBuilder.build({ claim, topic, facts, existingPage }),
     );

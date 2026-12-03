@@ -33,6 +33,13 @@ test("classifier drops greetings, procedure, questions and filler", () => {
   assert.equal(classifyClaim("President Bush, 1 minute to respond.").reason, "procedural");
   assert.equal(classifyClaim("The first question goes to Mr. Perot.").reason, "procedural");
   assert.equal(classifyClaim("So there will be no tax increases below 200,000?").reason, "question");
+  const wonder = classifyClaim("I wonder where they are located in the wild.");
+  assert.equal(wonder.checkable, false);
+  assert.equal(wonder.keep, true);
+  const penguinFactual = classifyClaim(
+    "Penguins are an interesting species that live in cold regions.",
+  );
+  assert.equal(penguinFactual.checkable, true);
   assert.equal(classifyClaim("I'll talk about that a little bit later.").reason, "filler");
 });
 

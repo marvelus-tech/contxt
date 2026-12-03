@@ -63,6 +63,10 @@ export function classifyClaim(text: string, context: { moderator?: boolean } = {
     return { keep: false, reason: "procedural", checkable: false };
   }
   if (/\?["')\]]?$/.test(trimmed)) return { keep: false, reason: "question", checkable: false };
+  const curiosityWonder =
+    /\b(?:i|we)\s+wonder(?:ing)?\b/i.test(trimmed) ||
+    /\bwonder(?:ing)?\s+(?:where|if|whether|how|why|when)\b/i.test(trimmed);
+  if (curiosityWonder) return { keep: true, type: "opinion", checkable: false };
   // The moderator introduces, frames and hands over; only figures are kept.
   if (context.moderator && !hasStatistic(trimmed)) {
     return { keep: false, reason: "procedural", checkable: false };

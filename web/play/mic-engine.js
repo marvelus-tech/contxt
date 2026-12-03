@@ -231,6 +231,8 @@ function classifyClaim(text, context = {}) {
     return { keep: false, reason: "procedural", checkable: false };
   }
   if (/\?["')\]]?$/.test(trimmed)) return { keep: false, reason: "question", checkable: false };
+  const curiosityWonder = /\b(?:i|we)\s+wonder(?:ing)?\b/i.test(trimmed) || /\bwonder(?:ing)?\s+(?:where|if|whether|how|why|when)\b/i.test(trimmed);
+  if (curiosityWonder) return { keep: true, type: "opinion", checkable: false };
   if (context.moderator && !hasStatistic(trimmed)) {
     return { keep: false, reason: "procedural", checkable: false };
   }
@@ -303,6 +305,18 @@ var stopWords = /* @__PURE__ */ new Set([
   "to",
   "was",
   "were"
+]);
+var topicTitleJunk = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "they",
+  "them",
+  "their",
+  "there"
 ]);
 function normalizeClaim(text) {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -393,6 +407,7 @@ var HeuristicClaimExtractor = class {
     };
   }
 };
+var TOPIC_TITLE_MAX = 56;
 var HeuristicTopicGrouper = class {
   async group(claim, topics) {
     const tokens = [...new Set(contentTokens(claim.text))];
@@ -408,9 +423,12 @@ var HeuristicTopicGrouper = class {
       best.topic.tokens = [.../* @__PURE__ */ new Set([...best.topic.tokens, ...tokens])];
       return best.topic;
     }
+    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
+    const stem = titleTokens.length > 0 ? titleTokens : tokens.filter((token) => token !== "wonder" && token !== "wondering");
+    const title = stem.length > 0 ? stem.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" ") : displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
     const topic = {
       id: `topic-${topics.length + 1}`,
-      title: tokens.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" "),
+      title,
       tokens,
       claimIds: [claim.id]
     };
@@ -683,6 +701,19 @@ function createPipelineSession(config) {
       factsProposed += proposedFacts.length;
       facts = proposedFacts.filter(isCitedFact);
       factsDroppedForNoSource += proposedFacts.length - facts.length;
+    }
+    const liveWebResearch = config.researchHandle.id.startsWith("web:");
+    if (!existingPage && facts.length === 0 && liveWebResearch) {
+      record(
+        claim.endMs,
+        "researcher",
+        "research-no-relevant-hit",
+        "No on-topic Wikipedia match",
+        topic.id,
+        void 0,
+        claim
+      );
+      return;
     }
     const built = await timed(
       "pageBuilder",
@@ -1023,14 +1054,57 @@ function floatToInt16(sample) {
 // pipeline/research.ts
 var SNIPPET_MAX = 280;
 var QUERY_MAX = 400;
+var RESEARCH_QUERY_STOP = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "just",
+  "maybe",
+  "like",
+  "think",
+  "know",
+  "said",
+  "located",
+  "location",
+  "where",
+  "they",
+  "them",
+  "their",
+  "there"
+]);
+function researchTokensFromText(text) {
+  return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
+}
 function buildResearchQuery(claim, topic) {
-  const parts = [claim.text.trim()];
+  const claimTokens = researchTokensFromText(claim.text);
+  let query = claimTokens.join(" ").trim();
+  if (!query) return "";
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
-    parts.push(title);
+    const titleTokens = researchTokensFromText(title);
+    if (titleTokens.length) {
+      query = `${query} ${titleTokens.join(" ")}`.trim();
+    }
   }
-  const query = parts.join(". ");
   return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}\u2026` : query;
+}
+function normalizeHaystack(value) {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+function scoreHitRelevance(hit, claimText) {
+  const anchors = researchTokensFromText(claimText);
+  if (anchors.length === 0) return 0;
+  const title = (hit.title ?? "").toLowerCase();
+  const hay = normalizeHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  if (title.includes("wonder") && !anchors.includes("wonder")) return 0;
+  const hits = anchors.filter((token) => hay.includes(token));
+  return hits.length / anchors.length;
+}
+function filterRelevantHits(hits, claimText, minScore = 0.2) {
+  return hits.filter((hit) => scoreHitRelevance(hit, claimText) >= minScore);
 }
 function factTextFromHit(hit) {
   const content = (hit.content ?? "").trim();
@@ -1102,9 +1176,16 @@ var WebResearcher = class {
     const maxFacts = this.options.maxFacts ?? 5;
     const query = buildResearchQuery(claim, topic);
     let facts = [];
+    if (!query.trim()) {
+      this.cache[key] = [];
+      this.dirty = true;
+      await saveCache(this.options.cachePath, this.cache);
+      return [];
+    }
     try {
-      const hits = await this.options.provider.search(query, maxFacts);
-      facts = hitsToFacts(hits, maxFacts).filter(isCitedFact);
+      const hits = await this.options.provider.search(query, maxFacts * 2);
+      const relevant = filterRelevantHits(hits, claim.text);
+      facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
     } catch {
       facts = [];
     }

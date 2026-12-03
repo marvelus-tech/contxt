@@ -7,7 +7,9 @@ import {
   WebResearcher,
   TavilySearchProvider,
   buildResearchQuery,
+  filterRelevantHits,
   hitsToFacts,
+  scoreHitRelevance,
   type SearchHit,
 } from "../pipeline/research.js";
 import { createResearcher } from "../pipeline/researchers.js";
@@ -32,9 +34,45 @@ const solarTopic: Topic = {
   claimIds: ["claim-1"],
 };
 
+test("buildResearchQuery drops wonder and keeps subject tokens for penguin curiosity", () => {
+  const penguinClaim: Claim = {
+    id: "claim-p",
+    text: "Penguins are an interesting species and I wonder where they are located.",
+    normalized: normalizeClaim(
+      "Penguins are an interesting species and I wonder where they are located.",
+    ),
+    startMs: 0,
+    endMs: 1000,
+    checkable: true,
+    type: "factual",
+  };
+  const topic: Topic = {
+    id: "topic-p",
+    title: "Penguins Species",
+    tokens: ["penguins", "species"],
+    claimIds: ["claim-p"],
+  };
+  const query = buildResearchQuery(penguinClaim, topic);
+  assert.doesNotMatch(query.toLowerCase(), /wonder/);
+  assert.match(query.toLowerCase(), /penguin/);
+});
+
+test("filterRelevantHits rejects Wonder homonym hits for penguin speech", () => {
+  const claim =
+    "Penguins are an interesting species and I wonder where they are located.";
+  const hits: SearchHit[] = [
+    { title: "Wonder Man", url: "https://en.wikipedia.org/wiki/Wonder_Man", content: "Marvel character" },
+    { title: "Penguin", url: "https://en.wikipedia.org/wiki/Penguin", content: "Flightless birds" },
+  ];
+  const filtered = filterRelevantHits(hits, claim);
+  assert.equal(filtered.length, 1);
+  assert.match(filtered[0]?.title ?? "", /Penguin/i);
+  assert.equal(scoreHitRelevance(hits[0]!, claim), 0);
+});
+
 test("buildResearchQuery keeps claim text and adds topic title when useful", () => {
   const query = buildResearchQuery(solarClaim, solarTopic);
-  assert.match(query, /Solar output/);
+  assert.match(query, /solar output/i);
   const harborTopic: Topic = {
     id: "topic-2",
     title: "Harbor Bond",
@@ -48,7 +86,7 @@ test("buildResearchQuery keeps claim text and adds topic title when useful", () 
       "The city council approved the harbor resilience bond.",
     ),
   };
-  assert.match(buildResearchQuery(harborClaim, harborTopic), /Harbor Bond/);
+  assert.match(buildResearchQuery(harborClaim, harborTopic), /harbor bond/i);
 });
 
 test("hitsToFacts deduplicates URLs and caps count", () => {
@@ -94,8 +132,9 @@ test("WebResearcher caches by normalized claim key", async () => {
       JSON.stringify({
         results: [
           {
+            title: "Solar in Spain",
             url: "https://example.com/source",
-            content: "Cached fact body.",
+            content: "Solar output supplied electricity in Spain at midday.",
           },
         ],
       }),

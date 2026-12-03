@@ -33,6 +33,19 @@ const stopWords = new Set([
   "were",
 ]);
 
+const topicTitleJunk = new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "they",
+  "them",
+  "their",
+  "there",
+]);
+
 export function normalizeClaim(text: string): string {
   return text
     .toLowerCase()
@@ -151,6 +164,8 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
   }
 }
 
+const TOPIC_TITLE_MAX = 56;
+
 export class HeuristicTopicGrouper implements TopicGrouper {
   async group(claim: Claim, topics: Topic[]): Promise<Topic> {
     const tokens = [...new Set(contentTokens(claim.text))];
@@ -169,12 +184,21 @@ export class HeuristicTopicGrouper implements TopicGrouper {
       return best.topic;
     }
 
+    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
+    const stem =
+      titleTokens.length > 0
+        ? titleTokens
+        : tokens.filter((token) => token !== "wonder" && token !== "wondering");
+    const title =
+      stem.length > 0
+        ? stem
+            .slice(0, 3)
+            .map((token) => token[0]?.toUpperCase() + token.slice(1))
+            .join(" ")
+        : displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
     const topic: Topic = {
       id: `topic-${topics.length + 1}`,
-      title: tokens
-        .slice(0, 3)
-        .map((token) => token[0]?.toUpperCase() + token.slice(1))
-        .join(" "),
+      title,
       tokens,
       claimIds: [claim.id],
     };

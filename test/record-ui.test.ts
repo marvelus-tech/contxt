@@ -19,6 +19,10 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-button/);
   assert.match(html, /speech-teaser/);
   assert.match(html, /id="btn-timeline"/);
+  assert.match(html, /Moments in this session/);
+  assert.match(html, /record-dock--instrument/);
+  assert.match(html, /id="record-level-bars"/);
+  assert.doesNotMatch(html, />\s*Timeline\s*</);
   assert.match(html, /href="session\.css"/);
   assert.match(html, /id="btn-mic"/);
   assert.match(html, /name="twitter:card"/);

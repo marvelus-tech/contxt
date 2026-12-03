@@ -34,6 +34,14 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function sourceDomain(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "Source";
+  }
+}
+
 function truncate(text, max) {
   const t = String(text ?? "").trim();
   if (t.length <= max) return t;
@@ -270,11 +278,27 @@ export function createInsightWorkspace(refs, options = {}) {
       li.dataset.refId = event.refId ?? "";
       const badge = TYPE_LABEL[event.type];
       const speaker = formatSpeaker(page?.currentSpeaker ?? event.speaker ?? "", live);
+      const claimLine = event.claim
+        ? `<p class="row-claim">${escapeHtml(truncate(event.claim, HOOK_MAX))}</p>`
+        : page?.currentClaim
+          ? `<p class="row-claim">${escapeHtml(truncate(page.currentClaim, HOOK_MAX))}</p>`
+          : "";
+      const fact = page?.facts?.[0];
+      const factLine = fact
+        ? `<p class="row-fact">${escapeHtml(truncate(fact.text, HEADLINE_MAX))}</p>`
+        : "";
+      const sourceLine =
+        fact?.sourceUrl && live
+          ? `<a class="row-source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+              sourceDomain(fact.sourceUrl),
+            )}</a>`
+          : "";
+      const label = feedRowLabel(event, page);
       li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
         badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
       }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
-        feedRowLabel(event, page),
-      )}</span>`;
+        label,
+      )}</span>${claimLine}${factLine}${sourceLine}`;
       const key = feedEventKey(event);
       if (!seenFeedKeys.has(key)) {
         seenFeedKeys.add(key);
@@ -611,7 +635,13 @@ export function createInsightWorkspace(refs, options = {}) {
     }
     if (researchNote) {
       const lookups = snapshot.researchRequests ?? 0;
-      researchNote.textContent = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+      const pagesWithFacts = (snapshot.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
+      const skipped = (snapshot.timeline ?? []).some((e) => e.type === "research-no-relevant-hit");
+      if (lookups > 0 && pagesWithFacts === 0 && skipped) {
+        researchNote.textContent = "No on-topic source found";
+      } else {
+        researchNote.textContent = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+      }
     }
     if (sessionMeta) {
       const n = snapshot.pages?.length ?? 0;
