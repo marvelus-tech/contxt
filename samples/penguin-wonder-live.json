@@ -1,0 +1,14 @@
+{
+  "segments": [
+    {
+      "startMs": 0,
+      "endMs": 2400,
+      "text": "Penguins are an interesting species."
+    },
+    {
+      "startMs": 2400,
+      "endMs": 5200,
+      "text": "I wonder where they are located in the wild."
+    }
+  ]
+}

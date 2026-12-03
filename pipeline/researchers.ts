@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { isCitedFact } from "./stages.js";
 import { FixtureResearcher } from "./stages.js";
-import type { Claim, Fact, Researcher, Topic } from "./types.js";
+import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 import type { ResearcherStatus } from "./types.js";
 
 export type ResearcherMode =
@@ -268,7 +268,7 @@ export class CompositeResearcher implements Researcher {
     if (this.options.stats) this.options.stats.cacheHits += 1;
   }
 
-  async research(claim: Claim, topic: Topic): Promise<Fact[]> {
+  async research(claim: Claim, topic: Topic, _context?: ResearchContext): Promise<Fact[]> {
     if (claim.checkable !== true) {
       if (this.options.stats) this.options.stats.claimsSkippedNonCheckable += 1;
       return [];
@@ -343,7 +343,7 @@ class SingleProviderResearcher implements Researcher {
     this.cacheLoaded = true;
   }
 
-  async research(claim: Claim, topic: Topic): Promise<Fact[]> {
+  async research(claim: Claim, topic: Topic, _context?: ResearchContext): Promise<Fact[]> {
     if (claim.checkable !== true) {
       this.stats.claimsSkippedNonCheckable += 1;
       return [];
@@ -544,9 +544,9 @@ class FixtureThenLiveResearcher implements Researcher {
     private readonly live: CompositeResearcher,
   ) {}
 
-  async research(claim: Claim, topic: Topic): Promise<Fact[]> {
-    const fixtureFacts = await this.fixture.research(claim, topic);
+  async research(claim: Claim, topic: Topic, context?: ResearchContext): Promise<Fact[]> {
+    const fixtureFacts = await this.fixture.research(claim, topic, context);
     if (fixtureFacts.length > 0) return fixtureFacts;
-    return this.live.research(claim, topic);
+    return this.live.research(claim, topic, context);
   }
 }

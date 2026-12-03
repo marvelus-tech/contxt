@@ -19,7 +19,7 @@ const fromRecord = join(root, "web/record");
 const fromSession = join(root, "web/session");
 const fromLive = join(root, "web/live");
 const fromHelp = join(root, "web/help");
-const helpPage = "saving-sessions.html";
+const helpPages = ["saving-sessions.html", "live-research.html"];
 
 const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js"];
 const recordAssets = [
@@ -101,12 +101,16 @@ const helpTargets = new Set([
 ]);
 for (const helpDir of helpTargets) {
   await mkdir(helpDir, { recursive: true });
-  await cp(join(fromHelp, helpPage), join(helpDir, helpPage));
+  for (const page of helpPages) {
+    await cp(join(fromHelp, page), join(helpDir, page));
+  }
 }
 
 console.log(`publish-record-assets → ${outDir}`);
 for (const helpDir of helpTargets) {
-  console.log(`help page → ${join(helpDir, helpPage)}`);
+  for (const page of helpPages) {
+    console.log(`help page → ${join(helpDir, page)}`);
+  }
 }
 if (outDir === staging) {
   console.log("Set PAGES_RECORD_DIR to sync marvelus-tech.github.io/cntxt/sessions/record/");

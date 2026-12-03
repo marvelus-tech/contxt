@@ -106,12 +106,18 @@ export interface ClaimExtractor {
   stats?(): ClaimExtractorStats;
 }
 
+import type { DiscourseSnapshot } from "./discourse.js";
+
+export interface ResearchContext {
+  discourse?: DiscourseSnapshot;
+}
+
 export interface TopicGrouper {
-  group(claim: Claim, topics: Topic[]): Promise<Topic>;
+  group(claim: Claim, topics: Topic[], context?: ResearchContext): Promise<Topic>;
 }
 
 export interface Researcher {
-  research(claim: Claim, topic: Topic): Promise<Fact[]>;
+  research(claim: Claim, topic: Topic, context?: ResearchContext): Promise<Fact[]>;
 }
 
 export interface BuildPageInput {
@@ -169,6 +175,8 @@ export interface Scorecard {
   researcherStatus?: ResearcherStatus;
   researchRequests?: number;
   researchCacheHits?: number;
+  researchSkippedEmptyQuery?: number;
+  researchSkippedLowRelevance?: number;
   claimsResearched?: number;
   claimsSkippedNonCheckable?: number;
   speed: number;

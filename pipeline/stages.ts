@@ -10,6 +10,7 @@ import type {
   PageBuilder,
   PageClaim,
   Researcher,
+  ResearchContext,
   StageContext,
   TimelineEvent,
   Topic,
@@ -31,6 +32,19 @@ const stopWords = new Set([
   "to",
   "was",
   "were",
+]);
+
+const topicTitleJunk = new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "they",
+  "them",
+  "their",
+  "there",
 ]);
 
 export function normalizeClaim(text: string): string {
@@ -135,6 +149,9 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return undefined;
     }
+    if (verdict.curiosity) {
+      this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
+    }
     return {
       id: `claim-${this.nextId++}`,
       text,
@@ -151,8 +168,10 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
   }
 }
 
+const TOPIC_TITLE_MAX = 56;
+
 export class HeuristicTopicGrouper implements TopicGrouper {
-  async group(claim: Claim, topics: Topic[]): Promise<Topic> {
+  async group(claim: Claim, topics: Topic[], context?: ResearchContext): Promise<Topic> {
     const tokens = [...new Set(contentTokens(claim.text))];
     let best: { topic: Topic; score: number } | undefined;
 
@@ -169,12 +188,31 @@ export class HeuristicTopicGrouper implements TopicGrouper {
       return best.topic;
     }
 
-    const topic: Topic = {
-      id: `topic-${topics.length + 1}`,
-      title: tokens
+    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
+    const stem =
+      titleTokens.length > 0
+        ? titleTokens
+        : tokens.filter((token) => token !== "wonder" && token !== "wondering");
+    let title: string;
+    const anchor = context?.discourse?.primaryAnchor;
+    if (anchor && !topicTitleJunk.has(anchor)) {
+      const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
+      const rest = stem
+        .filter((token) => token !== anchor)
+        .slice(0, 2)
+        .map((token) => token[0]?.toUpperCase() + token.slice(1));
+      title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
+    } else if (stem.length > 0) {
+      title = stem
         .slice(0, 3)
         .map((token) => token[0]?.toUpperCase() + token.slice(1))
-        .join(" "),
+        .join(" ");
+    } else {
+      title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+    }
+    const topic: Topic = {
+      id: `topic-${topics.length + 1}`,
+      title,
       tokens,
       claimIds: [claim.id],
     };
@@ -196,7 +234,7 @@ export class FixtureResearcher implements Researcher {
     return new FixtureResearcher(parsed.facts ?? {});
   }
 
-  async research(claim: Claim, _topic?: Topic): Promise<Fact[]> {
+  async research(claim: Claim, _topic?: Topic, _context?: ResearchContext): Promise<Fact[]> {
     return this.facts[claim.normalized] ?? [];
   }
 }

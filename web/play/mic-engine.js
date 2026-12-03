@@ -231,6 +231,8 @@ function classifyClaim(text, context = {}) {
     return { keep: false, reason: "procedural", checkable: false };
   }
   if (/\?["')\]]?$/.test(trimmed)) return { keep: false, reason: "question", checkable: false };
+  const curiosityWonder = /\b(?:i|we)\s+wonder(?:ing)?\b/i.test(trimmed) || /\bwonder(?:ing)?\s+(?:where|if|whether|how|why|when)\b/i.test(trimmed);
+  if (curiosityWonder) return { keep: true, type: "opinion", checkable: false, curiosity: true };
   if (context.moderator && !hasStatistic(trimmed)) {
     return { keep: false, reason: "procedural", checkable: false };
   }
@@ -288,6 +290,134 @@ var ClaimIndex = class {
   }
 };
 
+// pipeline/discourse.ts
+var QUERY_STOP = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "just",
+  "maybe",
+  "like",
+  "think",
+  "know",
+  "said",
+  "located",
+  "location",
+  "where",
+  "they",
+  "them",
+  "their",
+  "there"
+]);
+var MAX_AGE_MS = 12e4;
+var MAX_ENTRIES = 12;
+var RECENT_BOOST_MS = 2e4;
+var SessionDiscourseBuffer = class {
+  entries = [];
+  push(text, mediaMs) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    this.entries.push({ text: trimmed, mediaMs });
+    this.prune(mediaMs);
+  }
+  prune(mediaMs) {
+    this.entries = this.entries.filter((entry) => mediaMs - entry.mediaMs <= MAX_AGE_MS);
+    if (this.entries.length > MAX_ENTRIES) {
+      this.entries = this.entries.slice(-MAX_ENTRIES);
+    }
+  }
+  snapshot(mediaMs) {
+    this.prune(mediaMs);
+    const recentText = this.entries.map((entry) => entry.text).join(" ");
+    const entityMatches = [...recentText.matchAll(/\b[A-Z][\p{L}][\p{L}\p{N}'-]*\b/gu)].map(
+      (m) => m[0].toLowerCase()
+    );
+    const dominantEntities = [...new Set(entityMatches)].filter((w) => !QUERY_STOP.has(w));
+    const tokenWeights = /* @__PURE__ */ new Map();
+    for (const entry of this.entries) {
+      const boost = mediaMs - entry.mediaMs <= RECENT_BOOST_MS ? 2 : 1;
+      for (const token of matchTokens(entry.text)) {
+        if (QUERY_STOP.has(token)) continue;
+        tokenWeights.set(token, (tokenWeights.get(token) ?? 0) + boost);
+      }
+      for (const entity of entityMatches) {
+        tokenWeights.set(entity, (tokenWeights.get(entity) ?? 0) + boost);
+      }
+    }
+    let primaryAnchor = "";
+    let best = 0;
+    for (const [token, weight] of tokenWeights) {
+      if (token.length < 4 && !dominantEntities.includes(token)) continue;
+      if (weight > best) {
+        best = weight;
+        primaryAnchor = token;
+      }
+    }
+    const anchors = [
+      .../* @__PURE__ */ new Set([
+        ...matchTokens(recentText).filter((t) => !QUERY_STOP.has(t)),
+        ...dominantEntities
+      ])
+    ];
+    if (primaryAnchor && !anchors.includes(primaryAnchor)) anchors.unshift(primaryAnchor);
+    return { anchors, recentText, dominantEntities, primaryAnchor };
+  }
+};
+
+// pipeline/relevance.ts
+var QUERY_STOP2 = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "just",
+  "maybe",
+  "like",
+  "think",
+  "know",
+  "said",
+  "located",
+  "location",
+  "where",
+  "they",
+  "them",
+  "their",
+  "there"
+]);
+function researchTokensFromText(text) {
+  return matchTokens(text).filter((token) => !QUERY_STOP2.has(token));
+}
+function normalizeHaystack(value) {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+function anchorTokensForRelevance(claimText, discourse) {
+  const claimTokens = researchTokensFromText(claimText);
+  const extra = discourse?.anchors?.filter((t) => !QUERY_STOP2.has(t)) ?? [];
+  const merged = [.../* @__PURE__ */ new Set([...discourse?.primaryAnchor ? [discourse.primaryAnchor] : [], ...claimTokens, ...extra])];
+  return merged.filter((token) => token.length > 1);
+}
+function scoreHitRelevance(hit, claimText, discourse) {
+  const anchors = anchorTokensForRelevance(claimText, discourse);
+  if (anchors.length === 0) return 0;
+  const title = (hit.title ?? "").toLowerCase();
+  const hay = normalizeHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  if (title.includes("wonder") && !anchors.includes("wonder")) return 0;
+  if (discourse?.primaryAnchor && title.includes("wonder")) {
+    const anchor = discourse.primaryAnchor.toLowerCase();
+    if (anchor && !title.includes(anchor)) return 0;
+  }
+  const hits = anchors.filter((token) => hay.includes(token));
+  return hits.length / anchors.length;
+}
+function filterRelevantHits(hits, claimText, discourse, minScore = 0.2) {
+  return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= minScore);
+}
+
 // pipeline/stages.ts
 var stopWords = /* @__PURE__ */ new Set([
   "a",
@@ -303,6 +433,18 @@ var stopWords = /* @__PURE__ */ new Set([
   "to",
   "was",
   "were"
+]);
+var topicTitleJunk = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "they",
+  "them",
+  "their",
+  "there"
 ]);
 function normalizeClaim(text) {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -380,6 +522,9 @@ var HeuristicClaimExtractor = class {
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return void 0;
     }
+    if (verdict.curiosity) {
+      this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
+    }
     return {
       id: `claim-${this.nextId++}`,
       text,
@@ -393,8 +538,9 @@ var HeuristicClaimExtractor = class {
     };
   }
 };
+var TOPIC_TITLE_MAX = 56;
 var HeuristicTopicGrouper = class {
-  async group(claim, topics) {
+  async group(claim, topics, context) {
     const tokens = [...new Set(contentTokens(claim.text))];
     let best;
     for (const topic2 of topics) {
@@ -408,9 +554,22 @@ var HeuristicTopicGrouper = class {
       best.topic.tokens = [.../* @__PURE__ */ new Set([...best.topic.tokens, ...tokens])];
       return best.topic;
     }
+    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
+    const stem = titleTokens.length > 0 ? titleTokens : tokens.filter((token) => token !== "wonder" && token !== "wondering");
+    let title;
+    const anchor = context?.discourse?.primaryAnchor;
+    if (anchor && !topicTitleJunk.has(anchor)) {
+      const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
+      const rest = stem.filter((token) => token !== anchor).slice(0, 2).map((token) => token[0]?.toUpperCase() + token.slice(1));
+      title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
+    } else if (stem.length > 0) {
+      title = stem.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" ");
+    } else {
+      title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+    }
     const topic = {
       id: `topic-${topics.length + 1}`,
-      title: tokens.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" "),
+      title,
       tokens,
       claimIds: [claim.id]
     };
@@ -578,6 +737,153 @@ var HtmlPageBuilder = class {
   }
 };
 
+// pipeline/research.ts
+var SNIPPET_MAX = 280;
+var QUERY_MAX = 400;
+var RESEARCH_QUERY_STOP = /* @__PURE__ */ new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "just",
+  "maybe",
+  "like",
+  "think",
+  "know",
+  "said",
+  "located",
+  "location",
+  "where",
+  "they",
+  "them",
+  "their",
+  "there"
+]);
+function researchTokensFromText2(text) {
+  return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
+}
+function stripCuriosityPrefix(text) {
+  return text.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "").replace(/\?["')\]]?\s*$/i, "").trim();
+}
+function meaningfulTokenCount(tokens) {
+  return tokens.filter((t) => t.length > 2).length;
+}
+function buildIntentQuery(claim, topic, context) {
+  const base = stripCuriosityPrefix(claim.text);
+  let claimTokens = researchTokensFromText2(base);
+  if (context?.discourse?.primaryAnchor) {
+    const anchor = context.discourse.primaryAnchor;
+    if (!claimTokens.includes(anchor)) {
+      claimTokens = [anchor, ...claimTokens];
+    }
+  }
+  if (meaningfulTokenCount(claimTokens) < 1) return null;
+  let query = claimTokens.join(" ").trim();
+  const title = topic.title.trim();
+  if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
+    const titleTokens = researchTokensFromText2(title);
+    if (titleTokens.length) query = `${query} ${titleTokens.join(" ")}`.trim();
+  }
+  if (meaningfulTokenCount(researchTokensFromText2(query)) < 1) return null;
+  return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}\u2026` : query;
+}
+function factTextFromHit(hit) {
+  const content = (hit.content ?? "").trim();
+  const title = (hit.title ?? "").trim();
+  if (content && title && !content.toLowerCase().startsWith(title.toLowerCase())) {
+    const combined = `${title}. ${content}`;
+    return combined.length > SNIPPET_MAX ? `${combined.slice(0, SNIPPET_MAX - 1)}\u2026` : combined;
+  }
+  const primary = content || title || hit.url;
+  return primary.length > SNIPPET_MAX ? `${primary.slice(0, SNIPPET_MAX - 1)}\u2026` : primary;
+}
+function hitsToFacts(hits, maxFacts) {
+  const seen = /* @__PURE__ */ new Set();
+  const facts = [];
+  for (const hit of hits) {
+    if (!hit.url || seen.has(hit.url)) continue;
+    seen.add(hit.url);
+    const text = factTextFromHit(hit);
+    if (!text) continue;
+    facts.push({ text, sourceUrl: hit.url });
+    if (facts.length >= maxFacts) break;
+  }
+  return facts;
+}
+async function loadCache(path) {
+  if (!path) return {};
+  try {
+    const { readFile } = await import("node:fs/promises");
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    return {};
+  }
+}
+async function saveCache(path, cache) {
+  if (!path) return;
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(path, `${JSON.stringify(cache, null, 2)}
+`);
+}
+var WebResearcher = class {
+  constructor(options) {
+    this.options = options;
+    this.id = `web:${options.provider.id}`;
+  }
+  options;
+  id;
+  cache = {};
+  cacheLoaded = false;
+  dirty = false;
+  async ensureCache() {
+    if (this.cacheLoaded) return;
+    this.cache = await loadCache(this.options.cachePath);
+    this.cacheLoaded = true;
+  }
+  recordRequest() {
+    if (this.options.stats) this.options.stats.requests += 1;
+  }
+  recordCacheHit() {
+    if (this.options.stats) this.options.stats.cacheHits += 1;
+  }
+  async research(claim, topic, context) {
+    await this.ensureCache();
+    const key = claim.normalized;
+    if (key in this.cache) {
+      this.recordCacheHit();
+      return this.cache[key] ?? [];
+    }
+    this.recordRequest();
+    const maxFacts = this.options.maxFacts ?? 5;
+    const query = buildIntentQuery(claim, topic, context);
+    let facts = [];
+    if (query === null || !query.trim()) {
+      this.cache[key] = [];
+      this.dirty = true;
+      await saveCache(this.options.cachePath, this.cache);
+      return [];
+    }
+    try {
+      const hits = await this.options.provider.search(query, maxFacts * 2);
+      const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
+      facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
+    } catch {
+      facts = [];
+    }
+    this.cache[key] = facts;
+    this.dirty = true;
+    await saveCache(this.options.cachePath, this.cache);
+    return facts;
+  }
+  async flushCache() {
+    if (this.dirty && this.options.cachePath) {
+      await saveCache(this.options.cachePath, this.cache);
+    }
+  }
+};
+
 // harness/pipeline.ts
 function summarizeLatency(samples) {
   return Object.fromEntries(
@@ -615,6 +921,8 @@ function createPipelineSession(config) {
   let duplicatesMerged = 0;
   let factsProposed = 0;
   let factsDroppedForNoSource = 0;
+  let researchSkippedEmptyQuery = 0;
+  const discourseBuffer = new SessionDiscourseBuffer();
   const record = (mediaMs, stage, type, detail, refId, latencyMs, claim) => {
     timeline.push({
       atMs: Number((globalThis.performance.now() - started).toFixed(3)),
@@ -659,7 +967,10 @@ function createPipelineSession(config) {
     }
     const priorTopicId = topicByMergedClaim.get(merged.id);
     const priorTopic = priorTopicId ? topics.find((candidate) => candidate.id === priorTopicId) : void 0;
-    const topic = priorTopic ?? await timed("topicGrouper", () => config.grouper.group(claim, topics));
+    const researchContext = {
+      discourse: discourseBuffer.snapshot(claim.endMs)
+    };
+    const topic = priorTopic ?? await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext));
     if (priorTopic) priorTopic.claimIds.push(claim.id);
     topicByMergedClaim.set(merged.id, topic.id);
     record(claim.endMs, "topicGrouper", "topic-grouped", topic.title, topic.id, void 0, claim);
@@ -678,11 +989,38 @@ function createPipelineSession(config) {
     } else {
       const proposedFacts = await timed(
         "researcher",
-        () => config.researcher.research(claim, topic)
+        () => config.researcher.research(claim, topic, researchContext)
       );
       factsProposed += proposedFacts.length;
       facts = proposedFacts.filter(isCitedFact);
       factsDroppedForNoSource += proposedFacts.length - facts.length;
+    }
+    const liveWebResearch = config.researchHandle.id.startsWith("web:");
+    if (!existingPage && facts.length === 0 && liveWebResearch) {
+      const query = buildIntentQuery(claim, topic, researchContext);
+      if (query === null) {
+        researchSkippedEmptyQuery += 1;
+        record(
+          claim.endMs,
+          "researcher",
+          "research-skipped-empty-query",
+          "No searchable terms after intent rewrite",
+          topic.id,
+          void 0,
+          claim
+        );
+      } else {
+        record(
+          claim.endMs,
+          "researcher",
+          "research-no-relevant-hit",
+          "No on-topic Wikipedia match",
+          topic.id,
+          void 0,
+          claim
+        );
+      }
+      return;
     }
     const built = await timed(
       "pageBuilder",
@@ -711,6 +1049,9 @@ function createPipelineSession(config) {
     );
   };
   const processSegments = async (segments, mediaTimeMs) => {
+    for (const segment of segments) {
+      discourseBuffer.push(segment.text, mediaTimeMs);
+    }
     const claims = await timed(
       "claimExtractor",
       () => config.extractor.extract(segments, { mediaTimeMs })
@@ -758,6 +1099,7 @@ function createPipelineSession(config) {
       researchCacheHits: researchStats.cacheHits,
       claimsResearched: researchStats.claimsResearched,
       claimsSkippedNonCheckable: researchStats.claimsSkippedNonCheckable,
+      researchSkippedEmptyQuery,
       speed: config.speed,
       chunkMs: config.chunkMs,
       durationMs: config.durationMs,
@@ -1019,106 +1361,6 @@ function floatToInt16(sample) {
   const clamped = Math.max(-1, Math.min(1, sample));
   return clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
 }
-
-// pipeline/research.ts
-var SNIPPET_MAX = 280;
-var QUERY_MAX = 400;
-function buildResearchQuery(claim, topic) {
-  const parts = [claim.text.trim()];
-  const title = topic.title.trim();
-  if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
-    parts.push(title);
-  }
-  const query = parts.join(". ");
-  return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}\u2026` : query;
-}
-function factTextFromHit(hit) {
-  const content = (hit.content ?? "").trim();
-  const title = (hit.title ?? "").trim();
-  if (content && title && !content.toLowerCase().startsWith(title.toLowerCase())) {
-    const combined = `${title}. ${content}`;
-    return combined.length > SNIPPET_MAX ? `${combined.slice(0, SNIPPET_MAX - 1)}\u2026` : combined;
-  }
-  const primary = content || title || hit.url;
-  return primary.length > SNIPPET_MAX ? `${primary.slice(0, SNIPPET_MAX - 1)}\u2026` : primary;
-}
-function hitsToFacts(hits, maxFacts) {
-  const seen = /* @__PURE__ */ new Set();
-  const facts = [];
-  for (const hit of hits) {
-    if (!hit.url || seen.has(hit.url)) continue;
-    seen.add(hit.url);
-    const text = factTextFromHit(hit);
-    if (!text) continue;
-    facts.push({ text, sourceUrl: hit.url });
-    if (facts.length >= maxFacts) break;
-  }
-  return facts;
-}
-async function loadCache(path) {
-  if (!path) return {};
-  try {
-    const { readFile } = await import("node:fs/promises");
-    return JSON.parse(await readFile(path, "utf8"));
-  } catch {
-    return {};
-  }
-}
-async function saveCache(path, cache) {
-  if (!path) return;
-  const { writeFile } = await import("node:fs/promises");
-  await writeFile(path, `${JSON.stringify(cache, null, 2)}
-`);
-}
-var WebResearcher = class {
-  constructor(options) {
-    this.options = options;
-    this.id = `web:${options.provider.id}`;
-  }
-  options;
-  id;
-  cache = {};
-  cacheLoaded = false;
-  dirty = false;
-  async ensureCache() {
-    if (this.cacheLoaded) return;
-    this.cache = await loadCache(this.options.cachePath);
-    this.cacheLoaded = true;
-  }
-  recordRequest() {
-    if (this.options.stats) this.options.stats.requests += 1;
-  }
-  recordCacheHit() {
-    if (this.options.stats) this.options.stats.cacheHits += 1;
-  }
-  async research(claim, topic) {
-    await this.ensureCache();
-    const key = claim.normalized;
-    if (key in this.cache) {
-      this.recordCacheHit();
-      return this.cache[key] ?? [];
-    }
-    this.recordRequest();
-    const maxFacts = this.options.maxFacts ?? 5;
-    const query = buildResearchQuery(claim, topic);
-    let facts = [];
-    try {
-      const hits = await this.options.provider.search(query, maxFacts);
-      facts = hitsToFacts(hits, maxFacts).filter(isCitedFact);
-    } catch {
-      facts = [];
-    }
-    this.cache[key] = facts;
-    this.dirty = true;
-    await saveCache(this.options.cachePath, this.cache);
-    return facts;
-  }
-  async flushCache() {
-    if (this.dirty && this.options.cachePath) {
-      await saveCache(this.options.cachePath, this.cache);
-    }
-  }
-};
 
 // pipeline/wikipedia.ts
 function stripHtml(value) {

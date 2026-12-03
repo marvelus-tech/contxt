@@ -1,6 +1,9 @@
 import { ClaimIndex } from "../pipeline/claims.js";
+import { SessionDiscourseBuffer } from "../pipeline/discourse.js";
+import { buildIntentQuery } from "../pipeline/research.js";
 import type { ResearcherHandle } from "../pipeline/researchers.js";
 import { isCitedFact } from "../pipeline/stages.js";
+import type { ResearchContext } from "../pipeline/types.js";
 import type {
   Claim,
   ClaimExtractor,
@@ -117,6 +120,8 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
   let duplicatesMerged = 0;
   let factsProposed = 0;
   let factsDroppedForNoSource = 0;
+  let researchSkippedEmptyQuery = 0;
+  const discourseBuffer = new SessionDiscourseBuffer();
 
   const record = (
     mediaMs: number,
@@ -174,9 +179,12 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     const priorTopic = priorTopicId
       ? topics.find((candidate) => candidate.id === priorTopicId)
       : undefined;
+    const researchContext: ResearchContext = {
+      discourse: discourseBuffer.snapshot(claim.endMs),
+    };
     const topic =
       priorTopic ??
-      (await timed("topicGrouper", () => config.grouper.group(claim, topics)));
+      (await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext)));
     if (priorTopic) priorTopic.claimIds.push(claim.id);
     topicByMergedClaim.set(merged.id, topic.id);
     record(claim.endMs, "topicGrouper", "topic-grouped", topic.title, topic.id, undefined, claim);
@@ -195,11 +203,39 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       );
     } else {
       const proposedFacts = await timed("researcher", () =>
-        config.researcher.research(claim, topic),
+        config.researcher.research(claim, topic, researchContext),
       );
       factsProposed += proposedFacts.length;
       facts = proposedFacts.filter(isCitedFact);
       factsDroppedForNoSource += proposedFacts.length - facts.length;
+    }
+
+    const liveWebResearch = config.researchHandle.id.startsWith("web:");
+    if (!existingPage && facts.length === 0 && liveWebResearch) {
+      const query = buildIntentQuery(claim, topic, researchContext);
+      if (query === null) {
+        researchSkippedEmptyQuery += 1;
+        record(
+          claim.endMs,
+          "researcher",
+          "research-skipped-empty-query",
+          "No searchable terms after intent rewrite",
+          topic.id,
+          undefined,
+          claim,
+        );
+      } else {
+        record(
+          claim.endMs,
+          "researcher",
+          "research-no-relevant-hit",
+          "No on-topic Wikipedia match",
+          topic.id,
+          undefined,
+          claim,
+        );
+      }
+      return;
     }
 
     const built = await timed("pageBuilder", () =>
@@ -232,6 +268,9 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     segments: TranscriptSegment[],
     mediaTimeMs: number,
   ): Promise<void> => {
+    for (const segment of segments) {
+      discourseBuffer.push(segment.text, mediaTimeMs);
+    }
     const claims = await timed("claimExtractor", () =>
       config.extractor.extract(segments, { mediaTimeMs }),
     );
@@ -283,6 +322,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       researchCacheHits: researchStats.cacheHits,
       claimsResearched: researchStats.claimsResearched,
       claimsSkippedNonCheckable: researchStats.claimsSkippedNonCheckable,
+      researchSkippedEmptyQuery,
       speed: config.speed,
       chunkMs: config.chunkMs,
       durationMs: config.durationMs,

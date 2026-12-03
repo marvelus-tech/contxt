@@ -1,5 +1,9 @@
+import { matchTokens } from "./claims.js";
+import { filterRelevantHits } from "./relevance.js";
 import { isCitedFact } from "./stages.js";
-import type { Claim, Fact, Researcher, Topic } from "./types.js";
+import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
+
+export { filterRelevantHits, scoreHitRelevance } from "./relevance.js";
 
 export type { ResearcherStatus } from "./types.js";
 
@@ -17,14 +21,72 @@ export interface SearchProvider {
 const SNIPPET_MAX = 280;
 const QUERY_MAX = 400;
 
-export function buildResearchQuery(claim: Claim, topic: Topic): string {
-  const parts = [claim.text.trim()];
+/** Tokens that pollute Wikipedia keyword search on live speech (homonyms, hedges). */
+export const RESEARCH_QUERY_STOP = new Set([
+  "wonder",
+  "wondering",
+  "interesting",
+  "species",
+  "really",
+  "very",
+  "just",
+  "maybe",
+  "like",
+  "think",
+  "know",
+  "said",
+  "located",
+  "location",
+  "where",
+  "they",
+  "them",
+  "their",
+  "there",
+]);
+
+export function researchTokensFromText(text: string): string[] {
+  return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
+}
+
+function stripCuriosityPrefix(text: string): string {
+  return text
+    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "")
+    .replace(/\?["')\]]?\s*$/i, "")
+    .trim();
+}
+
+function meaningfulTokenCount(tokens: string[]): number {
+  return tokens.filter((t) => t.length > 2).length;
+}
+
+/** Intent-first Wikipedia query: anchors, stopwords stripped, curiosity prefixes removed. */
+export function buildIntentQuery(
+  claim: Claim,
+  topic: Topic,
+  context?: ResearchContext,
+): string | null {
+  const base = stripCuriosityPrefix(claim.text);
+  let claimTokens = researchTokensFromText(base);
+  if (context?.discourse?.primaryAnchor) {
+    const anchor = context.discourse.primaryAnchor;
+    if (!claimTokens.includes(anchor)) {
+      claimTokens = [anchor, ...claimTokens];
+    }
+  }
+  if (meaningfulTokenCount(claimTokens) < 1) return null;
+  let query = claimTokens.join(" ").trim();
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
-    parts.push(title);
+    const titleTokens = researchTokensFromText(title);
+    if (titleTokens.length) query = `${query} ${titleTokens.join(" ")}`.trim();
   }
-  const query = parts.join(". ");
+  if (meaningfulTokenCount(researchTokensFromText(query)) < 1) return null;
   return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}…` : query;
+}
+
+/** @deprecated Use buildIntentQuery; kept for tests and legacy callers. */
+export function buildResearchQuery(claim: Claim, topic: Topic, context?: ResearchContext): string {
+  return buildIntentQuery(claim, topic, context) ?? "";
 }
 
 function factTextFromHit(hit: SearchHit): string {
@@ -146,7 +208,7 @@ export class WebResearcher implements Researcher {
     if (this.options.stats) this.options.stats.cacheHits += 1;
   }
 
-  async research(claim: Claim, topic: Topic): Promise<Fact[]> {
+  async research(claim: Claim, topic: Topic, context?: ResearchContext): Promise<Fact[]> {
     await this.ensureCache();
     const key = claim.normalized;
     if (key in this.cache) {
@@ -155,11 +217,18 @@ export class WebResearcher implements Researcher {
     }
     this.recordRequest();
     const maxFacts = this.options.maxFacts ?? 5;
-    const query = buildResearchQuery(claim, topic);
+    const query = buildIntentQuery(claim, topic, context);
     let facts: Fact[] = [];
+    if (query === null || !query.trim()) {
+      this.cache[key] = [];
+      this.dirty = true;
+      await saveCache(this.options.cachePath, this.cache);
+      return [];
+    }
     try {
-      const hits = await this.options.provider.search(query, maxFacts);
-      facts = hitsToFacts(hits, maxFacts).filter(isCitedFact);
+      const hits = await this.options.provider.search(query, maxFacts * 2);
+      const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
+      facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
     } catch {
       facts = [];
     }

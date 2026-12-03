@@ -27,7 +27,7 @@
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
           <li>
-            <button type="button" class="cntxt-link text-btn record-timeline-toggle" id="btn-timeline" aria-expanded="false" aria-controls="moments-panel">Timeline</button>
+            <button type="button" class="cntxt-link text-btn record-timeline-toggle" id="btn-timeline" aria-expanded="false" aria-controls="moments-panel">Moments</button>
           </li>
         </ul>
       </nav>
@@ -53,27 +53,31 @@
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
             <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
           </nav>
-          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
-            Timeline
+          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel" hidden>
+            Moments
           </button>
         </div>
         <article id="topic-detail" class="insight-deck" tabindex="-1" aria-live="polite">
           <p class="muted insight-deck__empty">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
-        </motion.article>
+        </article>
       </section>
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
+        <div class="moments-panel__handle" aria-hidden="true"></div>
         <div class="moments-panel__head">
-          <h2 id="moments-heading">Timeline</h2>
+          <div>
+            <h2 id="moments-heading">Moments in this session</h2>
+            <p class="moments-panel__help">Topics from your speech. Tap one to jump the slide deck.</p>
+          </div>
           <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
           <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search insights or speakers" autocomplete="off">
+          <input id="topic-search" type="search" placeholder="Search moments or speakers" autocomplete="off">
           <details class="refine">
-            <summary>Filter timeline</summary>
-            <div class="refine__body filters" role="group" aria-label="Timeline filters">
+            <summary>Filter moments</summary>
+            <div class="refine__body filters" role="group" aria-label="Moments filters">
               <button type="button" class="chip is-on" data-filter="all">All</button>
               <button type="button" class="chip" data-filter="page-updated">Updated</button>
               <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
@@ -84,10 +88,11 @@
       </aside>
     </div>
 
-    <section class="record-dock" aria-label="Live microphone">
+    <section class="record-dock record-dock--instrument" aria-label="Live microphone">
+      <div class="record-dock__bars" id="record-level-bars" role="meter" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
       <div class="record-dock__inner">
         <div class="record-control-wrap">
-          <svg class="record-level-ring" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+          <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
             <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
             <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
           </svg>
@@ -99,17 +104,17 @@
         </div>
         <div class="record-dock__meta">
           <p class="speech-teaser" id="speech-teaser" aria-live="polite" hidden></p>
+          <p id="mic-status" class="mic-status record-dock__status" role="status">Microphone is idle.</p>
           <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
-          <p id="mic-status" class="mic-status sr-only" role="status">Microphone is idle.</p>
         </div>
       </div>
-      <p id="mic-hint" class="partial-line token-hint" hidden></p>
-      <p id="partial" class="sr-only" aria-live="polite">Waiting for speech.</p>
-      <p id="heard-live" class="sr-only" aria-live="polite"></p>
-      <details id="heard-details" class="heard-disclosure" hidden>
+      <details id="heard-details" class="heard-disclosure heard-disclosure--instrument" hidden>
         <summary>What you said</summary>
         <ol id="transcript" class="transcript-compact"></ol>
       </details>
+      <p id="mic-hint" class="partial-line token-hint" hidden></p>
+      <p id="partial" class="sr-only" aria-live="polite">Waiting for speech.</p>
+      <p id="heard-live" class="sr-only" aria-live="polite"></p>
     </section>
 
     <section class="session-actions" id="session-actions" hidden aria-label="After recording">
@@ -138,7 +143,8 @@
         <ul class="cntxt-foot__nav">
           <li><a href="../">Sessions</a></li>
           <li><a href="../1992-debate/">Demo</a></li>
-          <li><a href="../help/saving-sessions.html">Help</a></li>
+          <li><a href="../help/live-research.html">Live research</a></li>
+          <li><a href="../help/saving-sessions.html">Saving sessions</a></li>
         </ul>
       </nav>
       <p class="cntxt-foot__note">Present mode is for published sessions in the hub. <a href="../help/saving-sessions.html">How saving works</a></p>
