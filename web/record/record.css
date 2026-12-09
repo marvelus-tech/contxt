@@ -610,6 +610,20 @@
   background: color-mix(in srgb, var(--record) 92%, #000);
 }
 
+.record-transport-btn--pause.is-arming,
+.record-transport-btn--pause.is-arming:hover,
+.record-transport-btn--pause.is-arming:focus-visible {
+  cursor: wait;
+  opacity: 0.88;
+  border-color: color-mix(in srgb, var(--record) 48%, var(--muted));
+  background: color-mix(in srgb, var(--record) 78%, var(--muted));
+  box-shadow: none;
+}
+
+.record-dock.is-connecting .record-timer__phase {
+  font-variant-numeric: tabular-nums;
+}
+
 .record-transport-btn__glyph--pause {
   display: block;
   width: 0.65rem;

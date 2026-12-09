@@ -91,4 +91,10 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /record-timer/);
   assert.match(recordJs, /is-capturing/);
   assert.match(recordJs, /is-paused/);
+  assert.match(recordJs, /updatePauseTransport/);
+  assert.match(recordJs, /transportWarmupKind/);
+  assert.match(recordJs, /Resuming…/);
+  assert.match(recordJs, /Starting…/);
+  assert.match(recordJs, /is-arming/);
+  assert.match(recordCss, /\.record-transport-btn--pause\.is-arming/);
 });
