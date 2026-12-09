@@ -89,18 +89,7 @@
     </div>
 
     <section class="record-dock record-dock--instrument" aria-label="Live microphone">
-      <div class="record-dock__instrument-row">
-        <div class="record-control-wrap">
-          <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
-            <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
-            <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
-          </svg>
-          <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session" aria-describedby="mic-status">
-            <span class="record-button__idle" aria-hidden="true"></span>
-            <span class="record-button__stop" aria-hidden="true"></span>
-            <span id="mic-label" class="sr-only">Start live session</span>
-          </button>
-        </div>
+      <div class="record-dock__viz">
         <div
           class="record-spectrum record-spectrum--reflect"
           id="record-spectrum"
@@ -111,6 +100,31 @@
           aria-valuenow="0"
         >
           <div class="record-spectrum__cols" id="record-spectrum-cols"></div>
+        </div>
+      </div>
+      <div class="record-dock__transport" aria-label="Recording controls">
+        <p id="record-timer" class="record-timer" role="timer" aria-live="off">0:00</p>
+        <div class="record-dock__transport-cluster record-dock__transport-cluster--idle">
+          <div class="record-control-wrap">
+            <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+              <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
+              <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
+            </svg>
+            <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session" aria-describedby="mic-status">
+              <span class="record-button__idle" aria-hidden="true"></span>
+              <span class="record-button__stop" aria-hidden="true"></span>
+              <span id="mic-label" class="sr-only">Start live session</span>
+            </button>
+          </div>
+        </div>
+        <div class="record-dock__transport-cluster record-dock__transport-cluster--live">
+          <button type="button" id="btn-record-stop" class="record-transport-btn record-transport-btn--stop" aria-label="Stop recording">
+            <span class="record-transport-btn__glyph record-transport-btn__glyph--stop" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btn-record-pause" class="record-transport-btn record-transport-btn--pause" aria-label="Pause recording">
+            <span class="record-transport-btn__glyph record-transport-btn__glyph--pause" aria-hidden="true"></span>
+            <span class="record-transport-btn__text">Pause</span>
+          </button>
         </div>
       </div>
       <div class="record-dock__footer" aria-label="Recording status">
