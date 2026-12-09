@@ -1480,6 +1480,7 @@ var PHASE_COPY = {
   "token-missing": "Live speech is not connected on this site yet. The microphone needs a token server before it can start.",
   "token-error": "The speech token server did not respond. Check the server configuration, then try again.",
   stopped: "Microphone stopped.",
+  paused: "Microphone paused. Resume when you are ready to continue.",
   error: "The microphone could not start. Try again."
 };
 function micNotice(phase, message) {
