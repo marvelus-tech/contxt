@@ -41,7 +41,7 @@ export function createMicrophonePipeline(fetchImpl: typeof fetch = fetch) {
   };
   const researcher = new WebResearcher({
     provider: new WikipediaSearchProvider(fetchImpl),
-    maxFacts: 3,
+    maxFacts: 1,
     stats,
   });
   const session = createPipelineSession({

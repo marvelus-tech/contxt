@@ -1,4 +1,5 @@
 import { matchTokens } from "./claims.js";
+import { extractEntityPhrases } from "./entities.js";
 import { filterRelevantHits } from "./relevance.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
@@ -42,6 +43,18 @@ export const RESEARCH_QUERY_STOP = new Set([
   "them",
   "their",
   "there",
+  "tiny",
+  "tiniest",
+  "small",
+  "smallest",
+  "big",
+  "biggest",
+  "huge",
+  "largest",
+  "massive",
+  "enormous",
+  "giant",
+  "miniature",
 ]);
 
 export function researchTokensFromText(text: string): string[] {
@@ -74,7 +87,19 @@ export function buildIntentQuery(
     }
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
-  let query = claimTokens.join(" ").trim();
+  const entities = extractEntityPhrases(base);
+  const primaryEntity =
+    entities.find((p) => p.split(/\s+/).length >= 2) ??
+    entities.find((p) => /^Lake\s/i.test(p)) ??
+    entities[0];
+  const lead = primaryEntity ? `"${primaryEntity}"` : "";
+  const tailTokens = claimTokens.filter((t) => {
+    if (!primaryEntity) return true;
+    const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    return !parts.includes(t);
+  });
+  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
     const titleTokens = researchTokensFromText(title);
@@ -228,7 +253,11 @@ export class WebResearcher implements Researcher {
     try {
       const hits = await this.options.provider.search(query, maxFacts * 2);
       const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
-      facts = hitsToFacts(relevant, maxFacts).filter(isCitedFact);
+      const factCap =
+        this.options.provider.id === "wikipedia"
+          ? Math.min(maxFacts, 1)
+          : maxFacts;
+      facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
     } catch {
       facts = [];
     }

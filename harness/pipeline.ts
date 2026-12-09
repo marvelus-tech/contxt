@@ -46,6 +46,7 @@ export interface PipelineSnapshot {
   pagesUpdated: number;
   factsProposed: number;
   researchRequests: number;
+  researchCacheHits?: number;
 }
 
 export interface PipelineSession extends PipelineSessionConfig {
@@ -296,6 +297,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     pagesUpdated,
     factsProposed,
     researchRequests: config.researchHandle.stats().requests,
+    researchCacheHits: config.researchHandle.stats().cacheHits,
   });
 
   const finalize = async (
