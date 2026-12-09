@@ -610,6 +610,23 @@
   background: color-mix(in srgb, var(--record) 92%, #000);
 }
 
+.record-transport-btn--pause.is-arming {
+  cursor: wait;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--record) 38%, var(--paper));
+  color: color-mix(in srgb, var(--ink) 82%, var(--record));
+  border-color: color-mix(in srgb, var(--record) 28%, var(--line));
+  box-shadow: none;
+}
+
+.record-transport-btn--pause.is-arming .record-transport-btn__glyph--pause {
+  display: none;
+}
+
+.record-dock.is-capturing:not(.is-live):not(.is-paused) .speech-teaser--desktop {
+  display: none !important;
+}
+
 .record-transport-btn__glyph--pause {
   display: block;
   width: 0.65rem;

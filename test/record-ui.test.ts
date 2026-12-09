@@ -60,6 +60,9 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /BAND_COUNT\s*=\s*20/);
   assert.doesNotMatch(recordJs, /record-spectrum__peak/);
   assert.match(recordJs, /is-peak/);
+  assert.match(recordJs, /updatePauseTransport/);
+  assert.match(recordJs, /Resuming/);
+  assert.match(recordJs, /is-arming/);
   assert.match(recordJs, /createInsightWorkspace/);
   assert.match(recordJs, /onSnapshot/);
   assert.match(recordJs, /mode:\s*"live"/);
