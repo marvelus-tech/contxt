@@ -433,7 +433,10 @@
 .record-timer {
   margin: 0;
   flex: 0 0 auto;
-  min-width: 3.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 5.5rem;
   font-family: var(--mono);
   font-size: 0.82rem;
   font-weight: 600;
@@ -443,7 +446,22 @@
   opacity: 0.45;
 }
 
-.record-dock.is-live .record-timer {
+.record-timer::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--record);
+  opacity: 0;
+}
+
+.record-dock.is-live .record-timer::before {
+  opacity: 1;
+}
+
+.record-dock.is-live .record-timer,
+.record-dock.is-paused .record-timer {
   opacity: 1;
   color: var(--ink);
 }
@@ -459,12 +477,20 @@
   display: none;
 }
 
-.record-dock.is-live .record-dock__transport-cluster--idle {
+.record-dock.is-capturing .record-dock__transport-cluster--idle {
   display: none;
 }
 
-.record-dock.is-live .record-dock__transport-cluster--live {
+.record-dock.is-capturing .record-dock__transport-cluster--live {
   display: flex;
+}
+
+.record-dock.is-paused .record-transport-btn--pause .record-transport-btn__glyph--pause {
+  width: 0;
+  height: 0;
+  border: 0.42rem solid transparent;
+  border-left: 0.72rem solid #fff;
+  border-radius: 0;
 }
 
 .record-transport-btn {
