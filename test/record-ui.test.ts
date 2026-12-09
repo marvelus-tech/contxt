@@ -28,10 +28,13 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="record-timer"/);
   assert.match(html, /id="btn-record-stop"/);
   assert.match(html, /id="btn-record-pause"/);
-  assert.match(html, /record-dock__footer/);
+  assert.match(html, /session-research-info/);
+  assert.match(html, /id="research-note"/);
+  assert.match(html, /id="record-timer-phase"/);
+  assert.match(html, /record-control-wrap__label/);
+  assert.doesNotMatch(html, /record-dock__footer/);
   assert.match(html, /record-spectrum[\s\S]*record-dock__viz|record-dock__viz[\s\S]*id="record-spectrum"/);
   assert.match(html, /id="heard-now"/);
-  assert.match(html, /record-dock__footer[\s\S]*id="heard-now"/);
 
   const recordCss = await readRecord("web/record/record.css");
   assert.match(recordCss, /--record-instrument-bg:/);
@@ -55,6 +58,8 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   const recordJs = await readRecord("web/record/record.js");
   assert.match(recordJs, /initSpectrum/);
   assert.match(recordJs, /BAND_COUNT\s*=\s*20/);
+  assert.doesNotMatch(recordJs, /record-spectrum__peak/);
+  assert.match(recordJs, /is-peak/);
   assert.match(recordJs, /createInsightWorkspace/);
   assert.match(recordJs, /onSnapshot/);
   assert.match(recordJs, /mode:\s*"live"/);

@@ -17,7 +17,7 @@ async function readText(name: string): Promise<string> {
 test("record page includes heard-now transport line", async () => {
   const html = await readText("web/record/index.html");
   assert.match(html, /id="heard-now"/);
-  assert.match(html, /class="heard-now"/);
+  assert.match(html, /class="[^"]*heard-now/);
 });
 
 test("deriveLiveStatus covers hearing and research skip states", async () => {

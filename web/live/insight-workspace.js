@@ -568,10 +568,10 @@ export function createInsightWorkspace(refs, options = {}) {
       } else {
         switch (status.state) {
           case "hearing":
-            sessionMeta.textContent = "Hearing you · Wikipedia on standby";
+            sessionMeta.textContent = "Hearing you…";
             break;
           case "waitingSentence":
-            sessionMeta.textContent = "Listening · finish a checkable sentence";
+            sessionMeta.textContent = "Finish a checkable sentence";
             break;
           case "skipped":
             sessionMeta.textContent = "Last claim skipped · open Moments for why";
@@ -588,17 +588,25 @@ export function createInsightWorkspace(refs, options = {}) {
       }
     }
 
+    const researchTrigger = document.getElementById("session-research-trigger");
     if (researchNote) {
+      let body = "Wikipedia · 0 lookups";
       if (!sessionIsLive) {
-        researchNote.textContent = "Wikipedia · 0 lookups";
+        body = "Wikipedia · 0 lookups";
       } else if (status.state === "skipped") {
-        researchNote.textContent = "Skipped · tap Moments";
+        body = "Last claim skipped · open Moments for why";
       } else if (status.state === "noMatch") {
-        researchNote.textContent = "No on-topic source";
-      } else if (status.state === "hearing" || status.state === "waitingSentence") {
-        researchNote.textContent = `Listening · Wikipedia ${lookups}`;
+        body = "No on-topic Wikipedia match for the last claim";
       } else {
-        researchNote.textContent = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+        body = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+      }
+      researchNote.textContent = body;
+      if (researchTrigger) {
+        const short =
+          lookups > 0
+            ? `Session details, ${lookups} Wikipedia lookup${lookups === 1 ? "" : "s"}`
+            : "Session details, Wikipedia on standby";
+        researchTrigger.setAttribute("aria-label", short);
       }
     }
 

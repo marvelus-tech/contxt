@@ -41,7 +41,13 @@
         <span aria-hidden="true">/</span>
         <span id="session-title" class="session-breadcrumb__current">Live session</span>
       </p>
-      <p class="session-meta" id="session-meta">Live · insights appear as you speak</p>
+      <div class="session-head__meta-row">
+        <p class="session-meta" id="session-meta">Live · insights appear as you speak</p>
+        <details class="session-research-info" id="session-research-info">
+          <summary class="session-research-info__trigger" id="session-research-trigger">Session details</summary>
+          <p class="session-research-info__body" id="research-note">Wikipedia · 0 lookups</p>
+        </details>
+      </div>
     </div>
 
     <div class="workspace" id="workspace">
@@ -103,18 +109,22 @@
         </div>
       </div>
       <div class="record-dock__transport" aria-label="Recording controls">
-        <p id="record-timer" class="record-timer" role="timer" aria-live="off"><span class="record-timer__value">00:00:00</span></p>
+        <p id="record-timer" class="record-timer" role="timer" aria-live="off">
+          <span class="record-timer__value">00:00:00</span>
+          <span class="record-timer__phase" id="record-timer-phase" hidden></span>
+        </p>
+        <p id="mic-status" class="sr-only" role="status" aria-live="polite">Microphone is idle.</p>
         <div class="record-dock__transport-cluster record-dock__transport-cluster--idle">
-          <div class="record-control-wrap">
+          <div class="record-control-wrap record-control-wrap--labeled">
             <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
               <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
               <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
             </svg>
-            <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session" aria-describedby="mic-status">
+            <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session">
               <span class="record-button__idle" aria-hidden="true"></span>
               <span class="record-button__stop" aria-hidden="true"></span>
-              <span id="mic-label" class="sr-only">Start live session</span>
             </button>
+            <span id="mic-label" class="record-control-wrap__label">Start live session</span>
           </div>
         </div>
         <div class="record-dock__transport-cluster record-dock__transport-cluster--live">
@@ -127,13 +137,7 @@
           </button>
         </div>
       </div>
-      <div class="record-dock__footer" aria-label="Recording status">
-        <p id="mic-status" class="mic-status record-dock__status" role="status">Microphone is idle.</p>
-        <span class="record-dock__footer-sep" aria-hidden="true">·</span>
-        <p class="research-pill" id="research-note">Wikipedia · 0 lookups</p>
-        <span class="record-dock__footer-sep heard-now-sep" aria-hidden="true" hidden>·</span>
-        <p id="heard-now" class="heard-now" aria-live="polite" hidden></p>
-      </div>
+      <p id="heard-now" class="sr-only heard-now" aria-live="polite" hidden></p>
       <p class="speech-teaser speech-teaser--desktop" id="speech-teaser" aria-live="polite" hidden></p>
       <details id="heard-details" class="heard-disclosure heard-disclosure--instrument" hidden>
         <summary>What you said</summary>
