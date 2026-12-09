@@ -23,10 +23,16 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-dock--instrument/);
   assert.match(html, /id="record-spectrum"/);
   assert.match(html, /record-spectrum__cols/);
-  assert.match(html, /record-dock__instrument-row/);
+  assert.match(html, /record-dock__viz/);
+  assert.match(html, /record-dock__transport/);
   assert.match(html, /record-dock__footer/);
-  assert.doesNotMatch(html, /record-dock__transport/);
-  assert.match(html, /record-spectrum[\s\S]*record-dock__instrument-row|record-dock__instrument-row[\s\S]*id="record-spectrum"/);
+  assert.doesNotMatch(html, /record-dock__instrument-row/);
+  assert.match(html, /record-dock__viz[\s\S]*id="record-spectrum"|id="record-spectrum"[\s\S]*record-dock__viz/);
+  assert.match(html, /id="record-timer"/);
+  assert.match(html, /id="btn-record-stop"/);
+  assert.match(html, /id="btn-record-pause"/);
+  assert.match(html, /record-dock__transport-cluster--idle/);
+  assert.match(html, /record-dock__transport-cluster--live/);
   assert.match(html, /id="heard-now"/);
   assert.match(html, /record-dock__footer[\s\S]*id="heard-now"/);
 
@@ -35,6 +41,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordCss, /\.record-button\[aria-pressed="true"\][\s\S]*\.record-button__stop[\s\S]*background:\s*#fff/);
   assert.doesNotMatch(recordCss, /\.research-pill::before/);
   assert.doesNotMatch(recordCss, /\.record-dock\.is-live \.record-dock__status\s*\{[^}]*font-size:\s*0/);
+  assert.match(recordCss, /--record-instrument-bg:/);
+  assert.match(recordCss, /--record-seg-dim:/);
+  assert.match(recordCss, /--record-seg-lit:/);
+  assert.match(recordCss, /\.record-dock__transport/);
+  assert.match(recordCss, /\.record-timer/);
   assert.doesNotMatch(html, /record-dock__bars/);
   assert.doesNotMatch(html, /record-level-bars/);
   assert.doesNotMatch(html, />\s*Timeline\s*</);
@@ -53,6 +64,10 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /onSnapshot/);
   assert.match(recordJs, /mode:\s*"live"/);
   assert.match(recordJs, /saveSnapshotToAccount/);
+  assert.match(recordJs, /stopButton:\s*btnRecordStop/);
+  assert.match(recordJs, /pauseButton:\s*btnRecordPause/);
+  assert.match(recordJs, /formatElapsed/);
+  assert.match(recordJs, /is-transport-live/);
 
   const recordHtml = html;
   assert.match(recordHtml, /btn-save-account/);

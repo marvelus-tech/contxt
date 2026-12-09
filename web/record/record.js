@@ -63,10 +63,69 @@ const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
 const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
+const btnRecordStop = document.getElementById("btn-record-stop");
+const btnRecordPause = document.getElementById("btn-record-pause");
+const recordTimer = document.getElementById("record-timer");
 const sessionMeta = document.getElementById("session-meta");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
 const speechTeaser = document.getElementById("speech-teaser");
+
+let timerAccumulatedMs = 0;
+let timerStartedAt = null;
+let timerInterval = null;
+
+function formatElapsed(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function elapsedMs() {
+  let ms = timerAccumulatedMs;
+  if (timerStartedAt != null) ms += Date.now() - timerStartedAt;
+  return ms;
+}
+
+function paintTimer() {
+  if (!recordTimer) return;
+  recordTimer.textContent = formatElapsed(elapsedMs());
+}
+
+function startTimerTick() {
+  if (timerInterval != null) return;
+  timerInterval = window.setInterval(paintTimer, 250);
+}
+
+function stopTimerTick() {
+  if (timerInterval == null) return;
+  window.clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function resumeTimerClock() {
+  if (timerStartedAt == null) timerStartedAt = Date.now();
+  startTimerTick();
+  paintTimer();
+}
+
+function freezeTimerClock() {
+  if (timerStartedAt != null) {
+    timerAccumulatedMs += Date.now() - timerStartedAt;
+    timerStartedAt = null;
+  }
+  stopTimerTick();
+  paintTimer();
+}
+
+function resetTimerClock() {
+  timerAccumulatedMs = 0;
+  timerStartedAt = null;
+  stopTimerTick();
+  if (recordTimer) recordTimer.textContent = "00:00:00";
+}
 
 const TEASER_MAX = 96;
 
@@ -77,7 +136,10 @@ function truncateTeaser(text) {
 }
 
 function isRecordLive() {
-  return recordDock?.classList.contains("is-live") === true;
+  return (
+    recordDock?.classList.contains("is-live") === true &&
+    recordDock?.classList.contains("is-paused") !== true
+  );
 }
 
 const heardNowSep = document.querySelector(".heard-now-sep");
@@ -117,18 +179,27 @@ function setSpeechTeaser(text) {
   speechTeaser.textContent = truncateTeaser(trimmed);
 }
 
-function setRecordLabel(pressed, phase) {
+function setRecordLabel(phase) {
   if (!btnMic) return;
-  if (pressed) {
-    btnMic.setAttribute("aria-label", "Stop live session");
-    micLabel.textContent = "Stop live session";
-  } else if (phase === "live" || phase === "connecting" || phase === "reconnecting") {
+  if (phase === "live" || phase === "connecting" || phase === "reconnecting") {
     btnMic.setAttribute("aria-label", "Listening");
     micLabel.textContent = "Listening";
+  } else if (phase === "paused") {
+    btnMic.setAttribute("aria-label", "Resume live session");
+    micLabel.textContent = "Resume live session";
   } else {
     btnMic.setAttribute("aria-label", "Start live session");
     micLabel.textContent = "Start live session";
   }
+}
+
+function updatePauseChrome(paused) {
+  if (!btnRecordPause) return;
+  btnRecordPause.setAttribute("aria-label", paused ? "Resume recording" : "Pause recording");
+  const label = btnRecordPause.querySelector(".record-transport-btn__text");
+  if (label) label.textContent = paused ? "Resume" : "Pause";
+  const glyph = btnRecordPause.querySelector(".record-transport-btn__glyph--pause");
+  glyph?.classList.toggle("record-transport-btn__glyph--play", paused);
 }
 
 function applyBandLit(band, litCount) {
@@ -245,11 +316,22 @@ function setWorkspaceBusy(busy) {
 function updateMicChrome(phase) {
   const listening = listeningPhases.has(phase);
   const live = phase === "live";
-  setRecordLabel(btnMic?.getAttribute("aria-pressed") === "true", phase);
-  if (live) setRecordLabel(true, phase);
+  const paused = phase === "paused";
+  const transportLive = live || paused;
+  setRecordLabel(phase);
   recordDock?.classList.toggle("is-live", live);
-  recordDock?.classList.toggle("is-connecting", listening && !live);
-  if (phase === "live") {
+  recordDock?.classList.toggle("is-transport-live", transportLive);
+  recordDock?.classList.toggle("is-paused", paused);
+  recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
+  updatePauseChrome(paused);
+  if (live) {
+    resumeTimerClock();
+  } else if (paused) {
+    freezeTimerClock();
+  } else if (phase === "stopped" || phase === "idle") {
+    resetTimerClock();
+  }
+  if (live) {
     statusEl.dataset.live = "true";
   } else {
     delete statusEl.dataset.live;
@@ -258,6 +340,8 @@ function updateMicChrome(phase) {
 
 bindMicrophone({
   button: btnMic,
+  stopButton: btnRecordStop,
+  pauseButton: btnRecordPause,
   label: micLabel,
   manageLabel: false,
   onPhase(notice) {
@@ -269,12 +353,14 @@ bindMicrophone({
     statusEl.textContent = message;
     statusEl.classList.toggle("is-bad", failedPhases.has(notice.phase));
     if (failedPhases.has(notice.phase)) {
+      resetTimerClock();
       setSpeechTeaser("");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: false });
       partialEl.textContent = "";
     }
     if (notice.phase === "requesting-permission") {
+      resetTimerClock();
       transcriptEl.replaceChildren();
       heardDetails.hidden = true;
       partialEl.textContent = "Waiting for speech.";
@@ -351,14 +437,9 @@ bindMicrophone({
   },
 });
 
-btnMic?.addEventListener("click", () => {
-  const pressed = btnMic.getAttribute("aria-pressed") === "true";
-  setRecordLabel(pressed, pressed ? "live" : "stopped");
-});
-
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
-  setRecordLabel(false, "stopped");
+  setRecordLabel("stopped");
   btnMic?.click();
 });
 
