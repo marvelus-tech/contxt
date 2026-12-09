@@ -11,6 +11,11 @@ import {
 } from "./mic-engine.js";
 
 const BAD_PHASES = new Set(["denied", "no-device", "insecure", "token-missing", "token-error", "error"]);
+const ACTIVE_PHASES = new Set(["requesting-permission", "connecting", "live", "reconnecting"]);
+
+function isActivePhase(value) {
+  return ACTIVE_PHASES.has(value);
+}
 
 function safeServerMessage(text) {
   if (typeof text !== "string" || text.length === 0 || text.length > 180) return "";
@@ -258,7 +263,42 @@ export function bindMicrophone(ui) {
     mute.connect(context.destination);
   }
 
+  async function pause() {
+    if (!isActivePhase(phase)) return;
+    wantLive = false;
+    generation += 1;
+    await releaseAudio();
+    setPhase("paused");
+  }
+
+  async function resume() {
+    if (phase !== "paused") return;
+    if (!window.isSecureContext) {
+      setPhase("insecure");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setPhase("error", "This browser has no microphone API.");
+      return;
+    }
+    wantLive = true;
+    retries = 0;
+    const gen = ++generation;
+    setPhase("requesting-permission");
+    try {
+      await openAudio();
+      if (!wantLive || gen !== generation) return;
+      await connect(gen);
+    } catch (error) {
+      if (gen === generation) fail(error);
+    }
+  }
+
   async function start() {
+    if (phase === "paused") {
+      await resume();
+      return;
+    }
     if (!window.isSecureContext) {
       setPhase("insecure");
       return;
@@ -294,14 +334,35 @@ export function bindMicrophone(ui) {
     }
   }
 
+  const dedicatedTransport = Boolean(ui.stopButton || ui.pauseButton);
+
   ui.button.addEventListener("click", () => {
-    if (wantLive || phase === "requesting-permission" || phase === "connecting" || phase === "live" || phase === "reconnecting") {
+    if (dedicatedTransport) {
+      if (isActivePhase(phase)) return;
+      void start();
+      return;
+    }
+    if (isActivePhase(phase) || wantLive) {
       void stop();
       return;
     }
     void start();
   });
 
+  ui.pauseButton?.addEventListener("click", () => {
+    if (phase === "paused") void resume();
+    else if (isActivePhase(phase)) void pause();
+  });
+
+  ui.stopButton?.addEventListener("click", () => {
+    void stop();
+  });
+
   setPhase("idle");
-  return { stop: () => stop() };
+  return {
+    start: () => start(),
+    stop: () => stop(),
+    pause: () => pause(),
+    resume: () => resume(),
+  };
 }
