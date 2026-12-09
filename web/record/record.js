@@ -72,6 +72,7 @@ let timerElapsedMs = 0;
 let timerAnchorMs = 0;
 let timerRaf = 0;
 let lastMicPhase = "idle";
+let resumeArmPending = false;
 
 function formatElapsed(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -114,12 +115,36 @@ function resetTimer() {
   paintTimer();
 }
 
-function updatePauseControl(phase) {
+function updatePauseTransport(phase) {
   if (!btnRecordPause) return;
-  const paused = phase === "paused";
-  btnRecordPause.setAttribute("aria-label", paused ? "Resume recording" : "Pause recording");
-  const label = btnRecordPause.querySelector(".record-transport-btn__text");
-  if (label) label.textContent = paused ? "Resume" : "Pause";
+  const labelEl = btnRecordPause.querySelector(".record-transport-btn__text");
+  const glyph = btnRecordPause.querySelector(".record-transport-btn__glyph--pause");
+  btnRecordPause.classList.remove("is-arming");
+  btnRecordPause.disabled = false;
+  btnRecordPause.removeAttribute("aria-busy");
+
+  if (phase === "paused") {
+    btnRecordPause.setAttribute("aria-label", "Resume recording");
+    if (labelEl) labelEl.textContent = "Resume";
+    if (glyph) glyph.hidden = false;
+    return;
+  }
+  if (phase === "live") {
+    btnRecordPause.setAttribute("aria-label", "Pause recording");
+    if (labelEl) labelEl.textContent = "Pause";
+    if (glyph) glyph.hidden = false;
+    return;
+  }
+  if (prepPhases.has(phase) && capturingPhases.has(phase)) {
+    let copy = resumeArmPending ? "Resuming…" : "Starting…";
+    if (phase === "reconnecting") copy = resumeArmPending ? "Resuming…" : "Reconnecting…";
+    btnRecordPause.setAttribute("aria-label", copy);
+    if (labelEl) labelEl.textContent = copy;
+    btnRecordPause.classList.add("is-arming");
+    btnRecordPause.disabled = true;
+    btnRecordPause.setAttribute("aria-busy", "true");
+    if (glyph) glyph.hidden = true;
+  }
 }
 
 const TEASER_MAX = 96;
@@ -185,20 +210,8 @@ function setIdleTransportLabel(phase) {
   micLabel.textContent = label;
 }
 
-function setTimerPhaseText(phase) {
+function setTimerPhaseText() {
   if (!recordTimerPhase) return;
-  const connecting = phase === "connecting" || phase === "reconnecting";
-  const permission = phase === "requesting-permission";
-  if (connecting || permission) {
-    recordTimerPhase.hidden = false;
-    recordTimerPhase.textContent = permission ? "Allow microphone" : "Connecting…";
-    return;
-  }
-  if (phase === "paused") {
-    recordTimerPhase.hidden = false;
-    recordTimerPhase.textContent = "Paused";
-    return;
-  }
   recordTimerPhase.hidden = true;
   recordTimerPhase.textContent = "";
 }
@@ -310,6 +323,7 @@ workspace.revealWorkspace();
 const failedPhases = new Set(["denied", "no-device", "insecure", "token-missing", "token-error", "error"]);
 const listeningPhases = new Set(["live", "connecting", "reconnecting", "requesting-permission"]);
 const capturingPhases = new Set(["live", "paused", "connecting", "reconnecting", "requesting-permission"]);
+const prepPhases = new Set(["requesting-permission", "connecting", "reconnecting"]);
 
 function setWorkspaceBusy(busy) {
   if (!workspaceEl) return;
@@ -327,12 +341,12 @@ function updateMicChrome(phase) {
   const paused = phase === "paused";
   const capturing = capturingPhases.has(phase);
   setIdleTransportLabel(phase);
-  setTimerPhaseText(phase);
+  setTimerPhaseText();
   recordDock?.classList.toggle("is-live", live);
   recordDock?.classList.toggle("is-paused", paused);
   recordDock?.classList.toggle("is-capturing", capturing);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
-  updatePauseControl(phase);
+  updatePauseTransport(phase);
   if (phase === "live") {
     statusEl.dataset.live = "true";
   } else {
@@ -348,7 +362,17 @@ const micControl = bindMicrophone({
   manageLabel: false,
   onPhase(notice) {
     const phase = notice.phase;
-    if (phase === "requesting-permission" && lastMicPhase !== "paused") {
+    const priorPhase = lastMicPhase;
+    if (priorPhase === "paused" && prepPhases.has(phase)) {
+      resumeArmPending = true;
+    }
+    if (phase === "live" || phase === "paused" || phase === "stopped" || phase === "idle") {
+      resumeArmPending = false;
+    }
+    if (failedPhases.has(phase)) {
+      resumeArmPending = false;
+    }
+    if (phase === "requesting-permission" && priorPhase !== "paused") {
       resetTimer();
     }
     if (phase === "live") startTimer();
@@ -357,7 +381,6 @@ const micControl = bindMicrophone({
       pauseTimer();
     }
     updateMicChrome(phase);
-    lastMicPhase = phase;
     let message = notice.message;
     if (phase === "live") {
       message = "Recording live. Pause or stop from the controls.";
@@ -373,18 +396,25 @@ const micControl = bindMicrophone({
       workspace.updateLiveContext({ partialText: "", isLive: false });
       partialEl.textContent = "";
     }
+    if (prepPhases.has(phase)) {
+      setSpeechTeaser("");
+    }
     if (notice.phase === "requesting-permission") {
-      transcriptEl.replaceChildren();
-      heardDetails.hidden = true;
-      partialEl.textContent = "Waiting for speech.";
-      setSpeechTeaser("Listening…");
-      heardLive.textContent = "";
-      setHeardNow("");
-      workspace.updateLiveContext({ partialText: "", isLive: false });
-      if (levelMeter) levelMeter.style.strokeDashoffset = "100";
-      resetSpectrum();
       sessionActions.hidden = true;
       setWorkspaceBusy(true);
+      if (priorPhase === "paused") {
+        partialEl.textContent = "Waiting for speech.";
+        workspace.updateLiveContext({ partialText: "", isLive: false });
+      } else {
+        transcriptEl.replaceChildren();
+        heardDetails.hidden = true;
+        partialEl.textContent = "Waiting for speech.";
+        heardLive.textContent = "";
+        setHeardNow("");
+        workspace.updateLiveContext({ partialText: "", isLive: false });
+        if (levelMeter) levelMeter.style.strokeDashoffset = "100";
+        resetSpectrum();
+      }
     }
     if (notice.phase === "live") {
       setSpeechTeaser("");
@@ -405,6 +435,7 @@ const micControl = bindMicrophone({
     if (capturingPhases.has(phase)) {
       sessionActions.hidden = true;
     }
+    lastMicPhase = phase;
   },
   onPartial(text) {
     const line = text || "Waiting for speech.";
@@ -418,8 +449,12 @@ const micControl = bindMicrophone({
       setSpeechTeaser("");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: true });
+    } else if (resumeArmPending || prepPhases.has(lastMicPhase)) {
+      setSpeechTeaser("");
+      setHeardNow("");
+      workspace.updateLiveContext({ partialText: "", isLive: false });
     } else {
-      setSpeechTeaser("Listening…");
+      setSpeechTeaser("");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: false });
     }
