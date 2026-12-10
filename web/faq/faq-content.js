@@ -85,6 +85,11 @@ export function getFaqContent(options = {}) {
   return { rows, defaultOpenId };
 }
 
+/** @param {string} [imgBase] */
+export function getFaqRows(imgBase) {
+  return getFaqContent({ imgBase }).rows;
+}
+
 function normalizeBase(base) {
   if (!base) return "";
   return base.endsWith("/") ? base : `${base}/`;
