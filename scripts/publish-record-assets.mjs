@@ -19,7 +19,8 @@ const fromRecord = join(root, "web/record");
 const fromSession = join(root, "web/session");
 const fromLive = join(root, "web/live");
 const fromHelp = join(root, "web/help");
-const helpPages = ["saving-sessions.html", "live-research.html"];
+const helpPages = ["saving-sessions.html", "live-research.html", "faq.html"];
+const fromFaq = join(root, "web/faq");
 
 const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js"];
 const recordAssets = [
@@ -49,6 +50,7 @@ async function syncCntxtTokens(cntxtRoot) {
   for (const file of fontAssets) {
     await cp(join(fromWeb, "fonts", file), join(cntxtRoot, "fonts", file));
   }
+  await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
   console.log(`cntxt tokens → ${cntxtRoot}`);
 }
 

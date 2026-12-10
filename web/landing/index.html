@@ -15,6 +15,7 @@
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
   <meta name="theme-color" content="#f7f4ee">
   <link rel="stylesheet" href="shared.css">
+  <link rel="stylesheet" href="faq/faq-accordion.css">
   <style>
     :root {
       --slide-blur-far: 6px;
@@ -559,12 +560,14 @@
       <nav class="landing-top__desktop" aria-label="Primary">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="sessions/help/faq.html">Questions</a></li>
         </ul>
       </nav>
     </div>
     <div class="landing-nav-panel" id="nav-panel" hidden>
       <nav class="landing-nav-mobile" aria-label="Mobile menu">
         <a href="sessions/">Sessions</a>
+        <a href="sessions/help/faq.html">Questions</a>
       </nav>
     </div>
   </header>
@@ -636,6 +639,21 @@
           </li>
         </ol>
       </section>
+      <section id="faq" class="faq-section" aria-labelledby="faq-heading">
+        <h2 id="faq-heading">Questions</h2>
+        <p class="faq-section__lede">
+          Tap a row for detail, links, and a visual. Open the full list any time from the footer.
+        </p>
+        <div
+          id="faq-root"
+          data-img-base="assets/hero/"
+          data-cta-record="sessions/record/"
+          data-cta-demo="sessions/1992-debate/"
+          data-cta-sessions="sessions/"
+          data-cta-live-research-help="sessions/help/live-research.html"
+          data-cta-saving-help="sessions/help/saving-sessions.html"
+        ></div>
+      </section>
     </div>
   </main>
   <footer class="cntxt-foot">
@@ -643,6 +661,7 @@
       <nav aria-label="Footer">
         <ul class="cntxt-foot__nav">
           <li><a href="sessions/">Sessions</a></li>
+          <li><a href="sessions/help/faq.html">Questions</a></li>
           <li><a href="sessions/help/live-research.html">Live research</a></li>
           <li><a href="sessions/help/saving-sessions.html">Saving sessions</a></li>
           <li><a href="sessions/1992-debate/">Demo</a></li>
@@ -653,6 +672,7 @@
       <p class="cntxt-foot__note">CNTXT turns speech into cited topic pages while you talk.</p>
     </div>
   </footer>
+  <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
     import { mountWaveHero } from "./wave-mask.js"
 

@@ -6,6 +6,7 @@ import test from "node:test";
 const pages = [
   { path: "web/help/live-research.html", canonical: "live-research.html" },
   { path: "web/help/saving-sessions.html", canonical: "saving-sessions.html" },
+  { path: "web/help/faq.html", canonical: "faq.html" },
 ];
 
 for (const page of pages) {
