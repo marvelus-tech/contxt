@@ -1,6 +1,6 @@
 import { bindMicrophone } from "./mic.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
-import { saveSnapshotToAccount } from "./record-save.js";
+import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {
   enrichPagePresentation,
   enqueuePageEnrichment,
@@ -67,6 +67,65 @@ const sessionMeta = document.getElementById("session-meta");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
 const speechTeaser = document.getElementById("speech-teaser");
+const recordCoach = document.getElementById("record-coach");
+const btnDismissCoach = document.getElementById("btn-dismiss-coach");
+const sessionOutcomeStats = document.getElementById("session-outcome-stats");
+const sessionShareRow = document.getElementById("session-share-row");
+const btnCopyShare = document.getElementById("btn-copy-share");
+
+const COACH_KEY = "cntxt_record_coach_dismissed_v1";
+let lastSavedSessionId = null;
+
+function initRecordCoach() {
+  if (!recordCoach) return;
+  try {
+    if (localStorage.getItem(COACH_KEY) === "1") return;
+  } catch {
+    /* ignore */
+  }
+  recordCoach.hidden = false;
+}
+
+function dismissRecordCoach() {
+  if (recordCoach) recordCoach.hidden = true;
+  try {
+    localStorage.setItem(COACH_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+}
+
+btnDismissCoach?.addEventListener("click", dismissRecordCoach);
+initRecordCoach();
+
+function renderSessionOutcome(snapshot) {
+  if (!sessionOutcomeStats || !snapshot) return;
+  const pages = snapshot.pages ?? [];
+  const withFacts = pages.filter((p) => (p.facts?.length ?? 0) > 0);
+  const lookups =
+    Number(snapshot.researchRequests ?? 0) + Number(snapshot.researchCacheHits ?? 0);
+  const skipped = (snapshot.timeline ?? []).filter((e) =>
+    ["claim-not-checkable", "research-no-relevant-hit", "research-skipped-empty-query"].includes(
+      e.type,
+    ),
+  ).length;
+  sessionOutcomeStats.replaceChildren();
+  const rows = [
+    ["Insights", String(withFacts.length)],
+    ["Topics", String(pages.length)],
+    ["Wikipedia lookups", String(lookups)],
+    ["Skipped claims", String(skipped)],
+  ];
+  for (const [label, value] of rows) {
+    const div = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    div.append(dt, dd);
+    sessionOutcomeStats.appendChild(div);
+  }
+}
 
 let timerElapsedMs = 0;
 let timerAnchorMs = 0;
@@ -424,6 +483,8 @@ const micControl = bindMicrophone({
     }
     if (phase === "stopped") {
       sessionActions.hidden = false;
+      renderSessionOutcome(workspace.getLastSnapshot());
+      dismissRecordCoach();
       partialEl.textContent = "Recording stopped.";
       setSpeechTeaser("");
       setHeardNow("");
@@ -509,11 +570,31 @@ btnSaveAccount?.addEventListener("click", async () => {
   statusEl.classList.remove("is-bad");
   try {
     const res = await saveSnapshotToAccount(snap, title);
-    if (res) {
+    if (res?.session?.id) {
+      lastSavedSessionId = res.session.id;
+      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      if (sessionShareRow) sessionShareRow.hidden = false;
+    } else if (res) {
       statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
     }
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
+    statusEl.classList.add("is-bad");
+  }
+});
+
+btnCopyShare?.addEventListener("click", async () => {
+  if (!lastSavedSessionId) {
+    statusEl.textContent = "Save to your account first to get a share link.";
+    return;
+  }
+  try {
+    const link = await createShareLink(lastSavedSessionId);
+    if (!link) return;
+    await navigator.clipboard.writeText(link);
+    statusEl.textContent = "Share link copied. Anyone with the link can view read-only.";
+  } catch (err) {
+    statusEl.textContent = err instanceof Error ? err.message : "Could not create share link.";
     statusEl.classList.add("is-bad");
   }
 });

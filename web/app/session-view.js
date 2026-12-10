@@ -18,8 +18,21 @@ if (!sessionId) {
   } else {
     try {
       const data = await apiFetch(apiBase, `/api/sessions/${sessionId}`);
-      document.getElementById("session-title").textContent = data.session?.title ?? "Saved session";
-      document.title = `CNTXT | ${data.session?.title ?? "Saved session"}`;
+      const title = data.session?.title ?? "Saved session";
+      document.getElementById("session-title").textContent = title;
+      document.title = `CNTXT | ${title}`;
+
+      const navPresent = document.getElementById("nav-present");
+      if (navPresent && (data.snapshot?.pages?.length ?? 0) > 0) {
+        navPresent.hidden = false;
+        navPresent.href = `present.html?id=${encodeURIComponent(sessionId)}`;
+      }
+
+      const meta = document.getElementById("session-meta");
+      if (meta) {
+        const facts = (data.snapshot?.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
+        meta.textContent = `Read-only · ${facts} insight${facts === 1 ? "" : "s"} · your account`;
+      }
 
       const workspace = createInsightWorkspace(
         {

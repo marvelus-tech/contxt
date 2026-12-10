@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Saved session</title>
-  <meta name="description" content="Browse a saved CNTXT session in read-only mode. Cited topic cards from your account, without live microphone.">
+  <meta name="description" content="Browse a saved CNTXT session with cited topic cards, moments timeline, and presentation mode.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/session.html">
   <meta name="theme-color" content="#f7f4ee">
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="app.css">
 </head>
-<body class="cntxt-shell">
+<body class="cntxt-shell record-shell">
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
@@ -20,14 +20,19 @@
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
           <li><a class="cntxt-link" href="../sessions/">Sessions hub</a></li>
+          <li><a class="cntxt-link cntxt-link--cta" id="nav-present" href="#" hidden>Present</a></li>
         </ul>
       </nav>
     </div>
   </header>
 
   <main class="cntxt-main session-layout record-layout">
-    <div class="session-head">
-      <h1 id="session-title">Saved session</h1>
+    <div class="session-head session-head--slim">
+      <p class="session-breadcrumb">
+        <a class="cntxt-link" href="sessions.html">My sessions</a>
+        <span aria-hidden="true">/</span>
+        <span id="session-title" class="session-breadcrumb__current">Saved session</span>
+      </p>
       <p class="session-meta" id="session-meta">Read-only · from your account</p>
     </div>
 
@@ -35,8 +40,8 @@
 
     <div class="workspace" id="workspace" hidden>
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
-        <div class="insight-stage__head">
-          <h2 id="insight-heading" class="sr-only">Current insight</h2>
+        <div class="insight-stage__head insight-stage__head--live">
+          <h2 id="insight-heading" class="sr-only">Topic slides</h2>
           <nav class="carousel-nav" aria-label="Browse moments">
             <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
@@ -46,18 +51,29 @@
             Browse moments
           </button>
         </div>
-        <article id="topic-detail" class="insight-hero" tabindex="-1"></article>
+        <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite"></article>
       </section>
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
-          <h2 id="moments-heading">Timeline</h2>
+          <div>
+            <h2 id="moments-heading">Moments in this session</h2>
+            <p class="moments-panel__help">Topics from your speech. Tap one to jump the slide deck.</p>
+          </div>
           <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
           <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search insights" autocomplete="off">
+          <input id="topic-search" type="search" placeholder="Search moments" autocomplete="off">
+          <details class="refine">
+            <summary>Filter moments</summary>
+            <div class="refine__body filters" role="group" aria-label="Moments filters">
+              <button type="button" class="chip is-on" data-filter="all">All</button>
+              <button type="button" class="chip" data-filter="page-updated">Updated</button>
+              <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
+            </div>
+          </details>
         </div>
         <ol id="feed" class="feed"></ol>
       </aside>

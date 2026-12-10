@@ -70,6 +70,8 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
 
   const recordHtml = html;
   assert.match(recordHtml, /btn-save-account/);
+  assert.match(recordHtml, /session-outcome-stats/);
+  assert.match(recordHtml, /record-coach/);
   assert.match(recordHtml, /app\/sessions\.html/);
 
   const workspace = await readRecord("web/live/insight-workspace.js");

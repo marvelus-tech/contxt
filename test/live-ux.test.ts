@@ -41,6 +41,15 @@ test("deriveLiveStatus covers hearing and research skip states", async () => {
   );
   assert.equal(noMatch.state, "noMatch");
 
+  const researching = deriveLiveStatus(
+    {
+      pages: [{ id: "p1", facts: [] }],
+      timeline: [{ type: "topic-grouped", mediaMs: 1000 }],
+    },
+    { isLive: true, partialText: "" },
+  );
+  assert.equal(researching.state, "researching");
+
   const skipped = deriveLiveStatus(
     {
       pages: [],

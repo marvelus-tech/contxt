@@ -117,7 +117,7 @@ async function resolveAuthUser(
 async function listUserSessions(db: D1Database, userId: string): Promise<SessionRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT id, user_id, title, slug, visibility, r2_key, created_at, updated_at, deleted_at
+      `SELECT id, user_id, title, slug, visibility, r2_key, share_token, created_at, updated_at, deleted_at
        FROM sessions WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC`,
     )
     .bind(userId)
@@ -131,7 +131,7 @@ async function getSessionRow(
 ): Promise<SessionRow | null> {
   return db
     .prepare(
-      `SELECT id, user_id, title, slug, visibility, r2_key, created_at, updated_at, deleted_at
+      `SELECT id, user_id, title, slug, visibility, r2_key, share_token, created_at, updated_at, deleted_at
        FROM sessions WHERE id = ?`,
     )
     .bind(id)
@@ -144,6 +144,7 @@ function sessionListItem(row: SessionRow) {
     title: row.title,
     slug: row.slug,
     visibility: row.visibility,
+    hasShareLink: Boolean(row.share_token),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -394,6 +395,25 @@ export default {
     });
   }
 
+  const publicShareMatch = url.pathname.match(/^\/api\/public\/share\/([^/]+)$/);
+  if (publicShareMatch && request.method === "GET") {
+    const token = publicShareMatch[1]!;
+    const row = await env.DB.prepare(
+      `SELECT id, user_id, title, slug, visibility, r2_key, share_token, created_at, updated_at, deleted_at
+       FROM sessions WHERE share_token = ? AND deleted_at IS NULL`,
+    )
+      .bind(token)
+      .first<SessionRow>();
+    if (!row) return respond({ error: "Not found." }, 404);
+    const obj = await env.SNAPSHOTS.get(row.r2_key);
+    if (!obj) return respond({ error: "Snapshot missing." }, 404);
+    const snapshot = await obj.json();
+    return respond({
+      session: { title: row.title, slug: row.slug, updatedAt: row.updated_at },
+      snapshot,
+    });
+  }
+
   // --- Sessions CRUD ---
   if (url.pathname === "/api/sessions" && request.method === "GET") {
     const user = await resolveAuthUser(request, env);
@@ -446,6 +466,24 @@ export default {
   if (sessionMatch) {
     const sessionId = sessionMatch[1]!;
     const sub = sessionMatch[2] ?? "";
+
+    if (sub === "/share-link" && request.method === "POST") {
+      const user = await resolveAuthUser(request, env);
+      if (!user) return respond({ error: "Sign in required." }, 401);
+      const row = await getSessionRow(env.DB, sessionId);
+      if (!assertSessionOwned(row, user.id)) return respond({ error: "Not found." }, 404);
+      let token = row.share_token?.trim() ?? "";
+      if (!token) {
+        token = newId("shr");
+        await env.DB.prepare(
+          `UPDATE sessions SET share_token = ?, updated_at = datetime('now') WHERE id = ?`,
+        )
+          .bind(token, sessionId)
+          .run();
+      }
+      await logSessionEvent(env.DB, sessionId, user.id, "share_enabled");
+      return respond({ shareToken: token });
+    }
 
     if (sub === "/publish-request" && request.method === "POST") {
       const user = await resolveAuthUser(request, env);

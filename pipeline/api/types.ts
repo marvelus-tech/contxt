@@ -14,6 +14,7 @@ export interface SessionRow {
   slug: string;
   visibility: SessionVisibility;
   r2_key: string;
+  share_token: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

@@ -62,6 +62,7 @@ test("session ownership policy", () => {
     slug: "t",
     visibility: "private",
     r2_key: "k",
+    share_token: null,
     created_at: "",
     updated_at: "",
     deleted_at: null,
