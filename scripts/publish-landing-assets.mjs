@@ -18,13 +18,19 @@ const outDir = process.env.PAGES_CNTXT_DIR
 
 const fromLanding = join(root, "web/landing");
 const fromSeo = join(root, "web/seo");
+const fromFaq = join(root, "web/faq");
 const landingFiles = ["index.html", "wave-mask.js", "field.js"];
+
+async function copyFaqBundle(destRoot) {
+  await cp(fromFaq, join(destRoot, "faq"), { recursive: true });
+}
 
 for (const dir of new Set([staging, outDir])) {
   await mkdir(dir, { recursive: true });
   for (const file of landingFiles) {
     await cp(join(fromLanding, file), join(dir, file));
   }
+  await copyFaqBundle(dir);
   await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
 }
 
