@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Shared session</title>
+  <meta name="description" content="Read-only view of a shared CNTXT session with cited topic pages.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/share.html">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#insight-stage">Skip to insights</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">CNTXT</a>
+      <nav aria-label="Shared session">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../sessions/record/">Record</a></li>
+          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main session-layout record-layout">
+    <div class="session-head session-head--slim">
+      <p class="session-breadcrumb">
+        <a class="cntxt-link" href="../sessions/">Sessions</a>
+        <span aria-hidden="true">/</span>
+        <span class="session-breadcrumb__current">Shared session</span>
+      </p>
+      <h1 id="session-title">Shared session</h1>
+      <p class="session-meta" id="session-meta">Read-only · shared link</p>
+    </div>
+
+    <div id="load-status" class="status-banner app-main" role="status">Loading…</div>
+
+    <div class="workspace" id="workspace" hidden>
+      <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
+        <div class="insight-stage__head insight-stage__head--live">
+          <h2 id="insight-heading" class="sr-only">Topic slides</h2>
+          <nav class="carousel-nav" aria-label="Browse moments">
+            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
+            <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
+            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
+          </nav>
+          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">Browse moments</button>
+          <a class="btn-secondary" id="btn-present" href="#" hidden>Present</a>
+        </div>
+        <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite"></article>
+      </section>
+
+      <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
+        <div class="moments-panel__head">
+          <h2 id="moments-heading">Moments</h2>
+          <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
+        </div>
+        <p class="moments-peek" id="moments-peek"></p>
+        <label class="sr-only" for="topic-search">Search moments</label>
+        <input id="topic-search" type="search" placeholder="Search moments" autocomplete="off">
+        <ol id="feed" class="feed"></ol>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <p class="cntxt-foot__note">This is a read-only share. <a href="../sessions/help/saving-sessions.html">How saving works</a></p>
+    </div>
+  </footer>
+
+  <script type="module" src="share-view.js"></script>
+</body>
+</html>

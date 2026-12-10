@@ -70,6 +70,25 @@ if (!apiBase) {
         await apiFetch(apiBase, `/api/sessions/${s.id}`, { method: "DELETE" });
         location.reload();
       });
+      const share = document.createElement("button");
+      share.type = "button";
+      share.className = "btn-secondary";
+      share.textContent = "Copy share link";
+      share.addEventListener("click", async () => {
+        try {
+          const data = await apiFetch(apiBase, `/api/sessions/${s.id}/share-link`, {
+            method: "POST",
+          });
+          const token = String(data.shareToken ?? "").trim();
+          if (!token) throw new Error("No share token returned.");
+          const url = new URL("share.html", location.href);
+          url.searchParams.set("t", token);
+          await navigator.clipboard.writeText(url.toString());
+          showStatus("Read-only share link copied.");
+        } catch (err) {
+          showStatus(err instanceof Error ? err.message : "Share link failed.", true);
+        }
+      });
       const pub = document.createElement("button");
       pub.type = "button";
       pub.className = "btn-secondary";
@@ -82,7 +101,7 @@ if (!apiBase) {
         showStatus(res.message ?? "Request received.");
         pub.disabled = true;
       });
-      actions.append(rename, del, pub);
+      actions.append(rename, share, del, pub);
       li.append(open, meta, actions);
       listEl.appendChild(li);
     }

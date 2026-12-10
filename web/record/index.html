@@ -35,7 +35,15 @@
   </header>
 
   <main class="cntxt-main session-layout record-layout">
-  <div class="session-head session-head--slim">
+    <aside class="record-coach" id="record-coach" hidden aria-labelledby="record-coach-heading">
+      <div class="record-coach__inner">
+        <h2 id="record-coach-heading" class="record-coach__title">Try a checkable claim</h2>
+        <p class="record-coach__body">Say something Wikipedia can verify, with a name, date, or number. Example: “In 1992 the federal budget deficit was over $300 billion.”</p>
+        <button type="button" class="text-btn record-coach__dismiss" id="btn-dismiss-coach">Got it</button>
+      </div>
+    </aside>
+
+    <div class="session-head session-head--slim">
       <p class="session-breadcrumb">
         <a class="cntxt-link" href="../">Sessions</a>
         <span aria-hidden="true">/</span>
@@ -149,12 +157,23 @@
     </section>
 
     <section class="session-actions" id="session-actions" hidden aria-label="After recording">
-      <button type="button" class="btn-primary" id="btn-record-again">Record again</button>
+      <div class="session-outcome" id="session-outcome" aria-live="polite">
+        <h2 class="session-outcome__title">Session complete</h2>
+        <dl class="session-outcome__stats" id="session-outcome-stats"></dl>
+      </div>
+      <div class="session-actions__primary">
+        <button type="button" class="btn-primary" id="btn-save-account">Save to my account</button>
+        <button type="button" class="btn-secondary" id="btn-record-again">Record again</button>
+        <a class="btn-secondary" id="link-demo-after" href="../1992-debate/">Explore the demo</a>
+      </div>
+      <p class="session-share-row" id="session-share-row" hidden>
+        <span class="muted">Share read-only:</span>
+        <button type="button" class="text-btn" id="btn-copy-share">Copy link</button>
+      </p>
       <details class="session-save">
-        <summary>Save session</summary>
+        <summary>More options</summary>
         <div class="session-save__body">
-          <p class="session-save__lede">Save privately to your account (recommended), or download a JSON backup on this device.</p>
-          <button type="button" class="btn-primary" id="btn-save-account">Save to my account</button>
+          <p class="session-save__lede">Download a JSON backup on this device, or open help for saving and publishing.</p>
           <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
           <p class="muted session-save__link">
             <a href="../../app/sessions.html">My sessions</a> ·

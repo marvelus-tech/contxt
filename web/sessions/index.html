@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Sessions</title>
+  <meta name="description" content="Name a live CNTXT session or open the 1992 debate demo. Record speech and browse cited topic pages as you talk.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/">
+  <meta property="og:title" content="CNTXT | Sessions">
+  <meta property="og:description" content="Start a live session or explore the public debate demo with cited Wikipedia facts.">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="stylesheet" href="../shared.css">
+  <style>
+    .hub {
+      width: 100%;
+      max-width: var(--cntxt-measure);
+      margin: 0 auto;
+      padding: 2rem var(--cntxt-gutter) 4rem;
+      box-sizing: border-box;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .lede {
+      margin-top: 0.65rem;
+      color: var(--muted);
+      max-width: 36rem;
+    }
+    .new-session {
+      margin-top: 2rem;
+      padding: 1.1rem 1.15rem;
+      border: 1px solid var(--line);
+      background: var(--card);
+    }
+    .new-session label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    #session-name {
+      width: 100%;
+      font: inherit;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      margin-bottom: 0.85rem;
+    }
+    .new-session__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+    }
+    .upload-soon {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0.65rem 0 0;
+      max-width: 32rem;
+    }
+    .session-list {
+      margin-top: 2.5rem;
+      list-style: none;
+      padding: 0;
+    }
+    .session-list h2 {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 650;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.85rem;
+    }
+    .session-card {
+      display: block;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--line);
+      text-decoration: none;
+      color: inherit;
+      margin-bottom: 0.65rem;
+      background: rgba(255, 255, 255, 0.28);
+    }
+    .session-card:hover {
+      border-color: var(--ink);
+    }
+    .session-card h3 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      margin-bottom: 0.35rem;
+    }
+    .session-card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .session-card .kind {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+  </style>
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#sessions">Skip to sessions</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">CNTXT</a>
+      <nav aria-label="Sessions">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="./1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="./help/live-research.html">Live research</a></li>
+          <li><a class="cntxt-link" href="./" aria-current="page">Sessions</a></li>
+          <li><a class="cntxt-link" href="../app/">Sign in</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main hub">
+    <h1>Sessions</h1>
+    <p class="lede" id="hub-lede">Name a session, record live, and browse cited topic pages. Or open the demo to see how it works.</p>
+
+    <section class="new-session" aria-labelledby="new-heading">
+      <h2 id="new-heading" class="sr-only">New session</h2>
+      <label for="session-name">Session name</label>
+      <input id="session-name" type="text" name="sessionName" placeholder="e.g. Team standup, Nov 22" autocomplete="off" required>
+      <div class="new-session__actions">
+        <button type="button" class="btn-primary" id="btn-record">Record live</button>
+        <a class="btn-secondary" href="./1992-debate/" style="display:inline-flex;align-items:center;text-decoration:none">Open demo</a>
+      </div>
+      <p class="upload-soon" id="upload-note">Hosted audio upload is coming soon. Until then, use Record or explore the demo.</p>
+      <p class="toast" id="record-toast" hidden role="status"></p>
+    </section>
+
+    <section class="hub" id="sessions" aria-labelledby="list-heading" style="padding-top:0;padding-bottom:2rem">
+    <ul class="session-list">
+      <li>
+        <h2 id="list-heading">Public sessions</h2>
+        <ul id="session-list" style="list-style:none;padding:0"></ul>
+      </li>
+    </ul>
+    </section>
+  </main>
+
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <nav aria-label="Footer">
+        <ul class="cntxt-foot__nav">
+          <li><a href="./">Sessions</a></li>
+          <li><a href="./1992-debate/">Demo</a></li>
+          <li><a href="./help/live-research.html">Live research</a></li>
+          <li><a href="./help/saving-sessions.html">Saving sessions</a></li>
+          <li><a href="../app/">Sign in</a></li>
+        </ul>
+      </nav>
+      <p class="cntxt-foot__note">Present mode is for published sessions in the hub. <a href="./help/saving-sessions.html">How saving works</a></p>
+    </div>
+  </footer>
+
+  <script type="module">
+    const hubLede = document.getElementById("hub-lede");
+    try {
+      const micCfg = await fetch("./record/mic-config.json", { cache: "no-store" }).then((r) => r.json());
+      const connected = typeof micCfg.tokenUrl === "string" && micCfg.tokenUrl.trim().length > 0;
+      if (connected) {
+        hubLede.textContent =
+          "Live record is connected. Name a session, then speak checkable claims to see cited Wikipedia facts.";
+      }
+    } catch {
+      /* keep default lede */
+    }
+
+    document.getElementById("btn-record").addEventListener("click", () => {
+      const name = document.getElementById("session-name").value.trim();
+      const toast = document.getElementById("record-toast");
+      if (!name) {
+        toast.hidden = false;
+        toast.textContent = "Name your session first.";
+        document.getElementById("session-name").focus();
+        return;
+      }
+      location.href = `./record/?name=${encodeURIComponent(name)}`;
+    });
+
+    const listEl = document.getElementById("session-list");
+    const manifest = await fetch("./sessions.json").then((r) => r.json());
+    for (const item of manifest) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.className = "session-card";
+      a.href = item.href;
+      const kind = item.kind === "demo" ? "Demo" : "Session";
+      const title = item.title.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]);
+      a.innerHTML = `<p class="kind">${kind}</p><h3>${title}</h3><p>${item.topicCount} topics · ${item.durationLabel}</p>`;
+      li.appendChild(a);
+      listEl.appendChild(li);
+    }
+  </script>
+</body>
+</html>

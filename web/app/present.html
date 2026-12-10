@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Presentation</title>
+  <meta name="description" content="Slide-style presentation of cited facts from a CNTXT session.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="session.css">
+  <style>
+    body.present-shell { min-height: 100vh; }
+    .present-main { scroll-snap-type: y mandatory; padding: 1rem 0 6rem; }
+    .present-page {
+      min-height: 82vh;
+      padding: 2rem var(--cntxt-gutter) 4rem;
+      scroll-snap-align: start;
+      max-width: var(--cntxt-measure);
+      margin: 0 auto;
+      box-sizing: border-box;
+    }
+    .present-page h1 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 700; margin: 0.35rem 0 0.75rem; }
+    .present-page .eyebrow { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .present-page .claim { font-size: 1.1rem; max-width: 40rem; line-height: 1.4; color: var(--muted); }
+    .present-page ul { padding-left: 1.15rem; }
+    .present-nav {
+      position: fixed; inset: auto 0 0; z-index: 25;
+      display: flex; justify-content: center; gap: 0.65rem;
+      padding: 0.85rem var(--cntxt-gutter);
+      border-top: 1px solid var(--line);
+      background: color-mix(in srgb, var(--paper) 94%, transparent);
+    }
+  </style>
+</head>
+<body class="cntxt-shell present-shell">
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">CNTXT</a>
+      <nav aria-label="Presentation">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" id="back-workspace" href="sessions.html">← Back</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="cntxt-main present-main" id="present-root" aria-live="polite">
+    <p class="muted" style="padding: 2rem var(--cntxt-gutter)">Loading presentation…</p>
+  </main>
+  <nav class="present-nav" aria-label="Slide navigation">
+    <button type="button" class="btn-secondary" id="btn-slide-prev">Previous</button>
+    <button type="button" class="btn-secondary" id="btn-slide-next">Next</button>
+  </nav>
+  <script type="module" src="present-view.js"></script>
+</body>
+</html>

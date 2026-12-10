@@ -800,7 +800,15 @@ function displayPageTitle(topicTitle, claimText) {
   const claim = claimText.trim();
   if (!title || !claim) return title || claim;
   const words = title.split(/\s+/).filter(Boolean);
-  if (words.length === 0 || words.length > 4) return title;
+  if (words.length === 0) return title;
+  if (words.length <= 4) {
+    const allTitleCase = words.every((word) => /^[A-Z]/.test(word));
+    if (allTitleCase && claim.length > title.length + 6) {
+      const short = claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}\u2026` : claim;
+      return short;
+    }
+  }
+  if (words.length > 4) return title;
   const titleNorm = normalizeClaim(title);
   const claimNorm = normalizeClaim(claim);
   const titleLooksStemmed = claimNorm.length > titleNorm.length + 10 && (claimNorm.includes(titleNorm) || words.every((word) => claimNorm.includes(normalizeClaim(word))));

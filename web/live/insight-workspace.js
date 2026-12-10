@@ -73,6 +73,20 @@ export function deriveLiveStatus(snapshot, ctx = {}) {
   if (noMatch) return { state: "noMatch" };
   if (partial) return { state: "hearing", partial };
 
+  const lastEvent = timeline.length ? timeline[timeline.length - 1] : null;
+  if (!partial && lastEvent?.type === "topic-grouped") {
+  const pageEvent = [...timeline]
+      .reverse()
+      .find((e) => e.type === "page-created" || e.type === "page-updated");
+    const topicMs = lastEvent.mediaMs ?? 0;
+    const pageMs = pageEvent?.mediaMs ?? -1;
+    if (pageMs < topicMs) return { state: "researching" };
+  }
+  const pendingFacts = pages.find((p) => !(p.facts?.length ?? 0));
+  if (!partial && pendingFacts && lastEvent?.type !== "claim-not-checkable") {
+    return { state: "researching" };
+  }
+
   const feedish = timeline.some((e) => FEED_TYPES.has(e.type));
   if (pages.length === 0 && !feedish && !partial) return { state: "waitingSentence" };
   return { state: "waitingSentence" };
@@ -87,6 +101,8 @@ function deckEmptyHtml(status) {
         quote ? `<p class="muted insight-deck__partial">${quote}</p>` : ""
       }`;
     }
+    case "researching":
+      return '<p class="muted insight-deck__empty">Researching on Wikipedia…</p>';
     case "waitingSentence":
       return EMPTY_HERO_WAITING;
     case "skipped": {
@@ -283,6 +299,13 @@ export function createInsightWorkspace(refs, options = {}) {
     }, 480);
   }
 
+  function syncBrowseAffordance() {
+    if (!btnBrowse) return;
+    const desktop = window.matchMedia("(min-width: 821px)").matches;
+    const railVisible = Boolean(momentsPanel && !momentsPanel.hidden);
+    btnBrowse.hidden = !live && desktop && railVisible;
+  }
+
   function setMomentsOpen(open) {
     momentsOpen = open;
     workspaceEl?.classList.toggle("moments-open", open);
@@ -301,6 +324,7 @@ export function createInsightWorkspace(refs, options = {}) {
       /* ignore */
     }
     if (live) refreshLiveChrome();
+    syncBrowseAffordance();
   }
 
   function eventMatchesFilter(event) {
@@ -569,6 +593,9 @@ export function createInsightWorkspace(refs, options = {}) {
         switch (status.state) {
           case "hearing":
             sessionMeta.textContent = "Hearing you…";
+            break;
+          case "researching":
+            sessionMeta.textContent = "Researching on Wikipedia…";
             break;
           case "waitingSentence":
             sessionMeta.textContent = "Finish a checkable sentence";
@@ -844,6 +871,7 @@ export function createInsightWorkspace(refs, options = {}) {
       stored = false;
     }
     setMomentsOpen(desktop || stored);
+    syncBrowseAffordance();
   }
 
   function revealWorkspace() {

@@ -17,6 +17,7 @@ const outDir = process.env.PAGES_CNTXT_DIR
   : staging;
 
 const fromLanding = join(root, "web/landing");
+const fromSeo = join(root, "web/seo");
 const landingFiles = ["index.html", "wave-mask.js", "field.js"];
 
 for (const dir of new Set([staging, outDir])) {
@@ -24,6 +25,7 @@ for (const dir of new Set([staging, outDir])) {
   for (const file of landingFiles) {
     await cp(join(fromLanding, file), join(dir, file));
   }
+  await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
 }
 
 console.log(`publish-landing-assets → ${outDir}`);

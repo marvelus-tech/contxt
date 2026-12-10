@@ -28,8 +28,26 @@ export async function saveSnapshotToAccount(snapshot, title) {
       },
     },
   };
-  return apiFetch(apiBase, "/api/sessions", {
+  const res = await apiFetch(apiBase, "/api/sessions", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  return res;
+}
+
+/** Mint or reuse a read-only share token; returns absolute share URL on this site. */
+export async function createShareLink(sessionId) {
+  const config = await loadApiConfig();
+  const apiBase = config.apiBaseUrl?.trim() ?? "";
+  if (!apiBase) {
+    throw new Error("Share links require the account API on this site.");
+  }
+  const data = await apiFetch(apiBase, `/api/sessions/${encodeURIComponent(sessionId)}/share-link`, {
+    method: "POST",
+  });
+  const token = String(data.shareToken ?? "").trim();
+  if (!token) throw new Error("Share token missing from API response.");
+  const shareUrl = new URL("../../app/share.html", location.href);
+  shareUrl.searchParams.set("t", token);
+  return shareUrl.toString();
 }
