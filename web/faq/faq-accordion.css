@@ -122,6 +122,10 @@
   padding: 0 0 1.75rem;
 }
 
+.faq-accordion__item.is-copy-only .faq-accordion__panel-inner {
+  grid-template-columns: 1fr;
+}
+
 .faq-accordion__body {
   color: var(--ink);
   max-width: 36rem;
