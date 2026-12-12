@@ -33,6 +33,7 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
     /Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk\./,
   );
   assert.match(html, /For listeners, journalists, and teams who think in speech\./);
+  assert.match(html, /We see what you mean\./);
   assert.match(html, /Start live session/);
   assert.match(html, /href="sessions\/record\/"/);
   assert.match(html, /sessions\/1992-debate\/">Watch the 1992 demo/);
