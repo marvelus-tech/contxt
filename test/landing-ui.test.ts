@@ -30,8 +30,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.doesNotMatch(mobileNav, /How it works/);
   assert.doesNotMatch(mobileNav, /1992-debate/);
 
-  assert.match(html, /demo\/deck\.html/);
   assert.match(html, /cntxt-foot/);
+  assert.match(html, /data-cntxt-year/);
   assert.match(html, /id="faq"/);
   assert.match(html, /id="faq-root"/);
   assert.match(html, /faq\/faq-accordion\.css/);

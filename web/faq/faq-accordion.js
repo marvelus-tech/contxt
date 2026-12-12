@@ -2,7 +2,7 @@
  * Mount an exclusive FAQ accordion on `root` (must have `data-faq-accordion`).
  * @param {HTMLElement} root
  * @param {{
- *   rows: Array<{ id: string; title: string; bodyHtml: string; imgSrc: string; imgAlt: string; ctaKey?: string; ctaLabel?: string }>;
+ *   rows: Array<{ id: string; title: string; bodyHtml: string; imgSrc?: string; imgAlt?: string; ctaKey?: string; ctaLabel?: string }>;
  *   defaultOpenId: string;
  *   ctaPaths?: Record<string, string>;
  * }} options
@@ -106,20 +106,25 @@ function createItem(row, ctaPaths) {
     copy.appendChild(cta);
   }
 
-  const figure = document.createElement("figure");
-  figure.className = "faq-accordion__figure";
+  inner.appendChild(copy);
+  if (row.imgSrc) {
+    const figure = document.createElement("figure");
+    figure.className = "faq-accordion__figure";
 
-  const img = document.createElement("img");
-  img.className = "faq-accordion__image";
-  img.src = row.imgSrc;
-  img.alt = row.imgAlt;
-  img.width = 640;
-  img.height = 480;
-  img.loading = "lazy";
-  img.decoding = "async";
-  figure.appendChild(img);
-
-  inner.append(copy, figure);
+    const img = document.createElement("img");
+    img.className = "faq-accordion__image";
+    img.src = row.imgSrc;
+    img.alt = row.imgAlt ?? "";
+    img.width = 640;
+    img.height = 480;
+    img.loading = "lazy";
+    img.decoding = "async";
+    figure.appendChild(img);
+    inner.appendChild(figure);
+    item.classList.add("has-media");
+  } else {
+    item.classList.add("is-copy-only");
+  }
   panel.appendChild(inner);
 
   item.append(heading, panel);

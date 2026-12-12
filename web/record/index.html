@@ -189,18 +189,28 @@
 
   <footer class="cntxt-foot">
     <div class="cntxt-foot__inner">
-      <nav aria-label="Footer">
-        <ul class="cntxt-foot__nav">
-          <li><a href="../">Sessions</a></li>
-          <li><a href="../1992-debate/">Demo</a></li>
-          <li><a href="../help/faq.html">Questions</a></li>
-          <li><a href="../help/live-research.html">Live research</a></li>
-          <li><a href="../help/saving-sessions.html">Saving sessions</a></li>
-        </ul>
-      </nav>
-      <p class="cntxt-foot__note">Present mode is for published sessions in the hub. <a href="../help/saving-sessions.html">How saving works</a></p>
+      <div class="cntxt-foot__grid">
+        <nav class="cntxt-foot__group" aria-label="Product">
+          <p class="cntxt-foot__label" id="foot-product">Product</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
+            <li><a href="../">Sessions</a></li>
+            <li><a href="../1992-debate/">Demo</a></li>
+          </ul>
+        </nav>
+        <nav class="cntxt-foot__group" aria-label="Help">
+          <p class="cntxt-foot__label" id="foot-help">Help</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
+            <li><a href="../help/faq.html">Questions</a></li>
+            <li><a href="../../app/">Sign in</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="cntxt-foot__legal">
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved.</p>
+      </div>
     </div>
   </footer>
+  <script type="module" src="../../footer.js"></script>
 
   <script type="module">
     const params = new URLSearchParams(location.search);

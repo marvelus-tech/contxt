@@ -51,6 +51,7 @@ async function syncCntxtTokens(cntxtRoot) {
     await cp(join(fromWeb, "fonts", file), join(cntxtRoot, "fonts", file));
   }
   await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
+  await cp(join(fromWeb, "footer.js"), join(cntxtRoot, "footer.js"));
   console.log(`cntxt tokens → ${cntxtRoot}`);
 }
 

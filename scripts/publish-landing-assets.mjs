@@ -19,6 +19,7 @@ const outDir = process.env.PAGES_CNTXT_DIR
 const fromLanding = join(root, "web/landing");
 const fromSeo = join(root, "web/seo");
 const fromFaq = join(root, "web/faq");
+const footerJs = join(root, "web/footer.js");
 const landingFiles = ["index.html", "wave-mask.js", "field.js", "hero-hub.js"];
 
 async function copyFaqBundle(destRoot) {
@@ -31,6 +32,7 @@ for (const dir of new Set([staging, outDir])) {
     await cp(join(fromLanding, file), join(dir, file));
   }
   await copyFaqBundle(dir);
+  await cp(footerJs, join(dir, "footer.js"));
   await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
 }
 

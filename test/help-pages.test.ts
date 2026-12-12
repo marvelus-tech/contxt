@@ -20,12 +20,15 @@ for (const page of pages) {
   });
 }
 
-test("record page links to live research help", async () => {
+test("record page links to help from footer or save panel", async () => {
   const html = await readFile(resolve("web/record/index.html"), "utf8");
-  assert.match(html, /help\/live-research\.html/);
+  assert.ok(
+    html.includes("help/faq.html") || html.includes("help/saving-sessions.html"),
+    "expected FAQ or saving help link",
+  );
 });
 
-test("landing footer links to live research help", async () => {
+test("landing footer links to Questions help", async () => {
   const html = await readFile(resolve("web/landing/index.html"), "utf8");
-  assert.match(html, /sessions\/help\/live-research\.html/);
+  assert.match(html, /sessions\/help\/faq\.html">Questions/);
 });
