@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Live context for spoken content</title>
-  <meta name="description" content="CNTXT turns speech into cited topic pages while you talk. Start a live session or explore the 1992 demo. For listeners, journalists, and teams.">
+  <meta name="description" content="CNTXT turns sound and transcript into a live visual experience with cited topic pages. Start a session or explore the 1992 demo.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:title" content="CNTXT | Live context for spoken content">
-  <meta property="og:description" content="Speech becomes cited topic pages while you talk. Start a live session on CNTXT.">
+  <meta property="og:description" content="Sound and transcript become cited topic pages while you talk. Start a live session on CNTXT.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT">
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
@@ -22,10 +22,15 @@
       --cntxt-gutter: clamp(1.15rem, 6vw, 2rem);
     }
 
+    /* Hallmark: full-viewport hero hub */
     * { box-sizing: border-box; }
-    html { color-scheme: light; }
+    html {
+      color-scheme: light;
+      overflow-x: clip;
+    }
     body {
       margin: 0;
+      overflow-x: clip;
       background: var(--paper);
       color: var(--ink);
       font-family: var(--sans);
@@ -67,28 +72,49 @@
     }
 
   .landing-top {
-    position: sticky;
+    position: fixed;
+    left: 0;
+    right: 0;
     top: 0;
     z-index: 25;
-    transform: translateY(-110%);
-    opacity: 0;
-    pointer-events: none;
-    border-bottom-color: transparent;
-    background: transparent;
-    backdrop-filter: none;
-    transition:
-      transform 0.35s ease-out,
-      opacity 0.35s ease-out,
-      border-color 0.2s ease,
-      background 0.2s ease;
-  }
-  .landing-top.is-revealed {
     transform: translateY(0);
     opacity: 1;
     pointer-events: auto;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    backdrop-filter: none;
+    transition:
+      border-color 0.25s ease,
+      background 0.25s ease,
+      backdrop-filter 0.25s ease,
+      color 0.25s ease;
+  }
+  .landing-top .cntxt-brand,
+  .landing-top .cntxt-link,
+  .landing-top .nav-toggle {
+    color: rgba(255, 255, 255, 0.94);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+  .landing-top .nav-toggle {
+    background: rgba(12, 11, 10, 0.25);
+  }
+  .landing-top .cntxt-link:hover,
+  .landing-top .cntxt-brand:hover {
+    color: #fff;
+  }
+  .landing-top.is-revealed {
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(8px);
+  }
+  .landing-top.is-revealed .cntxt-brand,
+  .landing-top.is-revealed .cntxt-link,
+  .landing-top.is-revealed .nav-toggle {
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .landing-top.is-revealed .nav-toggle {
+    background: var(--paper);
   }
     .landing-top__actions {
       display: flex;
@@ -163,65 +189,115 @@
 
     .hero-shell {
       position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 0 2.25rem;
-      min-height: min(85vh, 52rem);
-      padding: 6vh 6vw 4vh;
+      justify-content: flex-start;
+      min-height: 100svh;
+      padding: calc(var(--cntxt-top-h) + 4vh) var(--cntxt-gutter) max(3rem, 6vh);
+      color: #fff;
+      text-align: center;
+      isolation: isolate;
+    }
+    .hero-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 90% 70% at 50% 40%, #4a5f52 0%, #1e2420 55%, #12110f 100%);
+    }
+    .hero-backdrop__layers {
+      position: absolute;
+      inset: -6%;
+    }
+    .hero-backdrop__layer {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      filter: blur(22px) saturate(0.85);
+      transform: scale(1.08);
+      opacity: 0;
+      transition: opacity 1.4s ease;
+    }
+    .hero-backdrop__layer.is-active {
+      opacity: 1;
+    }
+    .hero-backdrop__layer.is-fallback {
+      background-image:
+        radial-gradient(ellipse 80% 60% at 30% 30%, rgba(120, 148, 128, 0.45), transparent 55%),
+        radial-gradient(ellipse 70% 55% at 70% 60%, rgba(80, 68, 58, 0.5), transparent 50%);
+    }
+    .hero-backdrop__scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 75% 55% at 50% 38%, transparent 0%, rgba(8, 7, 6, 0.55) 72%),
+        linear-gradient(180deg, rgba(8, 7, 6, 0.35) 0%, rgba(8, 7, 6, 0.72) 100%);
+      pointer-events: none;
+    }
+    .hero-inner {
+      width: min(100%, 54rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(1.75rem, 4vw, 2.75rem);
     }
     .hero-copy {
       position: relative;
       z-index: 2;
-      max-width: 40rem;
+      max-width: 38rem;
     }
     .kicker {
-      margin: 0 0 1.1rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--muted);
+      margin: 0 0 1rem;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: rgba(255, 255, 255, 0.72);
     }
-    h1 {
+    .hero-shell h1 {
       margin: 0;
       font-family: var(--sans);
       font-weight: 700;
-      font-size: clamp(4.4rem, 9vw, 7.4rem);
-      letter-spacing: -0.04em;
-      line-height: 0.9;
+      font-size: clamp(2.5rem, 6.5vw, 4.25rem);
+      letter-spacing: -0.035em;
+      line-height: 1.02;
+      color: #fff;
     }
     .promise {
-      margin: 1.15rem 0 0;
-      max-width: 20ch;
+      margin: 0.85rem auto 0;
+      max-width: 22ch;
       font-family: var(--sans);
-      font-size: clamp(1.55rem, 2.4vw, 2rem);
+      font-size: clamp(1.35rem, 2.8vw, 1.85rem);
       font-weight: 600;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: rgba(255, 255, 255, 0.96);
     }
     .lede {
-      margin: 1rem 0 0;
-      max-width: 36rem;
-      color: var(--muted);
+      margin: 0.75rem auto 0;
+      max-width: 34rem;
+      color: rgba(255, 255, 255, 0.72);
       text-wrap: pretty;
+      font-size: 1.02rem;
     }
     .audience {
-      margin: 0.65rem 0 0;
-      max-width: 34rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
+      margin: 0.55rem auto 0;
+      max-width: 30rem;
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      color: rgba(255, 255, 255, 0.55);
       line-height: 1.45;
     }
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.85rem 1.25rem;
-      margin-top: 1.75rem;
+      justify-content: center;
+      gap: 0.85rem 1.1rem;
+      margin-top: 1.35rem;
     }
     .hero-enter {
       animation: hero-enter 0.38s ease-out both;
@@ -237,183 +313,106 @@
       display: inline-flex;
       align-items: center;
       min-height: 48px;
-      padding: 0.75rem 1.15rem;
-      background: var(--ink);
-      color: var(--paper);
+      padding: 0.75rem 1.25rem;
+      background: #fff;
+      color: var(--ink);
       text-decoration: none;
       font-weight: 650;
       letter-spacing: -0.01em;
+      border-radius: 999px;
     }
-    .btn-play:hover { background: #2a251f; color: var(--paper); }
-    .btn-play:focus-visible { outline-color: var(--paper); box-shadow: 0 0 0 2px var(--ink); }
+    .btn-play:hover { background: #f0ece4; color: var(--ink); }
+    .btn-play:focus-visible { outline-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
     .quiet {
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      font-weight: 550;
+      color: rgba(255, 255, 255, 0.88);
+      text-decoration: underline;
       text-underline-offset: 0.28em;
     }
+    .quiet:hover { color: #fff; }
 
-    .hero-stage {
+    .hero-hub {
       position: relative;
-      z-index: 1;
-      min-height: min(72vh, 38rem);
-      margin: 0;
+      width: min(100%, 52rem);
+      min-height: clamp(14rem, 32vh, 20rem);
+      margin-top: 0.25rem;
     }
-    .hero-preview {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-height: inherit;
-      padding: 0.5rem 0;
-    }
-    .hero-preview__wave {
+    .hero-hub__spokes {
       position: absolute;
-      inset: -8% -6% -4%;
+      inset: 0;
       z-index: 0;
-      opacity: 0.42;
       pointer-events: none;
-      mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      overflow: visible;
     }
-    .hero-preview__wave .wave-hero__caption {
-      opacity: 0.55;
+    .hero-hub__pipe {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.38);
+      stroke-width: 1.25;
+      stroke-linecap: round;
     }
-    .hero-preview__chrome {
+    .hero-hub__layout {
       position: relative;
       z-index: 1;
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.85rem;
-      max-width: 26rem;
-      margin-left: auto;
-      margin-right: clamp(0rem, 3vw, 1.5rem);
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(0.5rem, 2vw, 1.25rem);
+      min-height: inherit;
     }
-    .preview-insight {
-      border: 1px solid var(--line);
-      padding: 1rem 1.05rem 1.1rem;
-      background: color-mix(in srgb, var(--paper) 88%, white);
-      box-shadow: 0 12px 40px rgba(28, 25, 21, 0.06);
-    }
-    .preview-insight__topic {
-      margin: 0 0 0.35rem;
-      font-family: var(--sans);
-      font-size: 1.05rem;
-      font-weight: 650;
-      letter-spacing: -0.02em;
-      line-height: 1.25;
-    }
-    .preview-insight .speaker {
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 600;
-      margin: 0 0 0.65rem;
-    }
-    .preview-fact {
-      margin: 0;
-      padding: 0.65rem 0 0;
-      border-top: 1px solid var(--line);
-      font-size: 0.95rem;
-      font-weight: 600;
-      line-height: 1.4;
-    }
-    .preview-fact__meta {
-      display: block;
-      margin-top: 0.45rem;
-      font-family: var(--mono);
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      font-weight: 650;
-      color: var(--muted);
-    }
-    .preview-timeline {
-      border: 1px solid var(--line);
-      padding: 0.75rem 0.95rem;
-      background: color-mix(in srgb, var(--card) 70%, var(--paper));
-    }
-    .preview-timeline__label {
-      margin: 0 0 0.5rem;
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 650;
-    }
-    .preview-timeline ol {
+    .hero-hub__pills {
       list-style: none;
       margin: 0;
       padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.35rem;
+      gap: 0.65rem;
     }
-    .preview-timeline li {
-      display: grid;
-      grid-template-columns: 3.25rem 1fr;
-      gap: 0.5rem;
-      align-items: baseline;
+    .hero-hub__pills--left { align-items: flex-end; }
+    .hero-hub__pills--right { align-items: flex-start; }
+    .hero-hub__pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       font-size: 0.82rem;
-      line-height: 1.35;
-      color: var(--muted);
+      font-weight: 550;
+      color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+      white-space: nowrap;
     }
-    .preview-timeline time {
-      font-family: var(--mono);
-      font-size: 0.62rem;
-      letter-spacing: 0.06em;
-      color: var(--ink);
+    .hero-hub__pill-dot {
+      width: 0.4rem;
+      height: 0.4rem;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      flex-shrink: 0;
     }
-    .preview-timeline li.is-hot {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    .preview-pulse {
-      animation: preview-pulse 2.8s ease-in-out infinite;
-    }
-    @keyframes preview-pulse {
-      0%, 100% { box-shadow: 0 12px 40px rgba(28, 25, 21, 0.06); }
-      50% { box-shadow: 0 16px 48px rgba(28, 25, 21, 0.1); }
-    }
-
-    .wave-hero {
+    .hero-hub__card {
       position: relative;
+      width: min(100%, 7.5rem);
+      aspect-ratio: 1;
+      border-radius: 1.15rem;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65);
       display: flex;
-      flex-direction: column;
-      align-items: stretch;
+      align-items: center;
       justify-content: center;
-      min-height: inherit;
-      height: 100%;
-      padding: 0;
+      padding: 0.85rem;
     }
-    .wave-hero__shell {
-      position: relative;
-      flex: 1 1 auto;
-      min-height: min(58vh, 28rem);
-      width: 100%;
-      max-width: none;
-    }
-    .wave-hero__canvas {
-      position: absolute;
-      inset: 0;
+    .hero-hub__wave {
       display: block;
       width: 100%;
-      height: 100%;
-    }
-    .wave-hero__caption {
-      margin: 0.5rem 0 0;
-      padding: 0;
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      text-align: center;
-      color: var(--muted);
-      transition: opacity 0.4s ease;
+      height: 2.75rem;
     }
 
     .story {
@@ -474,56 +473,28 @@
       .nav-toggle { display: inline-flex; }
       .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
       .hero-shell {
-        display: grid;
-        grid-template-columns: 1fr;
-        grid-template-areas:
-          "lead"
-          "stage"
-          "after";
         min-height: auto;
-        padding: max(12px, 2.5dvh) 1.15rem 1.5rem;
-        gap: 1rem 0;
-        align-items: stretch;
+        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 2rem;
       }
-      .hero-copy { display: contents; }
-      .hero-copy__lead { grid-area: lead; }
-      .hero-stage { grid-area: stage; }
-      .hero-copy__after { grid-area: after; }
-      .hero-shell .kicker { margin-bottom: 0.55rem; }
-      .hero-shell .promise { margin-top: 0.65rem; max-width: 22ch; }
-      .hero-shell .lede {
-        margin-top: 0.35rem;
-        font-size: 0.98rem;
+      .hero-inner { gap: 1.35rem; }
+      .hero-hub__layout {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        gap: 1rem;
       }
-      .hero-shell .cta-row { margin-top: 1.1rem; }
-      .hero-stage {
-        width: calc(100% + 2.3rem);
-        margin-left: -1.15rem;
-        margin-right: -1.15rem;
-        min-height: min(52dvh, 26rem);
+      .hero-hub__pills--left,
+      .hero-hub__pills--right {
+        flex-flow: row wrap;
+        justify-content: center;
+        align-items: center;
       }
-      .hero-preview__chrome {
-        margin-left: 1.15rem;
-        margin-right: 1.15rem;
-        max-width: none;
-      }
-      .hero-preview__wave {
-        inset: 0;
-        opacity: 0.35;
-      }
-      .wave-hero__shell {
-        min-height: min(44dvh, 21rem);
-        aspect-ratio: 5 / 3;
-        max-height: min(48dvh, 22rem);
-      }
-      .wave-hero__caption {
-        padding: 0 1.15rem;
-      }
+      .hero-hub__spokes { display: none; }
       .story { padding: 0 1.15rem 12vh; }
       .steps { grid-template-columns: 1fr; gap: 1.25rem; }
-      .hero-shell h1 { font-size: clamp(2.35rem, 11vw, 3rem); }
+      .hero-shell h1 { font-size: clamp(2.1rem, 10vw, 2.75rem); }
       .hero-shell .promise {
-        font-size: clamp(1.2rem, 4.5vw, 1.45rem);
+        font-size: clamp(1.15rem, 4.5vw, 1.4rem);
+        max-width: 24ch;
       }
     }
 
@@ -535,8 +506,11 @@
       .hero-enter {
         animation: none;
       }
-      .preview-pulse {
-        animation: none;
+      .hero-backdrop__layer {
+        transition: none;
+      }
+      .hero-backdrop__layer:not(.is-active) {
+        opacity: 0 !important;
       }
     }
     @media (prefers-contrast: more) {
@@ -573,42 +547,39 @@
   </header>
   <main id="story">
     <section class="hero-shell" aria-labelledby="product">
-      <div class="hero-copy">
-        <div class="hero-copy__lead">
-          <p class="sr-only">Product preview shows a cited topic card and timeline beside a softened waveform of 1992 debate stills.</p>
-          <p class="kicker hero-enter">Live context for spoken content</p>
+      <div class="hero-backdrop" aria-hidden="true">
+        <div class="hero-backdrop__layers" data-hero-backdrop></div>
+        <div class="hero-backdrop__scrim"></div>
+      </div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <p class="sr-only">Hero shows live pipeline stages from speech to cited topic pages, with a listening waveform at the center.</p>
+          <p class="kicker hero-enter">Intelligence behind what you say</p>
           <h1 id="product">CNTXT</h1>
-          <p class="promise hero-enter hero-enter--delay">Speech becomes cited topic pages while you talk.</p>
-        </div>
-        <div class="hero-copy__after">
-          <p class="lede hero-enter hero-enter--delay">Transcribe, extract claims, verify sources, and browse topic pages instead of a flat transcript.</p>
+          <p class="promise hero-enter hero-enter--delay">Sound and transcript become a visual you can browse.</p>
+          <p class="lede hero-enter hero-enter--delay">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
           <p class="audience">For listeners, journalists, and teams who think in speech.</p>
           <div class="cta-row hero-enter hero-enter--delay">
             <a class="btn btn-play" href="sessions/record/">Start live session</a>
             <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
           </div>
         </div>
-      </div>
-      <div class="hero-stage">
-        <div class="hero-preview">
-          <div class="hero-preview__wave" id="hero-wave" aria-hidden="true"></div>
-          <div class="hero-preview__chrome" role="img" aria-label="Preview of a live topic page with citations and a session timeline">
-            <article class="preview-insight preview-pulse">
-              <p class="preview-insight__topic">Healthcare spending</p>
-              <p class="speaker">Live session</p>
-              <p class="preview-fact">
-                Federal health spending reached 17.8% of GDP in the early 1990s debate cycle.
-                <span class="preview-fact__meta">Source linked</span>
-              </p>
-            </article>
-            <aside class="preview-timeline">
-              <p class="preview-timeline__label">Timeline</p>
-              <ol>
-                <li><time>0:42</time><span>Opened Economy topic</span></li>
-                <li class="is-hot"><time>1:54</time><span>Cited claim on healthcare</span></li>
-                <li><time>2:31</time><span>Added source link</span></li>
-              </ol>
-            </aside>
+        <div class="hero-hub" id="hero-hub" role="img" aria-label="Pipeline from live audio through research to cited visuals and topic pages">
+          <svg class="hero-hub__spokes" aria-hidden="true"></svg>
+          <div class="hero-hub__layout">
+            <ul class="hero-hub__pills hero-hub__pills--left">
+              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Researching</li>
+              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Finding images</li>
+              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Citing sources</li>
+            </ul>
+            <div class="hero-hub__card">
+              <canvas class="hero-hub__wave" data-hero-wave width="120" height="44" aria-hidden="true"></canvas>
+            </div>
+            <ul class="hero-hub__pills hero-hub__pills--right">
+              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Generating visuals</li>
+              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Shaping the deck</li>
+              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Verifying claims</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -674,10 +645,13 @@
   </footer>
   <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
-    import { mountWaveHero } from "./wave-mask.js"
+    import { mountHeroHub, mountHeroBackdrop } from "./hero-hub.js"
 
-    const waveRoot = document.getElementById("hero-wave")
-    if (waveRoot) mountWaveHero(waveRoot)
+    const hubRoot = document.getElementById("hero-hub")
+    if (hubRoot) mountHeroHub(hubRoot)
+
+    const backdropMount = document.querySelector("[data-hero-backdrop]")
+    if (backdropMount instanceof HTMLElement) mountHeroBackdrop(backdropMount)
 
     const topBar = document.getElementById("landing-top")
     const REVEAL_PX = 60
