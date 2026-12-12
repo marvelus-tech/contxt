@@ -14,6 +14,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.ok(desc.length >= 100 && desc.length <= 165, `description length ${desc.length}`);
   assert.match(html, /landing-top/);
   assert.match(html, /is-revealed/);
+  assert.match(html, /translateY\(-110%\)/);
+  assert.match(html, /100dvh/);
   assert.match(html, /hero-backdrop/);
   assert.match(html, /data-hero-backdrop/);
   assert.match(html, /hero-floor/);
