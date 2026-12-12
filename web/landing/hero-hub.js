@@ -1,5 +1,5 @@
 /**
- * Full-viewport hero: crossfading backdrop, listening wave hub, spoke labels.
+ * Full-viewport hero: crossfading backdrop + DAW-style spectrum with brand overlay.
  */
 
 import { createWave, createFollower, sampleWave, DEFAULT_SEED } from "./field.js"
@@ -63,32 +63,50 @@ export function mountHeroBackdrop(root) {
 }
 
 /**
- * @param {HTMLCanvasElement} canvas
+ * @param {number} widthPx
  */
-export function mountListeningWave(canvas) {
+function barCountForWidth(widthPx) {
+  return Math.max(56, Math.min(112, Math.round(widthPx / 7)))
+}
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {HTMLCanvasElement | null} particleCanvas
+ */
+export function mountHeroSpectrum(canvas, particleCanvas = null) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const ctx = canvas.getContext("2d", { alpha: true })
+  const pctx = particleCanvas?.getContext("2d", { alpha: true }) ?? null
   if (!ctx) return () => {}
 
-  const wave = createWave(DEFAULT_SEED ^ 0x4a7e)
+  const wave = createWave(DEFAULT_SEED ^ 0x6d2b)
   const follower = createFollower(wave)
-  const barCount = 28
   let width = 0
   let height = 0
   let dpr = 1
+  let barCount = 72
   let raf = 0
   let running = false
+
+  /** @type {{ x: number, y: number, vy: number, life: number, size: number }[]} */
+  let particles = []
 
   const resize = () => {
     const rect = canvas.getBoundingClientRect()
     width = Math.max(1, Math.floor(rect.width))
     height = Math.max(1, Math.floor(rect.height))
     dpr = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.floor(width * dpr)
-    canvas.height = Math.floor(height * dpr)
-    canvas.style.width = `${width}px`
-    canvas.style.height = `${height}px`
+    barCount = barCountForWidth(width)
+
+    for (const c of [canvas, particleCanvas]) {
+      if (!c) continue
+      c.width = Math.floor(width * dpr)
+      c.height = Math.floor(height * dpr)
+      c.style.width = `${width}px`
+      c.style.height = `${height}px`
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    pctx?.setTransform(dpr, 0, 0, dpr, 0, 0)
     draw(reduced ? 0 : performance.now() / 1000)
   }
 
@@ -99,7 +117,7 @@ export function mountListeningWave(canvas) {
   function subsampleAmps(t) {
     const { amps } = sampleWave(wave, t, null, follower)
     const n = amps.length
-    const out = new Array(barCount)
+    const out = new Float32Array(barCount)
     for (let i = 0; i < barCount; i++) {
       const u = i / (barCount - 1)
       const idx = u * (n - 1)
@@ -111,32 +129,86 @@ export function mountListeningWave(canvas) {
     return out
   }
 
+  function spawnPeakParticles(amps, gap, barW, baseline, maxH) {
+    if (!pctx || reduced) return
+    for (let i = 0; i < barCount; i++) {
+      const amp = amps[i] ?? 0
+      if (amp < 0.72 || Math.random() > 0.08) continue
+      const x = i * (barW + gap) + barW / 2
+      const barH = Math.max(4, amp * maxH)
+      const y = baseline - barH
+      particles.push({
+        x: x + (Math.random() - 0.5) * barW * 0.6,
+        y: y + (Math.random() - 0.5) * 6,
+        vy: -0.35 - Math.random() * 0.9,
+        life: 0.55 + Math.random() * 0.45,
+        size: 1.2 + amp * 2.4,
+      })
+    }
+    if (particles.length > 140) particles = particles.slice(-140)
+  }
+
+  function drawParticles(dt) {
+    if (!pctx) return
+    pctx.clearRect(0, 0, width, height)
+    const next = []
+    for (const p of particles) {
+      p.life -= dt * 0.95
+      if (p.life <= 0) continue
+      p.y += p.vy
+      const a = Math.min(1, p.life) * 0.75
+      pctx.fillStyle = `rgba(255, 248, 235, ${a.toFixed(3)})`
+      pctx.beginPath()
+      pctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+      pctx.fill()
+      next.push(p)
+    }
+    particles = next
+  }
+
+  /**
+   * @param {number} t
+   */
   function draw(t) {
     if (!width || !height) return
     ctx.clearRect(0, 0, width, height)
     const amps = subsampleAmps(t)
-    const gap = 3
+    const gap = width < 420 ? 2 : 3
     const barW = (width - gap * (barCount - 1)) / barCount
-    const cy = height / 2
-    const maxHalf = height * 0.38
-    const breathe = reduced ? 0 : 0.06 * Math.sin(t * 1.4)
+    const baseline = height - 1
+    const maxH = height * 0.92
+    const breathe = reduced ? 0 : 0.04 * Math.sin(t * 1.1)
 
     for (let i = 0; i < barCount; i++) {
       const x = i * (barW + gap)
-      const centerPull = 1 - Math.abs(i / (barCount - 1) - 0.5) * 0.35
-      const amp = Math.min(1, (amps[i] ?? 0) * centerPull + breathe)
-      const half = Math.max(3, amp * maxHalf)
-      const y0 = cy - half
-      const barH = half * 2
-      const alpha = 0.35 + amp * 0.55
-      ctx.fillStyle = `rgba(26, 25, 23, ${alpha.toFixed(3)})`
-      roundRect(ctx, x, y0, barW, barH, Math.min(barW / 2, 3))
+      const edgeFade = 0.55 + 0.45 * Math.sin((i / (barCount - 1)) * Math.PI)
+      const amp = Math.min(1, (amps[i] ?? 0) * edgeFade + breathe)
+      const barH = Math.max(3, amp * maxH)
+      const y0 = baseline - barH
+      const alpha = 0.28 + amp * 0.62
+      const grad = ctx.createLinearGradient(x, y0, x, baseline)
+      grad.addColorStop(0, `rgba(255, 252, 245, ${(alpha * 0.55).toFixed(3)})`)
+      grad.addColorStop(0.35, `rgba(255, 236, 210, ${alpha.toFixed(3)})`)
+      grad.addColorStop(1, `rgba(255, 200, 150, ${(alpha * 0.85).toFixed(3)})`)
+      ctx.fillStyle = grad
+      roundRect(ctx, x, y0, barW, barH, Math.min(barW / 2, 4))
       ctx.fill()
+      if (amp > 0.55) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.12 + amp * 0.2).toFixed(3)})`
+        roundRect(ctx, x + 1, y0, Math.max(1, barW - 2), Math.min(barH * 0.35, 8), 2)
+        ctx.fill()
+      }
     }
+
+    spawnPeakParticles(amps, gap, barW, baseline, maxH)
+    drawParticles(reduced ? 0 : 1 / 60)
   }
 
+  let last = performance.now()
   function loop(now) {
     if (!running) return
+    const dt = Math.min(0.05, (now - last) / 1000)
+    last = now
     draw(now / 1000)
     raf = requestAnimationFrame(loop)
   }
@@ -170,68 +242,22 @@ function roundRect(ctx, x, y, w, h, r) {
 /**
  * @param {HTMLElement} root
  */
-export function mountHeroHub(root) {
-  const waveCanvas = root.querySelector("[data-hero-wave]")
+export function mountHeroStage(root) {
+  const barCanvas = root.querySelector("[data-hero-spectrum]")
+  const particleCanvas = root.querySelector("[data-hero-particles]")
   const cleanups = []
 
-  if (waveCanvas instanceof HTMLCanvasElement) {
-    cleanups.push(mountListeningWave(waveCanvas))
-  }
-
-  const svg = root.querySelector(".hero-hub__spokes")
-  if (svg instanceof SVGSVGElement) {
-    layoutSpokes(root, svg)
-    const ro = new ResizeObserver(() => layoutSpokes(root, svg))
-    ro.observe(root)
-    cleanups.push(() => ro.disconnect())
+  if (barCanvas instanceof HTMLCanvasElement) {
+    const particleEl = particleCanvas instanceof HTMLCanvasElement ? particleCanvas : null
+    cleanups.push(mountHeroSpectrum(barCanvas, particleEl))
   }
 
   return () => cleanups.forEach((fn) => fn())
 }
 
-/**
- * @param {HTMLElement} root
- * @param {SVGSVGElement} svg
- */
-function layoutSpokes(root, svg) {
-  const hub = root.querySelector(".hero-hub__card")
-  const pills = [...root.querySelectorAll(".hero-hub__pill")]
-  if (!(hub instanceof HTMLElement) || pills.length === 0) return
-
-  const hubRect = hub.getBoundingClientRect()
-  const rootRect = root.getBoundingClientRect()
-  const hubCx = hubRect.left + hubRect.width / 2 - rootRect.left
-  const hubCy = hubRect.top + hubRect.height / 2 - rootRect.top
-  const hubW = hubRect.width
-  const hubH = hubRect.height
-
-  const narrow = rootRect.width < 720
-  svg.setAttribute("viewBox", `0 0 ${Math.max(1, rootRect.width)} ${Math.max(1, rootRect.height)}`)
-  svg.setAttribute("width", String(rootRect.width))
-  svg.setAttribute("height", String(rootRect.height))
-
-  if (narrow) {
-    svg.innerHTML = ""
-    svg.setAttribute("aria-hidden", "true")
-    return
-  }
-
-  const paths = pills
-    .map((pill) => {
-      if (!(pill instanceof HTMLElement)) return ""
-      const pr = pill.getBoundingClientRect()
-      const side = pill.dataset.side
-      const px = side === "left" ? pr.right - rootRect.left : pr.left - rootRect.left
-      const py = pr.top + pr.height / 2 - rootRect.top
-      const startX = side === "left" ? hubCx - hubW * 0.42 : hubCx + hubW * 0.42
-      const startY = hubCy + (py - hubCy) * 0.12
-      const midX = (startX + px) / 2
-      const d = `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${py}, ${px} ${py}`
-      return `<path class="hero-hub__pipe" d="${d}" />`
-    })
-    .join("")
-
-  svg.innerHTML = paths
+/** @deprecated Use mountHeroStage */
+export function mountHeroHub(root) {
+  return mountHeroStage(root)
 }
 
 export { HERO_FRAMES, INK_SOFT, PAPER }

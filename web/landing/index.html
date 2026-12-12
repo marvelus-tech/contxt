@@ -22,7 +22,7 @@
       --cntxt-gutter: clamp(1.15rem, 6vw, 2rem);
     }
 
-    /* Hallmark: full-viewport hero hub */
+    /* Full-bleed hero: backdrop + spectrum stage + brand overlay */
     * { box-sizing: border-box; }
     html {
       color-scheme: light;
@@ -191,10 +191,10 @@
       position: relative;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: stretch;
       justify-content: flex-start;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + 4vh) var(--cntxt-gutter) max(3rem, 6vh);
+      padding: calc(var(--cntxt-top-h) + 4vh) var(--cntxt-gutter) 0;
       color: #fff;
       text-align: center;
       isolation: isolate;
@@ -216,8 +216,8 @@
       inset: 0;
       background-size: cover;
       background-position: center;
-      filter: blur(22px) saturate(0.85);
-      transform: scale(1.08);
+      filter: blur(10px) saturate(0.92);
+      transform: scale(1.04);
       opacity: 0;
       transition: opacity 1.4s ease;
     }
@@ -238,15 +238,19 @@
       pointer-events: none;
     }
     .hero-inner {
-      width: min(100%, 54rem);
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      width: min(100%, 56rem);
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: clamp(1.75rem, 4vw, 2.75rem);
+      justify-content: flex-start;
+      gap: clamp(1rem, 2.5vw, 1.75rem);
+      padding-bottom: clamp(1.5rem, 4vh, 2.75rem);
     }
     .hero-copy {
-      position: relative;
-      z-index: 2;
       max-width: 38rem;
     }
     .kicker {
@@ -256,15 +260,6 @@
       font-weight: 500;
       letter-spacing: 0.02em;
       color: rgba(255, 255, 255, 0.72);
-    }
-    .hero-shell h1 {
-      margin: 0;
-      font-family: var(--sans);
-      font-weight: 700;
-      font-size: clamp(2.5rem, 6.5vw, 4.25rem);
-      letter-spacing: -0.035em;
-      line-height: 1.02;
-      color: #fff;
     }
     .promise {
       margin: 0.85rem auto 0;
@@ -333,86 +328,52 @@
     }
     .quiet:hover { color: #fff; }
 
-    .hero-hub {
+    .hero-floor {
       position: relative;
-      width: min(100%, 52rem);
-      min-height: clamp(14rem, 32vh, 20rem);
-      margin-top: 0.25rem;
-    }
-    .hero-hub__spokes {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: visible;
-    }
-    .hero-hub__pipe {
-      fill: none;
-      stroke: rgba(255, 255, 255, 0.38);
-      stroke-width: 1.25;
-      stroke-linecap: round;
-    }
-    .hero-hub__layout {
-      position: relative;
-      z-index: 1;
+      flex: 0 0 auto;
+      width: 100%;
+      align-self: stretch;
+      margin-top: auto;
+      min-height: clamp(15rem, 36vh, 26rem);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      align-items: center;
-      gap: clamp(0.5rem, 2vw, 1.25rem);
-      min-height: inherit;
+      grid-template-areas: "floor";
+      align-items: end;
+      isolation: isolate;
     }
-    .hero-hub__pills {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
+    .hero-floor > * {
+      grid-area: floor;
     }
-    .hero-hub__pills--left { align-items: flex-end; }
-    .hero-hub__pills--right { align-items: flex-start; }
-    .hero-hub__pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.5rem 0.85rem;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      font-size: 0.82rem;
-      font-weight: 550;
-      color: rgba(255, 255, 255, 0.92);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
-      white-space: nowrap;
-    }
-    .hero-hub__pill-dot {
-      width: 0.4rem;
-      height: 0.4rem;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.55);
-      flex-shrink: 0;
-    }
-    .hero-hub__card {
-      position: relative;
-      width: min(100%, 7.5rem);
-      aspect-ratio: 1;
-      border-radius: 1.15rem;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      background: rgba(255, 255, 255, 0.9);
-      box-shadow:
-        0 18px 48px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.65);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.85rem;
-    }
-    .hero-hub__wave {
+    .hero-floor__spectrum,
+    .hero-floor__particles {
       display: block;
       width: 100%;
-      height: 2.75rem;
+      height: clamp(12rem, 40vh, 20rem);
+      align-self: end;
+      pointer-events: none;
+    }
+    .hero-floor__spectrum {
+      z-index: 2;
+    }
+    .hero-floor__particles {
+      z-index: 3;
+      mix-blend-mode: screen;
+    }
+    .hero-brand {
+      margin: 0;
+      padding: 0 clamp(0.35rem, 2vw, 1.25rem) clamp(0.1rem, 0.8vh, 0.35rem);
+      align-self: end;
+      justify-self: stretch;
+      width: 100%;
+      box-sizing: border-box;
+      z-index: 1;
+      font-family: var(--sans);
+      font-weight: 800;
+      font-size: clamp(4.25rem, 20.5vw, 13.5rem);
+      letter-spacing: -0.06em;
+      line-height: 0.82;
+      color: rgba(255, 252, 246, 0.93);
+      text-shadow: 0 2px 28px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
     }
 
     .story {
@@ -474,24 +435,24 @@
       .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
       .hero-shell {
         min-height: auto;
-        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 2rem;
+        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 0;
       }
-      .hero-inner { gap: 1.35rem; }
-      .hero-hub__layout {
-        grid-template-columns: 1fr;
-        justify-items: center;
-        gap: 1rem;
+      .hero-inner { gap: 1.15rem; padding-bottom: 1.35rem; }
+      .hero-floor {
+        min-height: clamp(12rem, 42vw, 17rem);
       }
-      .hero-hub__pills--left,
-      .hero-hub__pills--right {
-        flex-flow: row wrap;
-        justify-content: center;
-        align-items: center;
+      .hero-floor__spectrum,
+      .hero-floor__particles {
+        height: clamp(9.5rem, 38vw, 14rem);
       }
-      .hero-hub__spokes { display: none; }
+      .hero-brand {
+        font-size: clamp(3.35rem, 24vw, 6.25rem);
+        letter-spacing: -0.052em;
+        padding-left: 0.15rem;
+        padding-right: 0.15rem;
+      }
       .story { padding: 0 1.15rem 12vh; }
       .steps { grid-template-columns: 1fr; gap: 1.25rem; }
-      .hero-shell h1 { font-size: clamp(2.1rem, 10vw, 2.75rem); }
       .hero-shell .promise {
         font-size: clamp(1.15rem, 4.5vw, 1.4rem);
         max-width: 24ch;
@@ -553,9 +514,7 @@
       </div>
       <div class="hero-inner">
         <div class="hero-copy">
-          <p class="sr-only">Hero shows live pipeline stages from speech to cited topic pages, with a listening waveform at the center.</p>
           <p class="kicker hero-enter">Intelligence behind what you say</p>
-          <h1 id="product">CNTXT</h1>
           <p class="promise hero-enter hero-enter--delay">Sound and transcript become a visual you can browse.</p>
           <p class="lede hero-enter hero-enter--delay">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
           <p class="audience">For listeners, journalists, and teams who think in speech.</p>
@@ -564,24 +523,28 @@
             <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
           </div>
         </div>
-        <div class="hero-hub" id="hero-hub" role="img" aria-label="Pipeline from live audio through research to cited visuals and topic pages">
-          <svg class="hero-hub__spokes" aria-hidden="true"></svg>
-          <div class="hero-hub__layout">
-            <ul class="hero-hub__pills hero-hub__pills--left">
-              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Researching</li>
-              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Finding images</li>
-              <li class="hero-hub__pill" data-side="left"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Citing sources</li>
-            </ul>
-            <div class="hero-hub__card">
-              <canvas class="hero-hub__wave" data-hero-wave width="120" height="44" aria-hidden="true"></canvas>
-            </div>
-            <ul class="hero-hub__pills hero-hub__pills--right">
-              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Generating visuals</li>
-              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Shaping the deck</li>
-              <li class="hero-hub__pill" data-side="right"><span class="hero-hub__pill-dot" aria-hidden="true"></span>Verifying claims</li>
-            </ul>
-          </div>
-        </div>
+      </div>
+      <div
+        class="hero-floor hero-stage"
+        id="hero-stage"
+        role="img"
+        aria-label="Full-width audio spectrum anchored along the bottom, overlapping the CNTXT title"
+      >
+        <h1 id="product" class="hero-brand">CNTXT</h1>
+        <canvas
+          class="hero-floor__spectrum"
+          data-hero-spectrum
+          width="1280"
+          height="320"
+          aria-hidden="true"
+        ></canvas>
+        <canvas
+          class="hero-floor__particles"
+          data-hero-particles
+          width="1280"
+          height="320"
+          aria-hidden="true"
+        ></canvas>
       </div>
     </section>
     <div class="story">
@@ -652,10 +615,10 @@
   <script type="module" src="footer.js"></script>
   <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
-    import { mountHeroHub, mountHeroBackdrop } from "./hero-hub.js"
+    import { mountHeroStage, mountHeroBackdrop } from "./hero-hub.js"
 
-    const hubRoot = document.getElementById("hero-hub")
-    if (hubRoot) mountHeroHub(hubRoot)
+    const stageRoot = document.getElementById("hero-stage")
+    if (stageRoot) mountHeroStage(stageRoot)
 
     const backdropMount = document.querySelector("[data-hero-backdrop]")
     if (backdropMount instanceof HTMLElement) mountHeroBackdrop(backdropMount)
