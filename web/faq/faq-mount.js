@@ -8,7 +8,7 @@ import { mountFaqAccordion } from "./faq-accordion.js";
 export function mountFaq(root = document.getElementById("faq-root")) {
   if (!root) return;
 
-  const imgBase = root.dataset.imgBase ?? "assets/hero/";
+  const imgBase = root.dataset.imgBase ?? "";
   const defaultOpenId = root.dataset.defaultOpen ?? undefined;
   const { rows, defaultOpenId: resolvedDefault } = getFaqContent({
     imgBase,

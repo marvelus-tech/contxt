@@ -8,15 +8,18 @@ async function readWeb(path: string): Promise<string> {
   return readFile(resolve(path), "utf8");
 }
 
-test("faq content exports six rows and respects imgBase", async () => {
+test("faq content exports six text-only rows by default", async () => {
   const mod = await import(pathToFileURL(resolve("web/faq/faq-content.js")).href);
-  const { rows } = mod.getFaqContent({ imgBase: "assets/hero/" });
+  const { rows } = mod.getFaqContent();
   assert.equal(rows.length, 6);
   assert.equal(rows[2].id, "live-research");
-  assert.match(rows[0].imgSrc, /^assets\/hero\/what-is-cntxt\.webp$/);
-  const nested = mod.getFaqRows("../../../assets/hero/");
-  assert.match(nested[0].imgSrc, /^\.\.\/\.\.\/\.\.\/assets\/hero\/what-is-cntxt\.webp$/);
+  assert.equal(rows[0].imgSrc, undefined);
   assert.equal(mod.DEFAULT_OPEN_ID, "live-research");
+});
+
+test("faq accordion omits figure markup without imgSrc", async () => {
+  const js = await readWeb("web/faq/faq-accordion.js");
+  assert.match(js, /if \(row\.imgSrc\)/);
 });
 
 test("faq help page has SEO, shell, and module paths", async () => {
