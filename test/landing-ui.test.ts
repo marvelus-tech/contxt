@@ -14,10 +14,11 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.ok(desc.length >= 100 && desc.length <= 165, `description length ${desc.length}`);
   assert.match(html, /landing-top/);
   assert.match(html, /is-revealed/);
-  assert.match(html, /hero-hub/);
-  assert.match(html, /hero-hub__pill/);
-  assert.match(html, /Researching/);
-  assert.match(html, /Shaping the deck/);
+  assert.match(html, /hero-backdrop/);
+  assert.match(html, /data-hero-backdrop/);
+  assert.match(html, /hero-stage/);
+  assert.match(html, /data-hero-spectrum/);
+  assert.match(html, /<h1 id="product" class="hero-brand">CNTXT<\/h1>/);
   assert.match(html, /hero-hub\.js/);
   assert.match(html, /Start live session/);
   assert.match(html, /href="sessions\/record\/"/);
