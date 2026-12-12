@@ -440,15 +440,54 @@
       .story { width: auto; margin-left: 0; }
       .nav-toggle { display: inline-flex; }
       .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
-      .hero-shell {
-        min-height: auto;
-        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 0;
+      .landing-top {
+        transform: translateY(-110%);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          transform 0.35s ease-out,
+          opacity 0.35s ease-out,
+          border-color 0.25s ease,
+          background 0.25s ease,
+          backdrop-filter 0.25s ease,
+          color 0.25s ease;
       }
-      .hero-inner { gap: 0.85rem; padding-bottom: 1rem; }
-      .hero-copy .cta-row { margin-top: 0.95rem; }
+      .landing-top.is-revealed {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .hero-shell {
+        min-height: 100svh;
+        min-height: 100dvh;
+        padding: max(1.15rem, env(safe-area-inset-top)) 1.15rem 0;
+      }
+      .hero-inner {
+        flex: 1;
+        min-height: 0;
+        gap: 0.75rem;
+        padding-bottom: 0;
+        justify-content: flex-start;
+      }
+      .hero-copy .cta-row {
+        margin-top: 0.95rem;
+        flex-direction: column;
+        align-items: stretch;
+        width: min(100%, 19.5rem);
+        margin-left: auto;
+        margin-right: auto;
+        gap: 0.75rem;
+      }
+      .hero-copy .btn-play {
+        width: 100%;
+        justify-content: center;
+        box-sizing: border-box;
+      }
       .hero-copy .kicker { margin-bottom: 0.65rem; }
       .hero-floor {
-        min-height: clamp(12rem, 42vw, 17rem);
+        flex: 1 1 auto;
+        min-height: clamp(13rem, 46svh, 20rem);
+        margin-top: auto;
       }
       .hero-floor__spectrum,
       .hero-floor__particles {
@@ -525,7 +564,7 @@
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="kicker hero-enter">Intelligence behind what you say</p>
-          <p class="promise hero-enter hero-enter--delay">Sound and transcript become a visual you can browse.</p>
+          <p class="promise hero-enter hero-enter--delay">We see what you mean.</p>
           <div class="cta-row hero-enter hero-enter--delay">
             <a class="btn btn-play" href="sessions/record/">Start live session</a>
             <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
@@ -636,16 +675,24 @@
     if (backdropMount instanceof HTMLElement) mountHeroBackdrop(backdropMount)
 
     const topBar = document.getElementById("landing-top")
-    const REVEAL_PX = 60
+    const toggle = document.getElementById("nav-toggle")
+    const panel = document.getElementById("nav-panel")
+    const mobileMq = window.matchMedia("(max-width: 720px)")
+    const revealPx = () => (mobileMq.matches ? 88 : 60)
     const syncHeader = () => {
       if (!topBar) return
-      topBar.classList.toggle("is-revealed", window.scrollY > REVEAL_PX)
+      const reveal = window.scrollY > revealPx()
+      topBar.classList.toggle("is-revealed", reveal)
+      if (mobileMq.matches && !reveal && panel && !panel.hidden) {
+        toggle?.setAttribute("aria-expanded", "false")
+        const sr = toggle?.querySelector(".sr-only")
+        if (sr) sr.textContent = "Open menu"
+        panel.hidden = true
+        panel.classList.remove("is-open")
+      }
     }
     syncHeader()
     window.addEventListener("scroll", syncHeader, { passive: true })
-
-    const toggle = document.getElementById("nav-toggle")
-    const panel = document.getElementById("nav-panel")
     if (toggle && panel) {
       const mqDesktop = window.matchMedia("(min-width: 721px)")
       const setOpen = (open) => {

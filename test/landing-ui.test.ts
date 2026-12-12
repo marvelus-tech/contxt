@@ -14,6 +14,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.ok(desc.length >= 100 && desc.length <= 165, `description length ${desc.length}`);
   assert.match(html, /landing-top/);
   assert.match(html, /is-revealed/);
+  assert.match(html, /translateY\(-110%\)/);
+  assert.match(html, /100dvh/);
   assert.match(html, /hero-backdrop/);
   assert.match(html, /data-hero-backdrop/);
   assert.match(html, /hero-floor/);
@@ -33,6 +35,7 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
     /Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk\./,
   );
   assert.match(html, /For listeners, journalists, and teams who think in speech\./);
+  assert.match(html, /We see what you mean\./);
   assert.match(html, /Start live session/);
   assert.match(html, /href="sessions\/record\/"/);
   assert.match(html, /sessions\/1992-debate\/">Watch the 1992 demo/);
