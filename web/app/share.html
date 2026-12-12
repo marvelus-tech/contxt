@@ -69,10 +69,22 @@
 
   <footer class="cntxt-foot">
     <div class="cntxt-foot__inner">
-      <p class="cntxt-foot__note">This is a read-only share. <a href="../sessions/help/saving-sessions.html">How saving works</a></p>
+      <div class="cntxt-foot__grid">
+        <nav class="cntxt-foot__group" aria-label="Product">
+          <p class="cntxt-foot__label" id="foot-product">Product</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
+            <li><a href="../sessions/">Sessions</a></li>
+            <li><a href="../sessions/help/faq.html">Questions</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="cntxt-foot__legal">
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved.</p>
+        <p class="cntxt-foot__note">Read-only share link.</p>
+      </div>
     </div>
   </footer>
-
+  <script type="module" src="../footer.js"></script>
   <script type="module" src="share-view.js"></script>
 </body>
 </html>

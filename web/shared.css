@@ -189,8 +189,10 @@ details:focus-visible {
 .cntxt-foot {
   margin-top: auto;
   border-top: 1px solid var(--line);
-  padding: 1.5rem var(--cntxt-gutter) 2.5rem;
+  padding: 1.75rem var(--cntxt-gutter) 2rem;
   color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .cntxt-foot__inner {
@@ -198,38 +200,75 @@ details:focus-visible {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 1.25rem;
+}
+
+.cntxt-foot__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1.25rem 2rem;
+  max-width: 28rem;
+}
+
+.cntxt-foot__label {
+  margin: 0 0 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--muted) 88%, transparent);
 }
 
 .cntxt-foot__nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  flex-direction: column;
+  gap: 0.3rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .cntxt-foot__nav a {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.8125rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-weight: 450;
   text-decoration: none;
-  color: var(--ink);
+  color: color-mix(in srgb, var(--muted) 95%, var(--ink));
 }
 
 .cntxt-foot__nav a:hover {
+  color: var(--ink);
   text-decoration: underline;
-  text-underline-offset: 0.25em;
+  text-underline-offset: 0.2em;
+}
+
+.cntxt-foot__legal {
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+
+.cntxt-foot__copy {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: color-mix(in srgb, var(--muted) 92%, transparent);
+}
+
+.cntxt-foot__copy a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cntxt-foot__copy a:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 .cntxt-foot__note {
-  font-size: 0.85rem;
-  color: var(--muted);
+  margin: 0.35rem 0 0;
+  font-size: 0.6875rem;
+  color: color-mix(in srgb, var(--muted) 90%, transparent);
   max-width: 36rem;
-  line-height: 1.45;
 }
 
 .btn-primary {
