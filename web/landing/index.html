@@ -216,7 +216,7 @@
       inset: 0;
       background-size: cover;
       background-position: center;
-      filter: blur(10px) saturate(0.92);
+      filter: blur(8px) brightness(1.14) saturate(1.06);
       transform: scale(1.04);
       opacity: 0;
       transition: opacity 1.4s ease;
@@ -233,8 +233,8 @@
       position: absolute;
       inset: 0;
       background:
-        radial-gradient(ellipse 75% 55% at 50% 38%, transparent 0%, rgba(8, 7, 6, 0.55) 72%),
-        linear-gradient(180deg, rgba(8, 7, 6, 0.35) 0%, rgba(8, 7, 6, 0.72) 100%);
+        radial-gradient(ellipse 80% 58% at 50% 36%, rgba(8, 7, 6, 0.08) 0%, rgba(8, 7, 6, 0.38) 78%),
+        linear-gradient(180deg, rgba(8, 7, 6, 0.22) 0%, rgba(8, 7, 6, 0.52) 100%);
       pointer-events: none;
     }
     .hero-inner {
@@ -270,21 +270,7 @@
       letter-spacing: -0.02em;
       line-height: 1.2;
       color: rgba(255, 255, 255, 0.96);
-    }
-    .lede {
-      margin: 0.75rem auto 0;
-      max-width: 34rem;
-      color: rgba(255, 255, 255, 0.72);
-      text-wrap: pretty;
-      font-size: 1.02rem;
-    }
-    .audience {
-      margin: 0.55rem auto 0;
-      max-width: 30rem;
-      font-family: var(--sans);
-      font-size: 0.88rem;
-      color: rgba(255, 255, 255, 0.55);
-      line-height: 1.45;
+      text-shadow: 0 1px 18px rgba(0, 0, 0, 0.45);
     }
     .cta-row {
       display: flex;
@@ -292,7 +278,7 @@
       align-items: center;
       justify-content: center;
       gap: 0.85rem 1.1rem;
-      margin-top: 1.35rem;
+      margin-top: 1.15rem;
     }
     .hero-enter {
       animation: hero-enter 0.38s ease-out both;
@@ -383,6 +369,27 @@
       padding: 2vh var(--cntxt-gutter) 0;
       box-sizing: border-box;
     }
+    .story-intro {
+      max-width: 36rem;
+      margin: 0 auto 2.75rem;
+      text-align: center;
+    }
+    .story-intro .lede {
+      margin: 0 auto;
+      font-size: 1.05rem;
+      line-height: 1.5;
+      color: var(--muted);
+      text-wrap: pretty;
+    }
+    .story-intro .audience {
+      margin: 0.65rem auto 0;
+      max-width: 30rem;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.45;
+      opacity: 0.92;
+    }
     section { margin-top: 3.5rem; }
     h2 {
       margin: 0 0 1.25rem;
@@ -437,7 +444,9 @@
         min-height: auto;
         padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 0;
       }
-      .hero-inner { gap: 1.15rem; padding-bottom: 1.35rem; }
+      .hero-inner { gap: 0.85rem; padding-bottom: 1rem; }
+      .hero-copy .cta-row { margin-top: 0.95rem; }
+      .hero-copy .kicker { margin-bottom: 0.65rem; }
       .hero-floor {
         min-height: clamp(12rem, 42vw, 17rem);
       }
@@ -451,7 +460,8 @@
         padding-left: 0.15rem;
         padding-right: 0.15rem;
       }
-      .story { padding: 0 1.15rem 12vh; }
+      .story { padding: 0.5rem 1.15rem 12vh; }
+      .story-intro { margin-bottom: 2.25rem; }
       .steps { grid-template-columns: 1fr; gap: 1.25rem; }
       .hero-shell .promise {
         font-size: clamp(1.15rem, 4.5vw, 1.4rem);
@@ -516,8 +526,6 @@
         <div class="hero-copy">
           <p class="kicker hero-enter">Intelligence behind what you say</p>
           <p class="promise hero-enter hero-enter--delay">Sound and transcript become a visual you can browse.</p>
-          <p class="lede hero-enter hero-enter--delay">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
-          <p class="audience">For listeners, journalists, and teams who think in speech.</p>
           <div class="cta-row hero-enter hero-enter--delay">
             <a class="btn btn-play" href="sessions/record/">Start live session</a>
             <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
@@ -549,6 +557,10 @@
     </section>
     <div class="story">
       <section aria-labelledby="how">
+        <div class="story-intro">
+          <p class="lede">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
+          <p class="audience">For listeners, journalists, and teams who think in speech.</p>
+        </div>
         <h2 id="how">How it works</h2>
         <ol class="steps">
           <li>

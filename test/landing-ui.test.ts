@@ -23,6 +23,16 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(floor, /<h1 id="product" class="hero-brand">CNTXT<\/h1>/);
   assert.match(floor, /data-hero-spectrum/);
   assert.match(html, /hero-hub\.js/);
+  const heroCopy = html.match(/class="hero-copy"[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.ok(heroCopy.length > 0, "hero-copy block");
+  assert.doesNotMatch(heroCopy, /class="lede"/);
+  assert.doesNotMatch(heroCopy, /class="audience"/);
+  assert.match(html, /story-intro/);
+  assert.match(
+    html,
+    /Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk\./,
+  );
+  assert.match(html, /For listeners, journalists, and teams who think in speech\./);
   assert.match(html, /Start live session/);
   assert.match(html, /href="sessions\/record\/"/);
   assert.match(html, /sessions\/1992-debate\/">Watch the 1992 demo/);
