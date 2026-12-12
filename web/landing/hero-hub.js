@@ -175,8 +175,8 @@ export function mountHeroSpectrum(canvas, particleCanvas = null) {
     const amps = subsampleAmps(t)
     const gap = width < 420 ? 2 : 3
     const barW = (width - gap * (barCount - 1)) / barCount
-    const baseline = height * 0.92
-    const maxH = height * 0.78
+    const baseline = height - 1
+    const maxH = height * 0.92
     const breathe = reduced ? 0 : 0.04 * Math.sin(t * 1.1)
 
     for (let i = 0; i < barCount; i++) {

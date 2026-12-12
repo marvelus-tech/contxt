@@ -191,10 +191,10 @@
       position: relative;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: stretch;
       justify-content: flex-start;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + 4vh) var(--cntxt-gutter) max(3rem, 6vh);
+      padding: calc(var(--cntxt-top-h) + 4vh) var(--cntxt-gutter) 0;
       color: #fff;
       text-align: center;
       isolation: isolate;
@@ -238,22 +238,20 @@
       pointer-events: none;
     }
     .hero-inner {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
       width: min(100%, 56rem);
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: clamp(1.25rem, 3.5vw, 2.25rem);
+      justify-content: flex-start;
+      gap: clamp(1rem, 2.5vw, 1.75rem);
+      padding-bottom: clamp(1.5rem, 4vh, 2.75rem);
     }
     .hero-copy {
-      position: relative;
-      z-index: 2;
       max-width: 38rem;
-    }
-    .hero-copy--lead {
-      margin-bottom: -0.35rem;
-    }
-    .hero-copy--body {
-      margin-top: -0.15rem;
     }
     .kicker {
       margin: 0 0 1rem;
@@ -330,51 +328,51 @@
     }
     .quiet:hover { color: #fff; }
 
-    .hero-stage {
+    .hero-floor {
       position: relative;
+      flex: 0 0 auto;
+      width: 100%;
+      align-self: stretch;
+      margin-top: auto;
+      min-height: clamp(15rem, 36vh, 26rem);
       display: grid;
-      grid-template-areas: "stage";
-      width: min(100%, 56rem);
-      min-height: clamp(13rem, 36vh, 21rem);
-      margin: 0.15rem 0 0.05rem;
+      grid-template-areas: "floor";
       align-items: end;
       isolation: isolate;
     }
-    .hero-stage > * {
-      grid-area: stage;
+    .hero-floor > * {
+      grid-area: floor;
     }
-    .hero-stage__spectrum,
-    .hero-stage__particles {
+    .hero-floor__spectrum,
+    .hero-floor__particles {
       display: block;
       width: 100%;
-      min-height: inherit;
-      height: clamp(13rem, 36vh, 21rem);
+      height: clamp(12rem, 40vh, 20rem);
       align-self: end;
       pointer-events: none;
     }
-    .hero-stage__spectrum {
-      z-index: 1;
-    }
-    .hero-stage__particles {
+    .hero-floor__spectrum {
       z-index: 2;
+    }
+    .hero-floor__particles {
+      z-index: 3;
       mix-blend-mode: screen;
     }
     .hero-brand {
       margin: 0;
-      padding: 0 0 clamp(0.35rem, 2vh, 0.85rem);
-      align-self: center;
-      justify-self: center;
-      z-index: 3;
+      padding: 0 clamp(0.35rem, 2vw, 1.25rem) clamp(0.1rem, 0.8vh, 0.35rem);
+      align-self: end;
+      justify-self: stretch;
+      width: 100%;
+      box-sizing: border-box;
+      z-index: 1;
       font-family: var(--sans);
       font-weight: 800;
-      font-size: clamp(3.75rem, 17vw, 10.5rem);
-      letter-spacing: -0.065em;
-      line-height: 0.88;
-      color: rgba(255, 252, 246, 0.94);
-      text-shadow:
-        0 0 48px rgba(255, 210, 160, 0.35),
-        0 2px 24px rgba(0, 0, 0, 0.45);
-      mix-blend-mode: soft-light;
+      font-size: clamp(4.25rem, 20.5vw, 13.5rem);
+      letter-spacing: -0.06em;
+      line-height: 0.82;
+      color: rgba(255, 252, 246, 0.93);
+      text-shadow: 0 2px 28px rgba(0, 0, 0, 0.5);
       pointer-events: none;
     }
 
@@ -437,18 +435,21 @@
       .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
       .hero-shell {
         min-height: auto;
-        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 2rem;
+        padding: calc(var(--cntxt-top-h) + 1.25rem) 1.15rem 0;
       }
-      .hero-inner { gap: 1.15rem; }
-      .hero-stage,
-      .hero-stage__spectrum,
-      .hero-stage__particles {
-        min-height: clamp(11rem, 34vw, 15rem);
-        height: clamp(11rem, 34vw, 15rem);
+      .hero-inner { gap: 1.15rem; padding-bottom: 1.35rem; }
+      .hero-floor {
+        min-height: clamp(12rem, 42vw, 17rem);
+      }
+      .hero-floor__spectrum,
+      .hero-floor__particles {
+        height: clamp(9.5rem, 38vw, 14rem);
       }
       .hero-brand {
-        font-size: clamp(3rem, 22vw, 5.5rem);
-        letter-spacing: -0.055em;
+        font-size: clamp(3.35rem, 24vw, 6.25rem);
+        letter-spacing: -0.052em;
+        padding-left: 0.15rem;
+        padding-right: 0.15rem;
       }
       .story { padding: 0 1.15rem 12vh; }
       .steps { grid-template-columns: 1fr; gap: 1.25rem; }
@@ -512,32 +513,8 @@
         <div class="hero-backdrop__scrim"></div>
       </div>
       <div class="hero-inner">
-        <div class="hero-copy hero-copy--lead">
+        <div class="hero-copy">
           <p class="kicker hero-enter">Intelligence behind what you say</p>
-        </div>
-        <div
-          class="hero-stage"
-          id="hero-stage"
-          role="img"
-          aria-label="Live audio spectrum with the CNTXT title over the waveform"
-        >
-          <canvas
-            class="hero-stage__spectrum"
-            data-hero-spectrum
-            width="960"
-            height="280"
-            aria-hidden="true"
-          ></canvas>
-          <canvas
-            class="hero-stage__particles"
-            data-hero-particles
-            width="960"
-            height="280"
-            aria-hidden="true"
-          ></canvas>
-          <h1 id="product" class="hero-brand">CNTXT</h1>
-        </div>
-        <div class="hero-copy hero-copy--body">
           <p class="promise hero-enter hero-enter--delay">Sound and transcript become a visual you can browse.</p>
           <p class="lede hero-enter hero-enter--delay">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
           <p class="audience">For listeners, journalists, and teams who think in speech.</p>
@@ -546,6 +523,28 @@
             <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
           </div>
         </div>
+      </div>
+      <div
+        class="hero-floor hero-stage"
+        id="hero-stage"
+        role="img"
+        aria-label="Full-width audio spectrum anchored along the bottom, overlapping the CNTXT title"
+      >
+        <h1 id="product" class="hero-brand">CNTXT</h1>
+        <canvas
+          class="hero-floor__spectrum"
+          data-hero-spectrum
+          width="1280"
+          height="320"
+          aria-hidden="true"
+        ></canvas>
+        <canvas
+          class="hero-floor__particles"
+          data-hero-particles
+          width="1280"
+          height="320"
+          aria-hidden="true"
+        ></canvas>
       </div>
     </section>
     <div class="story">

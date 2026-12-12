@@ -16,9 +16,12 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /is-revealed/);
   assert.match(html, /hero-backdrop/);
   assert.match(html, /data-hero-backdrop/);
+  assert.match(html, /hero-floor/);
   assert.match(html, /hero-stage/);
   assert.match(html, /data-hero-spectrum/);
-  assert.match(html, /<h1 id="product" class="hero-brand">CNTXT<\/h1>/);
+  const floor = html.match(/class="hero-floor[\s\S]*?<\/div>\s*<\/section>/)?.[0] ?? "";
+  assert.match(floor, /<h1 id="product" class="hero-brand">CNTXT<\/h1>/);
+  assert.match(floor, /data-hero-spectrum/);
   assert.match(html, /hero-hub\.js/);
   assert.match(html, /Start live session/);
   assert.match(html, /href="sessions\/record\/"/);
