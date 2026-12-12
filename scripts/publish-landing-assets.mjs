@@ -20,7 +20,7 @@ const fromLanding = join(root, "web/landing");
 const fromSeo = join(root, "web/seo");
 const fromFaq = join(root, "web/faq");
 const footerJs = join(root, "web/footer.js");
-const landingFiles = ["index.html", "wave-mask.js", "field.js"];
+const landingFiles = ["index.html", "wave-mask.js", "field.js", "hero-hub.js"];
 
 async function copyFaqBundle(destRoot) {
   await cp(fromFaq, join(destRoot, "faq"), { recursive: true });
