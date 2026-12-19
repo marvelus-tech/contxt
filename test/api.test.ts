@@ -7,7 +7,8 @@ import {
   parseCookieHeader,
 } from "../pipeline/api/cookies.js";
 import { googleAuthStartUrl } from "../pipeline/api/google-oauth.js";
-import { hashMagicToken, createMagicRawToken } from "../pipeline/api/magic-link.js";
+import { hashMagicToken, createMagicRawToken, magicVerifyUrl } from "../pipeline/api/magic-link.js";
+import { sanitizeReturnPath } from "../pipeline/api/return-path.js";
 import { createMemoryRateLimiter, MAGIC_LINK_LIMITS } from "../pipeline/api/rate-limit.js";
 import {
   assertSessionOwned,
@@ -44,6 +45,22 @@ test("parseCookieHeader reads cntxt_session", () => {
 test("magic token hash is stable", () => {
   const raw = createMagicRawToken();
   assert.equal(hashMagicToken(raw), hashMagicToken(raw));
+});
+
+test("magic verify url appends return when provided", () => {
+  const base = "https://api.example.com";
+  const plain = magicVerifyUrl(base, "tok");
+  assert.match(plain, /\/auth\/magic\/verify\?token=tok$/);
+  const withReturn = magicVerifyUrl(base, "tok", "/cntxt/sessions/record/?name=hi");
+  const u = new URL(withReturn);
+  assert.equal(u.searchParams.get("token"), "tok");
+  assert.equal(u.searchParams.get("return"), "/cntxt/sessions/record/?name=hi");
+});
+
+test("sanitizeReturnPath blocks open redirects", () => {
+  assert.equal(sanitizeReturnPath("/cntxt/sessions/"), "/cntxt/sessions/");
+  assert.equal(sanitizeReturnPath("https://evil.test/cntxt/x"), "/cntxt/sessions/");
+  assert.equal(sanitizeReturnPath("/app/"), "/cntxt/sessions/");
 });
 
 test("magic link rate limiter blocks overflow", () => {

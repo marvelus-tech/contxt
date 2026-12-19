@@ -1,3 +1,4 @@
+import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
 import { loadPreloadedSession } from "./ingest.js";
 
@@ -11,6 +12,10 @@ if (
 ) {
   throw new Error("sign-in required");
 }
+await mountAccountChip({
+  apiConfigPath: "../app/api-config.json",
+  signInPath: "../app/index.html",
+});
 
 const STAGES = [
   { label: "Receiving audio" },

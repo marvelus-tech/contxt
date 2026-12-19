@@ -23,6 +23,7 @@ import {
   magicVerifyUrl,
   sendMagicEmail,
 } from "../../../pipeline/api/magic-link.js";
+import { sanitizeReturnPath } from "../../../pipeline/api/return-path.js";
 import {
   AUTH_ATTEMPT_LIMITS,
   createMemoryRateLimiter,
@@ -290,12 +291,13 @@ export default {
         429,
       );
     }
-    let body: { email?: string };
+    let body: { email?: string; return?: string };
     try {
-      body = (await request.json()) as { email?: string };
+      body = (await request.json()) as { email?: string; return?: string };
     } catch {
       return respond({ error: "Invalid JSON body." }, 400);
     }
+    const magicReturn = sanitizeReturnPath(body.return);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!email || !email.includes("@")) {
       return respond(MAGIC_REQUEST_OK, 200);
@@ -319,7 +321,11 @@ export default {
     )
       .bind(tokenHash, email, userId, expiresAt)
       .run();
-    const verifyUrl = magicVerifyUrl(apiPublicUrl(request, env), rawToken);
+    const verifyUrl = magicVerifyUrl(
+      apiPublicUrl(request, env),
+      rawToken,
+      body.return ? magicReturn : undefined,
+    );
     const fromEmail = env.MAGIC_FROM_EMAIL ?? "CNTXT <signin@cntxt.app>";
     try {
       await sendMagicEmail(env.RESEND_API_KEY, { to: email, verifyUrl, fromEmail });
@@ -331,7 +337,7 @@ export default {
 
   if (url.pathname === "/auth/magic/verify" && request.method === "GET") {
     const token = url.searchParams.get("token") ?? "";
-    const returnTo = url.searchParams.get("return") ?? "/cntxt/app/";
+    const returnTo = sanitizeReturnPath(url.searchParams.get("return"));
     if (!token || !env.SESSION_SECRET) {
       return respond({ error: "Invalid or expired link." }, 400);
     }
@@ -367,7 +373,7 @@ export default {
       .bind(userId, tokenHash)
       .run();
     const { cookie } = await createServerSession(env, userId!);
-    const dest = pagesReturnUrl(origin, returnTo.startsWith("/") ? returnTo : "/cntxt/app/");
+    const dest = pagesReturnUrl(origin, returnTo);
     return new Response(null, {
       status: 302,
       headers: { location: dest, "set-cookie": cookie },

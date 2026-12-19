@@ -116,6 +116,7 @@
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">CNTXT</a>
+      <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
       <nav aria-label="Sessions">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="./1992-debate/">Demo</a></li>
@@ -191,6 +192,12 @@
     ) {
       throw new Error("sign-in required");
     }
+
+    const { mountAccountChip } = await import("../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "../app/api-config.json",
+      signInPath: "../app/index.html",
+    });
 
     const hubLede = document.getElementById("hub-lede");
     try {

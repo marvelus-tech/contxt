@@ -54,6 +54,8 @@ test("sign-in honors return and next query params", async () => {
   assert.match(signIn, /params\.get\("next"\)/);
   assert.match(signIn, /googleStartUrl\(apiBase, returnPath\)/);
   assert.match(signIn, /location\.replace\(returnPath\)/);
+  assert.match(signIn, /\/cntxt\/sessions\//);
+  assert.match(signIn, /return: returnPath/);
 });
 
 test("auth gate redirects unauthenticated users via sign-in return", async () => {
@@ -61,6 +63,21 @@ test("auth gate redirects unauthenticated users via sign-in return", async () =>
   assert.match(gate, /ensureSignedIn/);
   assert.match(gate, /location\.replace\(signIn\.href\)/);
   assert.match(gate, /\/api\/me/);
+});
+
+test("gated surfaces preserve query string in return path", async () => {
+  const record = await readApp("web/record/record.js");
+  assert.match(record, /location\.pathname\}\$\{location\.search\}/);
+  const session = await readApp("web/session/session.js");
+  assert.match(session, /location\.pathname\}\$\{location\.search\}/);
+  const hub = await readApp("web/sessions/index.html");
+  assert.match(hub, /location\.pathname\}\$\{location\.search\}/);
+});
+
+test("account chip signs out via API", async () => {
+  const chip = await readApp("web/account-chip.js");
+  assert.match(chip, /\/auth\/logout/);
+  assert.match(chip, /\/api\/me/);
 });
 
 test("privacy and terms are substantive policies", async () => {
