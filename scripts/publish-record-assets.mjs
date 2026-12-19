@@ -43,8 +43,11 @@ const sharedAssets = [
 const fontAssets = ["inter-latin-wght-normal.woff2"];
 const sharedCssSrc = join(fromWeb, "shared.css");
 
+const authGateSrc = join(fromWeb, "auth-gate.js");
+const playStubPages = ["index.html", "deck.html"];
+
 /** Record HTML links ../../shared.css (cntxt root), not sessions/. */
-async function syncCntxtTokens(cntxtRoot) {
+async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   await mkdir(join(cntxtRoot, "fonts"), { recursive: true });
   await cp(sharedCssSrc, join(cntxtRoot, "shared.css"));
   for (const file of fontAssets) {
@@ -52,7 +55,22 @@ async function syncCntxtTokens(cntxtRoot) {
   }
   await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
   await cp(join(fromWeb, "footer.js"), join(cntxtRoot, "footer.js"));
+  await cp(authGateSrc, join(cntxtRoot, "auth-gate.js"));
+  if (sessionsDir) {
+    await cp(authGateSrc, join(sessionsDir, "auth-gate.js"));
+  }
+  const playDir = join(cntxtRoot, "play");
+  await mkdir(playDir, { recursive: true });
+  for (const page of playStubPages) {
+    await cp(join(fromPlay, page), join(playDir, page));
+  }
   console.log(`cntxt tokens → ${cntxtRoot}`);
+  if (sessionsDir) {
+    console.log(`auth-gate → ${join(sessionsDir, "auth-gate.js")}`);
+  }
+  for (const page of playStubPages) {
+    console.log(`play stub → ${join(playDir, page)}`);
+  }
 }
 
 /** Keep Pages mic token when repo ships an empty dev placeholder. */
@@ -96,7 +114,9 @@ for (const dir of new Set([staging, outDir])) {
 }
 
 if (outDir !== staging) {
-  await syncCntxtTokens(resolve(outDir, "../.."));
+  const cntxtRoot = resolve(outDir, "../..");
+  const sessionsDir = dirname(outDir);
+  await syncCntxtTokens(cntxtRoot, sessionsDir);
 }
 
 const helpTargets = new Set([
