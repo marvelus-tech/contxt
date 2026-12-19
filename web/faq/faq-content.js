@@ -44,8 +44,8 @@ const FAQ_DEFINITIONS = [
   {
     id: "saving-sessions",
     title: "How are sessions saved?",
-    bodyHtml: `<p>Named sessions on the hub come from baked static packages: audio, topic JSON, and workspace HTML published together.</p>
-<p>During live Record you can download a JSON snapshot or save to an account when sign-in is available. Until hosted ingest ships, new cards appear after you publish a bake, not automatically from the browser alone.</p>`,
+    bodyHtml: `<p>During live Record you can download a JSON snapshot or save to your private account after sign-in.</p>
+<p>There is no public session directory. Optional read-only share links come from My sessions when you choose Copy share link.</p>`,
     ctaKey: "saving-help",
     ctaLabel: "Read about saving sessions",
   },
@@ -53,7 +53,7 @@ const FAQ_DEFINITIONS = [
     id: "explore-without-mic",
     title: "Can I explore without recording?",
     bodyHtml: `<p>Yes. Open the <strong>1992 debate</strong> demo for a full insight-first workspace: carousel, moments sheet, audio scrub, and Present view.</p>
-<p>You can also browse the sample deck or start a named session from the hub when you are ready to speak.</p>`,
+<p>Sign in to open the hub, name a session, or try the demo workspace when you are ready.</p>`,
     ctaKey: "sessions",
     ctaLabel: "Browse sessions",
   },

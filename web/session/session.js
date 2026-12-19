@@ -1,4 +1,16 @@
+import { ensureSignedIn } from "../auth-gate.js";
 import { loadPreloadedSession } from "./ingest.js";
+
+const sessionReturn = `${location.pathname}${location.search}`;
+if (
+  !(await ensureSignedIn({
+    apiConfigPath: "../app/api-config.json",
+    signInPath: "../app/index.html",
+    returnPath: sessionReturn,
+  }))
+) {
+  throw new Error("sign-in required");
+}
 
 const STAGES = [
   { label: "Receiving audio" },

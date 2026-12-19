@@ -1,4 +1,16 @@
+import { ensureSignedIn } from "../auth-gate.js";
 import { bindMicrophone } from "./mic.js";
+
+const recordReturn = `${location.pathname}${location.search}`;
+if (
+  !(await ensureSignedIn({
+    apiConfigPath: "./api-config.json",
+    signInPath: "../app/index.html",
+    returnPath: recordReturn,
+  }))
+) {
+  throw new Error("sign-in required");
+}
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {

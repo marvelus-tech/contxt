@@ -10,9 +10,7 @@ function showStatus(message, bad = false) {
   statusEl.classList.toggle("is-bad", bad);
 }
 
-function visibilityNote(v) {
-  if (v === "pending") return "Listing request under review";
-  if (v === "published") return "On the public hub";
+function visibilityNote() {
   return "Private";
 }
 
@@ -25,7 +23,8 @@ if (!apiBase) {
 } else {
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
   if (!me?.authenticated) {
-    location.replace("index.html");
+    const back = encodeURIComponent("/cntxt/app/sessions.html");
+    location.replace(`index.html?return=${back}`);
   } else {
     userLine.textContent = me.user?.email
       ? `Signed in as ${me.user.email}`
@@ -45,7 +44,7 @@ if (!apiBase) {
       open.textContent = s.title;
       const meta = document.createElement("p");
       meta.className = "meta";
-      meta.textContent = `${visibilityNote(s.visibility)} · Updated ${s.updatedAt}`;
+      meta.textContent = `${visibilityNote()} · Updated ${s.updatedAt}`;
       const actions = document.createElement("div");
       actions.className = "app-actions";
       const rename = document.createElement("button");
@@ -89,19 +88,7 @@ if (!apiBase) {
           showStatus(err instanceof Error ? err.message : "Share link failed.", true);
         }
       });
-      const pub = document.createElement("button");
-      pub.type = "button";
-      pub.className = "btn-secondary";
-      pub.textContent = "Request public listing";
-      pub.disabled = s.visibility === "pending" || s.visibility === "published";
-      pub.addEventListener("click", async () => {
-        const res = await apiFetch(apiBase, `/api/sessions/${s.id}/publish-request`, {
-          method: "POST",
-        });
-        showStatus(res.message ?? "Request received.");
-        pub.disabled = true;
-      });
-      actions.append(rename, share, del, pub);
+      actions.append(rename, share, del);
       li.append(open, meta, actions);
       listEl.appendChild(li);
     }

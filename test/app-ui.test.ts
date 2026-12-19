@@ -42,6 +42,30 @@ test("app routes reference api-config and insight workspace", async () => {
   assert.match(sessionView, /createInsightWorkspace/);
   assert.match(sessionView, /\/api\/sessions\//);
   const sessionsJs = await readApp("web/app/sessions.js");
-  assert.match(sessionsJs, /publish-request/);
-  assert.match(sessionsJs, /Request public listing/);
+  assert.doesNotMatch(sessionsJs, /publish-request/);
+  assert.doesNotMatch(sessionsJs, /Request public listing/);
+  assert.match(sessionsJs, /index\.html\?return=/);
+});
+
+test("sign-in honors return and next query params", async () => {
+  const signIn = await readApp("web/app/sign-in.js");
+  assert.match(signIn, /resolveReturnPath/);
+  assert.match(signIn, /params\.get\("return"\)/);
+  assert.match(signIn, /params\.get\("next"\)/);
+  assert.match(signIn, /googleStartUrl\(apiBase, returnPath\)/);
+  assert.match(signIn, /location\.replace\(returnPath\)/);
+});
+
+test("auth gate redirects unauthenticated users via sign-in return", async () => {
+  const gate = await readApp("web/auth-gate.js");
+  assert.match(gate, /ensureSignedIn/);
+  assert.match(gate, /location\.replace\(signIn\.href\)/);
+  assert.match(gate, /\/api\/me/);
+});
+
+test("sessions hub drops public manifest listing", async () => {
+  const hub = await readApp("web/sessions/index.html");
+  assert.doesNotMatch(hub, /sessions\.json/);
+  assert.doesNotMatch(hub, /Public sessions/);
+  assert.match(hub, /auth-gate\.js/);
 });
