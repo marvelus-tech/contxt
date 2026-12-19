@@ -23,7 +23,7 @@ function resolveReturnPath() {
       /* ignore */
     }
   }
-  return "/cntxt/app/sessions.html";
+  return "/cntxt/sessions/";
 }
 
 const returnPath = resolveReturnPath();
@@ -55,7 +55,7 @@ magicForm?.addEventListener("submit", async (event) => {
   try {
     const res = await apiFetch(apiBase, "/auth/magic/request", {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, return: returnPath }),
     });
     showStatus(res.message ?? "Check your email for a sign-in link.");
   } catch (err) {

@@ -8,9 +8,17 @@ export function hashMagicToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function magicVerifyUrl(apiBase: string, token: string): string {
+export function magicVerifyUrl(
+  apiBase: string,
+  token: string,
+  returnPath?: string,
+): string {
   const base = apiBase.replace(/\/$/, "");
-  return `${base}/auth/magic/verify?token=${encodeURIComponent(token)}`;
+  let url = `${base}/auth/magic/verify?token=${encodeURIComponent(token)}`;
+  if (returnPath) {
+    url += `&return=${encodeURIComponent(returnPath)}`;
+  }
+  return url;
 }
 
 export interface MagicEmailPayload {

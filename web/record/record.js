@@ -1,3 +1,4 @@
+import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
 import { bindMicrophone } from "./mic.js";
 
@@ -11,6 +12,10 @@ if (
 ) {
   throw new Error("sign-in required");
 }
+await mountAccountChip({
+  apiConfigPath: "./api-config.json",
+  signInPath: "../app/index.html",
+});
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {

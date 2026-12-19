@@ -44,6 +44,7 @@ const fontAssets = ["inter-latin-wght-normal.woff2"];
 const sharedCssSrc = join(fromWeb, "shared.css");
 
 const authGateSrc = join(fromWeb, "auth-gate.js");
+const accountChipSrc = join(fromWeb, "account-chip.js");
 const playStubPages = ["index.html", "deck.html"];
 
 /** Record HTML links ../../shared.css (cntxt root), not sessions/. */
@@ -56,8 +57,10 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
   await cp(join(fromWeb, "footer.js"), join(cntxtRoot, "footer.js"));
   await cp(authGateSrc, join(cntxtRoot, "auth-gate.js"));
+  await cp(accountChipSrc, join(cntxtRoot, "account-chip.js"));
   if (sessionsDir) {
     await cp(authGateSrc, join(sessionsDir, "auth-gate.js"));
+    await cp(accountChipSrc, join(sessionsDir, "account-chip.js"));
   }
   const playDir = join(cntxtRoot, "play");
   await mkdir(playDir, { recursive: true });

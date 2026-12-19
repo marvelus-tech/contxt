@@ -309,6 +309,39 @@ details:focus-visible {
   display: none;
 }
 
+.account-chip {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+  max-width: min(22rem, 42vw);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.account-chip[hidden] {
+  display: none !important;
+}
+.account-chip__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 14rem;
+  color: var(--ink);
+}
+.account-chip__signout {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--muted);
+  padding: 0;
+  min-height: auto;
+}
+.account-chip__signout:hover {
+  color: var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
