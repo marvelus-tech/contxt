@@ -63,6 +63,18 @@ test("auth gate redirects unauthenticated users via sign-in return", async () =>
   assert.match(gate, /\/api\/me/);
 });
 
+test("privacy and terms are substantive policies", async () => {
+  for (const file of ["web/app/privacy.html", "web/app/terms.html"]) {
+    const html = await readApp(file);
+    assert.doesNotMatch(html, /Placeholder/i, file);
+    assert.match(html, /Cloudflare/, file);
+    assert.match(html, /support@cntxt\.app/, file);
+  }
+  const signIn = await readApp("web/app/index.html");
+  assert.match(signIn, /sign-in-legal/);
+  assert.match(signIn, /href="privacy\.html">Privacy Policy/);
+});
+
 test("sessions hub drops public manifest listing", async () => {
   const hub = await readApp("web/sessions/index.html");
   assert.doesNotMatch(hub, /sessions\.json/);

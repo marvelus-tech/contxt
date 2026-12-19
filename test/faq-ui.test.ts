@@ -42,9 +42,14 @@ test("publish scripts copy faq bundle and faq.html", async () => {
   assert.match(landing, /web\/faq/);
   assert.match(record, /faq\.html/);
   assert.match(record, /web\/faq/);
+  assert.match(record, /auth-gate\.js/);
+  assert.match(record, /playStubPages/);
+  assert.match(record, /deck\.html/);
 });
 
 test("sitemap lists faq help url", async () => {
   const xml = await readWeb("web/seo/sitemap-cntxt.xml");
   assert.match(xml, /sessions\/help\/faq\.html/);
+  assert.match(xml, /app\/privacy\.html/);
+  assert.match(xml, /app\/terms\.html/);
 });

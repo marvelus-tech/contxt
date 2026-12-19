@@ -54,4 +54,6 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /faq\/faq-accordion\.css/);
   assert.match(html, /faq\/faq-mount\.js/);
   assert.match(html, /sessions\/help\/faq\.html">Questions/);
+  assert.match(html, /href="app\/privacy\.html">Privacy/);
+  assert.match(html, /href="app\/terms\.html">Terms/);
 });

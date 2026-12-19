@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Privacy</title>
-  <meta name="description" content="CNTXT privacy placeholder: how account data, sessions, and email sign-in are handled. Full policy coming soon.">
+  <meta name="description" content="CNTXT Privacy Policy: Google and email sign-in, private session storage on Cloudflare, live mic via Deepgram, and optional share links.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/privacy.html">
   <meta name="theme-color" content="#f7f4ee">
   <link rel="stylesheet" href="../shared.css">
@@ -14,18 +14,98 @@
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">CNTXT</a>
+      <nav aria-label="Legal">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="terms.html">Terms</a></li>
+          <li><a class="cntxt-link" href="index.html">Sign in</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
   <main class="cntxt-main app-main legal" id="main">
-    <h1>Privacy</h1>
-    <p class="muted">Placeholder for a full privacy policy. Update before wide launch.</p>
-    <h2>What we store</h2>
-    <p>Account sign-in (Google or email link), session titles, and JSON snapshots you save from Record. Snapshots stay private in your account unless you create an optional share link.</p>
-    <h2>Email</h2>
-    <p>We send sign-in links only. We do not sell your address.</p>
-    <h2>Your choices</h2>
-    <p>Export or delete your account from <a href="sessions.html">My sessions</a>.</p>
-    <p><a href="index.html">Back to sign in</a></p>
+    <h1>Privacy Policy</h1>
+    <p class="muted">Last updated: 19 December 2026. Plain-language summary of how CNTXT handles your data.</p>
+
+    <h2>Who we are</h2>
+    <p>
+      CNTXT ("we", "us") provides a live context companion for spoken content: transcription, claim extraction,
+      and cited topic pages while you talk. This policy covers the web app at our public site and the API that
+      backs sign-in and saved sessions.
+    </p>
+
+    <h2>What we collect</h2>
+    <ul>
+      <li><strong>Account identity.</strong> If you sign in with Google, we receive profile fields Google shares with us (such as email and name). If you use a magic email link, we store your email address to send and verify one-time sign-in links via Resend.</li>
+      <li><strong>Session data you save.</strong> Titles and JSON snapshots you choose to save after Record stay tied to your account. They are not shown in a public directory.</li>
+      <li><strong>Share links.</strong> If you create a read-only share link for a session, we store a random token so anyone with that URL can view that snapshot until you revoke it.</li>
+      <li><strong>Live audio.</strong> During Record, your browser sends microphone audio to Deepgram using a short-lived token from our Cloudflare Worker. Audio is processed for transcription; we do not use it to build a public audio library.</li>
+      <li><strong>Research requests from your browser.</strong> Finished claims can trigger Wikipedia API calls from your device to fetch cited facts. Those requests go to Wikipedia, not through your saved session storage.</li>
+    </ul>
+
+    <h2>How we use information</h2>
+    <ul>
+      <li>Authenticate you and keep you signed in (HTTP-only session cookie).</li>
+      <li>Store, list, rename, and delete your saved sessions in your account.</li>
+      <li>Honor optional share links you explicitly create.</li>
+      <li>Send sign-in emails only. We do not send marketing email from this product path.</li>
+      <li>Operate, secure, and improve the service (logs, abuse prevention, fixing outages).</li>
+    </ul>
+
+    <h2>Where data lives</h2>
+    <p>
+      Account and session metadata live in Cloudflare D1. Session snapshot files live in Cloudflare R2. API logic runs on
+      Cloudflare Workers. Static marketing and app pages may be hosted on GitHub Pages. Providers process data on our
+      behalf under their own terms (Google, Resend, Deepgram, Cloudflare).
+    </p>
+
+    <h2>What we do not do</h2>
+    <ul>
+      <li>We do <strong>not</strong> sell your personal information.</li>
+      <li>We do <strong>not</strong> list your saved sessions on a public hub or searchable directory.</li>
+      <li>We do <strong>not</strong> make share links searchable by default; shared pages use <code>noindex</code> where configured.</li>
+    </ul>
+
+    <h2>Cookies</h2>
+    <p>
+      We use a session cookie so the API knows you are signed in after Google OAuth or email verification.
+      You can sign out from the app; clearing site data removes the cookie on your device.
+    </p>
+
+    <h2>Retention and deletion</h2>
+    <p>
+      Saved sessions remain until you delete them or delete your account from
+      <a href="sessions.html">My sessions</a>. Magic-link tokens expire quickly. You can download a JSON backup
+      from Record without opening an account.
+    </p>
+
+    <h2>Security</h2>
+    <p>
+      We use HTTPS, hashed tokens where appropriate, and least-privilege API keys on the server. No online service is
+      perfectly secure; use a strong Google account and report suspected abuse through the contact below.
+    </p>
+
+    <h2>Children</h2>
+    <p>CNTXT is not directed at children under 13. We do not knowingly collect their data.</p>
+
+    <h2>Changes</h2>
+    <p>We may update this policy. The "Last updated" date at the top will change when we do. Continued use after changes means you accept the revised policy.</p>
+
+    <h2>Contact</h2>
+    <p>
+      Questions about privacy: email <a href="mailto:support@cntxt.app">support@cntxt.app</a> or use in-app help
+      links on Record and Sessions. If that address is unreachable, contact us through the sign-in or help pages on
+      the live site.
+    </p>
+
+    <p><a href="terms.html">Terms of Service</a> · <a href="index.html">Back to sign in</a></p>
   </main>
+  <footer class="cntxt-foot">
+    <div class="cntxt-foot__inner">
+      <div class="cntxt-foot__legal">
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="../footer.js"></script>
 </body>
 </html>

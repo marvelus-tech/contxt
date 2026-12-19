@@ -76,3 +76,24 @@
   font-size: 1.05rem;
   margin-top: 1.5rem;
 }
+
+.legal ul {
+  margin-top: 0.5rem;
+  padding-left: 1.25rem;
+  max-width: 36rem;
+}
+
+.legal li + li {
+  margin-top: 0.35rem;
+}
+
+.legal code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.sign-in-legal {
+  margin-top: 1.25rem;
+  font-size: 0.92rem;
+  max-width: 36rem;
+}
