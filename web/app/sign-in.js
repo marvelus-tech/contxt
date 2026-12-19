@@ -10,6 +10,24 @@ function showStatus(message, bad = false) {
   statusEl.classList.toggle("is-bad", bad);
 }
 
+/** @returns {string} Site path for post-auth redirect (must start with /). */
+function resolveReturnPath() {
+  const params = new URLSearchParams(location.search);
+  const raw = (params.get("return") ?? params.get("next") ?? "").trim();
+  if (raw.startsWith("/")) return raw;
+  if (raw) {
+    try {
+      const u = new URL(raw, location.origin);
+      if (u.origin === location.origin) return `${u.pathname}${u.search}`;
+    } catch {
+      /* ignore */
+    }
+  }
+  return "/cntxt/app/sessions.html";
+}
+
+const returnPath = resolveReturnPath();
+
 const config = await loadApiConfig();
 const apiBase = config.apiBaseUrl?.trim() ?? "";
 
@@ -22,12 +40,12 @@ if (!apiBase) {
   try {
     const me = await apiFetch(apiBase, "/api/me");
     if (me.authenticated) {
-      location.replace("sessions.html");
+      location.replace(returnPath);
     }
   } catch {
     // not configured or offline
   }
-  btnGoogle.href = googleStartUrl(apiBase, "/cntxt/app/sessions.html");
+  btnGoogle.href = googleStartUrl(apiBase, returnPath);
 }
 
 magicForm?.addEventListener("submit", async (event) => {
