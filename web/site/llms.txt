@@ -1,0 +1,51 @@
+# CNTXT (live site)
+
+CNTXT is a general-purpose spoken-context companion for meetings, conversations, and debates. It is not debate technology and it does not rank speakers or declare outcomes. It transcribes speech, groups spoken claims into topics, and surfaces cited facts with source URLs while you talk or replay audio.
+
+Canonical site: https://marvelus-tech.github.io/cntxt/
+
+## What it does
+
+- Live Record: microphone audio through a short-lived transcription grant, same claim and research pipeline as offline replay.
+- Topic pages: each insight combines the spoken claim, speaker context, and cited facts that pass URL validation.
+- Account sessions: private saves via the Cloudflare Worker API (sign in at app/).
+- Public hub: human-reviewed static sessions under sessions/ with a sessions.json manifest.
+
+## Live sourcing
+
+Checkable statistic and factual claims can trigger research. Cited facts must include a valid http or https sourceUrl or they are dropped. Public baked demos may use offline fixture research (researchRequests: 0). Live Record uses configured worker endpoints and may call external research providers when keys are present.
+
+## Public routes
+
+- /cntxt/ landing and FAQ
+- /cntxt/sessions/ sessions hub
+- /cntxt/sessions/record/ live record
+- /cntxt/sessions/<slug>/ published session players (see sessions.json)
+- /cntxt/sessions/1992-debate/ sample preloaded session
+- /cntxt/app/ sign in
+- /cntxt/app/sessions.html private session list (auth required)
+- /cntxt/sessions/help/faq.html help
+- /cntxt/llms.txt this file
+
+## WebMCP and window.__cntxtAgent
+
+Pages load web/agent/cntxt-agent.js via footer.js. When the browser exposes WebMCP (document.modelContext, navigator.modelContext, or window.toolManager), read-only tools register automatically.
+
+Tools (also callable through window.__cntxtAgent.invokeTool):
+
+- cntxt_describe: product summary, routes, sourcing notes, tool list
+- cntxt_list_public_sessions: read sessions/sessions.json
+- cntxt_inspect_session: input { slug } returns topics, claims, cited facts for a public session
+- cntxt_resolve_route: input { key } returns URL for keys such as landing, sessions_hub, record_live, demo_1992, app_sign_in, site_llms
+
+JavaScript fallback:
+
+window.__cntxtAgent.describe()
+window.__cntxtAgent.listPublicSessions()
+window.__cntxtAgent.inspectSession("1992-debate")
+window.__cntxtAgent.resolveRoute("record_live")
+window.__cntxtAgent.invokeTool("cntxt_describe", {})
+
+## Maintainer CLI
+
+The repository root llms.txt documents npm replay, live, and bake commands for operators. This file documents the public GitHub Pages site only.
