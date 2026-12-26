@@ -1,66 +1,11 @@
 /**
- * Full-viewport hero: crossfading backdrop + DAW-style spectrum with brand overlay.
+ * Light-theme hero floor: DAW-style spectrum with brand overlay on paper.
  */
 
 import { createWave, createFollower, sampleWave, DEFAULT_SEED } from "./field.js"
-import { HERO_FRAMES } from "./wave-mask.js"
 
-const CROSSFADE_MS = 10_000
 const PAPER = "#f4f3f0"
 const INK_SOFT = "rgba(26, 25, 23, 0.88)"
-
-/**
- * @param {HTMLElement} root
- */
-export function mountHeroBackdrop(root) {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  root.innerHTML = ""
-
-  /** @type {HTMLDivElement[]} */
-  const layers = HERO_FRAMES.map((frame, i) => {
-    const layer = document.createElement("div")
-    layer.className = "hero-backdrop__layer"
-    if (i === 0) layer.classList.add("is-active")
-    root.appendChild(layer)
-    return layer
-  })
-
-  let frameIndex = 0
-  let timer = 0
-
-  const activate = (next) => {
-    layers[frameIndex]?.classList.remove("is-active")
-    frameIndex = next
-    layers[frameIndex]?.classList.add("is-active")
-  }
-
-  HERO_FRAMES.forEach((frame, i) => {
-    const probe = new Image()
-    probe.decoding = "async"
-    probe.src = frame.src
-    probe.addEventListener("load", () => {
-      const layer = layers[i]
-      if (layer) {
-        layer.classList.add("has-image")
-        layer.style.backgroundImage = `url("${frame.src}")`
-      }
-    })
-    probe.addEventListener("error", () => {
-      layers[i]?.classList.add("is-fallback")
-    })
-  })
-
-  if (!reduced) {
-    timer = window.setInterval(() => {
-      const next = (frameIndex + 1) % layers.length
-      activate(next)
-    }, CROSSFADE_MS)
-  }
-
-  return () => {
-    if (timer) window.clearInterval(timer)
-  }
-}
 
 /**
  * @param {number} widthPx
@@ -142,7 +87,7 @@ export function mountHeroSpectrum(canvas, particleCanvas = null) {
         y: y + (Math.random() - 0.5) * 6,
         vy: -0.35 - Math.random() * 0.9,
         life: 0.55 + Math.random() * 0.45,
-        size: 1.2 + amp * 2.4,
+        size: 1 + amp * 1.8,
       })
     }
     if (particles.length > 140) particles = particles.slice(-140)
@@ -156,8 +101,8 @@ export function mountHeroSpectrum(canvas, particleCanvas = null) {
       p.life -= dt * 0.95
       if (p.life <= 0) continue
       p.y += p.vy
-      const a = Math.min(1, p.life) * 0.75
-      pctx.fillStyle = `rgba(255, 248, 235, ${a.toFixed(3)})`
+      const a = Math.min(1, p.life) * 0.55
+      pctx.fillStyle = `rgba(26, 25, 23, ${a.toFixed(3)})`
       pctx.beginPath()
       pctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
       pctx.fill()
@@ -185,16 +130,16 @@ export function mountHeroSpectrum(canvas, particleCanvas = null) {
       const amp = Math.min(1, (amps[i] ?? 0) * edgeFade + breathe)
       const barH = Math.max(3, amp * maxH)
       const y0 = baseline - barH
-      const alpha = 0.28 + amp * 0.62
+      const alpha = 0.18 + amp * 0.52
       const grad = ctx.createLinearGradient(x, y0, x, baseline)
-      grad.addColorStop(0, `rgba(255, 252, 245, ${(alpha * 0.55).toFixed(3)})`)
-      grad.addColorStop(0.35, `rgba(255, 236, 210, ${alpha.toFixed(3)})`)
-      grad.addColorStop(1, `rgba(255, 200, 150, ${(alpha * 0.85).toFixed(3)})`)
+      grad.addColorStop(0, `rgba(26, 25, 23, ${(alpha * 0.35).toFixed(3)})`)
+      grad.addColorStop(0.4, `rgba(26, 25, 23, ${alpha.toFixed(3)})`)
+      grad.addColorStop(1, `rgba(92, 88, 82, ${(alpha * 0.45).toFixed(3)})`)
       ctx.fillStyle = grad
       roundRect(ctx, x, y0, barW, barH, Math.min(barW / 2, 4))
       ctx.fill()
       if (amp > 0.55) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.12 + amp * 0.2).toFixed(3)})`
+        ctx.fillStyle = `rgba(244, 243, 240, ${(0.25 + amp * 0.35).toFixed(3)})`
         roundRect(ctx, x + 1, y0, Math.max(1, barW - 2), Math.min(barH * 0.35, 8), 2)
         ctx.fill()
       }
@@ -260,4 +205,4 @@ export function mountHeroHub(root) {
   return mountHeroStage(root)
 }
 
-export { HERO_FRAMES, INK_SOFT, PAPER }
+export { INK_SOFT, PAPER }
