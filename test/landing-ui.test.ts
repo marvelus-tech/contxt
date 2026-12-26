@@ -19,8 +19,10 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /is-revealed/);
   assert.match(html, /translateY\(-110%\)/);
   assert.match(html, /100dvh/);
-  assert.match(html, /hero-backdrop/);
-  assert.match(html, /data-hero-backdrop/);
+  assert.match(html, /hero-shell--light/);
+  assert.match(html, /hero-preview/);
+  assert.doesNotMatch(html, /hero-backdrop/);
+  assert.doesNotMatch(html, /data-hero-backdrop/);
   assert.match(html, /hero-floor/);
   assert.match(html, /hero-stage/);
   assert.match(html, /data-hero-spectrum/);
