@@ -14,6 +14,8 @@
   <meta name="twitter:title" content="CNTXT">
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
   <meta name="theme-color" content="#f7f4ee">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="faq/faq-accordion.css">
   <style>
@@ -27,6 +29,7 @@
     html {
       color-scheme: light;
       overflow-x: clip;
+      scroll-padding-top: var(--cntxt-top-h);
     }
     body {
       margin: 0;
@@ -366,8 +369,9 @@
       width: 100%;
       max-width: var(--cntxt-content-max);
       margin: 0 auto 8vh;
-      padding: 2vh var(--cntxt-gutter) 0;
+      padding: calc(var(--cntxt-top-h) + 1.5rem) var(--cntxt-gutter) 0;
       box-sizing: border-box;
+      scroll-margin-top: var(--cntxt-top-h);
     }
     .story-intro {
       max-width: 36rem;
@@ -499,7 +503,9 @@
         padding-left: 0.15rem;
         padding-right: 0.15rem;
       }
-      .story { padding: 0.5rem 1.15rem 12vh; }
+      .story {
+        padding: calc(var(--cntxt-top-h) + 0.75rem) 1.15rem 12vh;
+      }
       .story-intro { margin-bottom: 2.25rem; }
       .steps { grid-template-columns: 1fr; gap: 1.25rem; }
       .hero-shell .promise {

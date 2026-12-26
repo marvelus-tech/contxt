@@ -19,14 +19,14 @@ export async function mountAccountChip({
   rootId = "account-chip",
 }) {
   const root = document.getElementById(rootId);
-  if (!root) return;
+  if (!root) return false;
 
   const config = await loadConfig(apiConfigPath);
   const apiBase = config.apiBaseUrl?.trim() ?? "";
-  if (!apiBase) return;
+  if (!apiBase) return false;
 
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
-  if (!me?.authenticated) return;
+  if (!me?.authenticated) return false;
 
   const email = /** @type {string} */ (me.user?.email ?? "your account");
   root.replaceChildren();
@@ -58,4 +58,13 @@ export async function mountAccountChip({
 
   root.hidden = false;
   root.append(prefix, label, document.createTextNode(" · "), signOut);
+
+  document.querySelectorAll("[data-hide-when-signed-in]").forEach((el) => {
+    if (el instanceof HTMLElement) el.hidden = true;
+  });
+  document.querySelectorAll("[data-show-when-signed-in]").forEach((el) => {
+    if (el instanceof HTMLElement) el.hidden = false;
+  });
+
+  return true;
 }
