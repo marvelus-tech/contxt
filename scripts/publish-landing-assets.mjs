@@ -34,6 +34,9 @@ for (const dir of new Set([staging, outDir])) {
   await copyFaqBundle(dir);
   await cp(footerJs, join(dir, "footer.js"));
   await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
+  await mkdir(join(dir, "agent"), { recursive: true });
+  await cp(join(root, "web/agent/cntxt-agent.js"), join(dir, "agent/cntxt-agent.js"));
+  await cp(join(root, "web/site/llms.txt"), join(dir, "llms.txt"));
 }
 
 console.log(`publish-landing-assets → ${outDir}`);

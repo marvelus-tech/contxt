@@ -56,6 +56,9 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   }
   await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
   await cp(join(fromWeb, "footer.js"), join(cntxtRoot, "footer.js"));
+  await mkdir(join(cntxtRoot, "agent"), { recursive: true });
+  await cp(join(fromWeb, "agent/cntxt-agent.js"), join(cntxtRoot, "agent/cntxt-agent.js"));
+  await cp(join(root, "web/site/llms.txt"), join(cntxtRoot, "llms.txt"));
   await cp(authGateSrc, join(cntxtRoot, "auth-gate.js"));
   await cp(accountChipSrc, join(cntxtRoot, "account-chip.js"));
   if (sessionsDir) {
