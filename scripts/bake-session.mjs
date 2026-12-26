@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { createOfflineDemoResearcher } from "../dist/pipeline/context-research.js";
 import { FixtureResearcher } from "../dist/pipeline/stages.js";
 import { runReplay } from "../dist/harness/replay.js";
+import { syncPublishedAuthModules } from "./lib/auth-module-publish.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const templateDir = join(root, "web/session");
@@ -175,6 +176,13 @@ if (idx >= 0) manifest[idx] = entry;
 else manifest.push(entry);
 
 await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+const webRoot = join(root, "web");
+await syncPublishedAuthModules({
+  webRoot,
+  cntxtRoot: pagesRoot,
+  sessionsDir: join(pagesRoot, "sessions"),
+});
 
 console.log(`bake:session → ${sessionDir}`);
 console.log(`manifest → ${manifestPath}`);
