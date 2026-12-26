@@ -12,6 +12,9 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.equal(html.includes("\u2014") || html.includes("\u2013"), false);
   const desc = html.match(/name="description" content="([^"]+)"/)?.[1] ?? "";
   assert.ok(desc.length >= 100 && desc.length <= 165, `description length ${desc.length}`);
+  assert.match(html, /scroll-padding-top: var\(--cntxt-top-h\)/);
+  assert.match(html, /scroll-margin-top: var\(--cntxt-top-h\)/);
+  assert.match(html, /calc\(var\(--cntxt-top-h\)/);
   assert.match(html, /landing-top/);
   assert.match(html, /is-revealed/);
   assert.match(html, /translateY\(-110%\)/);

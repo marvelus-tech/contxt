@@ -51,6 +51,9 @@ const playStubPages = ["index.html", "deck.html"];
 async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   await mkdir(join(cntxtRoot, "fonts"), { recursive: true });
   await cp(sharedCssSrc, join(cntxtRoot, "shared.css"));
+  for (const file of ["favicon.svg", "favicon.ico"]) {
+    await cp(join(fromWeb, file), join(cntxtRoot, file));
+  }
   for (const file of fontAssets) {
     await cp(join(fromWeb, "fonts", file), join(cntxtRoot, "fonts", file));
   }

@@ -78,6 +78,7 @@ test("account chip signs out via API", async () => {
   const chip = await readApp("web/account-chip.js");
   assert.match(chip, /\/auth\/logout/);
   assert.match(chip, /\/api\/me/);
+  assert.match(chip, /return true/);
 });
 
 test("privacy and terms are substantive policies", async () => {
@@ -97,4 +98,15 @@ test("sessions hub drops public manifest listing", async () => {
   assert.doesNotMatch(hub, /sessions\.json/);
   assert.doesNotMatch(hub, /Public sessions/);
   assert.match(hub, /auth-gate\.js/);
+});
+
+test("sessions hub hides sign-in chrome when account chip mounts", async () => {
+  const hub = await readApp("web/sessions/index.html");
+  assert.match(hub, /data-hide-when-signed-in/);
+  assert.match(hub, /data-show-when-signed-in/);
+  assert.match(hub, /My sessions<\/a> to browse or manage/);
+  assert.doesNotMatch(hub, /after sign-in/);
+  const chip = await readApp("web/account-chip.js");
+  assert.match(chip, /data-hide-when-signed-in/);
+  assert.match(chip, /data-show-when-signed-in/);
 });

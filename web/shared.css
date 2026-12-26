@@ -38,6 +38,7 @@
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+  scroll-padding-top: var(--cntxt-top-h);
 }
 
 body {
