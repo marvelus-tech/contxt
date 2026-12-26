@@ -10,6 +10,8 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { syncPublishedAuthModules } from "./lib/auth-module-publish.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const staging = join(root, "export/record-pages");
 const outDir = process.env.PAGES_RECORD_DIR ? resolve(process.env.PAGES_RECORD_DIR) : staging;
@@ -43,8 +45,6 @@ const sharedAssets = [
 const fontAssets = ["inter-latin-wght-normal.woff2"];
 const sharedCssSrc = join(fromWeb, "shared.css");
 
-const authGateSrc = join(fromWeb, "auth-gate.js");
-const accountChipSrc = join(fromWeb, "account-chip.js");
 const playStubPages = ["index.html", "deck.html"];
 
 /** Record HTML links ../../shared.css (cntxt root), not sessions/. */
@@ -62,12 +62,11 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   await mkdir(join(cntxtRoot, "agent"), { recursive: true });
   await cp(join(fromWeb, "agent/cntxt-agent.js"), join(cntxtRoot, "agent/cntxt-agent.js"));
   await cp(join(root, "web/site/llms.txt"), join(cntxtRoot, "llms.txt"));
-  await cp(authGateSrc, join(cntxtRoot, "auth-gate.js"));
-  await cp(accountChipSrc, join(cntxtRoot, "account-chip.js"));
-  if (sessionsDir) {
-    await cp(authGateSrc, join(sessionsDir, "auth-gate.js"));
-    await cp(accountChipSrc, join(sessionsDir, "account-chip.js"));
-  }
+  await syncPublishedAuthModules({
+    webRoot: fromWeb,
+    cntxtRoot,
+    sessionsDir: sessionsDir ?? undefined,
+  });
   const playDir = join(cntxtRoot, "play");
   await mkdir(playDir, { recursive: true });
   for (const page of playStubPages) {
@@ -75,7 +74,7 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   }
   console.log(`cntxt tokens → ${cntxtRoot}`);
   if (sessionsDir) {
-    console.log(`auth-gate → ${join(sessionsDir, "auth-gate.js")}`);
+    console.log(`auth modules → ${sessionsDir} (../app/api-client.js imports)`);
   }
   for (const page of playStubPages) {
     console.log(`play stub → ${join(playDir, page)}`);

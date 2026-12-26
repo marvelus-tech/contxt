@@ -42,7 +42,7 @@ test("publish scripts copy faq bundle and faq.html", async () => {
   assert.match(landing, /web\/faq/);
   assert.match(record, /faq\.html/);
   assert.match(record, /web\/faq/);
-  assert.match(record, /auth-gate\.js/);
+  assert.match(record, /syncPublishedAuthModules/);
   assert.match(record, /playStubPages/);
   assert.match(record, /deck\.html/);
 });
