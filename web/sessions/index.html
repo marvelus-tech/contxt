@@ -188,15 +188,11 @@
     import { ensureSignedIn } from "../auth-gate.js";
 
     const hubReturn = `${location.pathname}${location.search}`;
-    if (
-      !(await ensureSignedIn({
-        apiConfigPath: "../app/api-config.json",
-        signInPath: "../app/index.html",
-        returnPath: hubReturn,
-      }))
-    ) {
-      throw new Error("sign-in required");
-    }
+    await ensureSignedIn({
+      apiConfigPath: "../app/api-config.json",
+      signInPath: "../app/index.html",
+      returnPath: hubReturn,
+    });
 
     const { mountAccountChip } = await import("../account-chip.js");
     await mountAccountChip({

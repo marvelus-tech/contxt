@@ -108,6 +108,17 @@
   min-height: 2.75rem;
 }
 
+@media (max-width: 480px) {
+  .record-shell .cntxt-top__nav li:first-child {
+    display: none;
+  }
+
+  .record-layout .session-head--slim {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 .record-layout .moments-panel {
   display: none;
   position: fixed;
@@ -1104,9 +1115,18 @@
 .record-coach__inner {
   padding: 0.85rem 1rem;
   border: 1px solid color-mix(in srgb, var(--record) 28%, var(--line));
-  background: var(--card);
+  background: color-mix(in srgb, var(--paper) 94%, white);
   box-shadow: var(--depth-1);
   max-width: var(--cntxt-content-max);
+  isolation: isolate;
+}
+
+@media (max-width: 480px) {
+  .record-coach:not([hidden]) {
+    position: relative;
+    z-index: 20;
+    margin-bottom: 0.65rem;
+  }
 }
 
 @media (max-width: 480px) {

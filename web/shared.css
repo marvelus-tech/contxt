@@ -347,7 +347,7 @@ details:focus-visible {
   .account-chip {
     flex-wrap: nowrap;
     gap: 0.25rem;
-    max-width: min(11rem, 38vw);
+    max-width: min(15rem, 52vw);
     font-size: 0.65rem;
   }
   .account-chip__prefix {
@@ -358,7 +358,7 @@ details:focus-visible {
     clip: rect(0, 0, 0, 0);
   }
   .account-chip__email {
-    max-width: 6.5rem;
+    max-width: min(9.25rem, 34vw);
   }
   .account-chip__signout {
     flex-shrink: 0;

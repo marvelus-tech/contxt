@@ -49,6 +49,15 @@ if (citedItems.length < 30) {
   );
 }
 
+const truncatedHeadlines = [
+  ...deck.matchAll(/<h1>[^<]*…<\/h1>/g),
+];
+if (truncatedHeadlines.length > 0) {
+  throw new Error(
+    `ci:debate deck must show full topic headlines (found ${truncatedHeadlines.length} truncated h1)`,
+  );
+}
+
 console.log(
   `ci:debate ok pages=${scorecard.pagesCreated} factsProposed=${scorecard.factsProposed} deckFacts=${citedItems.length}`,
 );

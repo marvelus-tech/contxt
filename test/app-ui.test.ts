@@ -63,6 +63,8 @@ test("auth gate redirects unauthenticated users via sign-in return", async () =>
   assert.match(gate, /ensureSignedIn/);
   assert.match(gate, /location\.replace\(signIn\.href\)/);
   assert.match(gate, /\/api\/me/);
+  assert.match(gate, /await new Promise\(\(\) => \{\}\)/);
+  assert.match(gate, /resolveSignInPageUrl/);
 });
 
 test("gated surfaces preserve query string in return path", async () => {

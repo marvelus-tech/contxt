@@ -37,6 +37,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="heard-now"/);
 
   const recordCss = await readRecord("web/record/record.css");
+  assert.match(recordCss, /record-coach__inner[\s\S]*color-mix\(in srgb, var\(--paper\)/);
   assert.match(recordCss, /--record-instrument-bg:/);
   assert.match(recordCss, /--record-seg-dim:/);
   assert.match(recordCss, /\.record-dock__transport-cluster--live/);
@@ -84,6 +85,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(workspace, /topic-slide/);
   assert.match(workspace, /upsertSlide/);
   assert.match(workspace, /insight-deck/);
+  assert.match(workspace, /btnBrowse\.hidden = live/);
   assert.match(workspace, /patchPagePresentation/);
   assert.match(workspace, /topic-slide__frame--present/);
 

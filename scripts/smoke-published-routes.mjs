@@ -37,7 +37,14 @@ try {
   runNode("scripts/publish-record-assets.mjs", [], { PAGES_RECORD_DIR: recordDir });
   runNode(
     "scripts/bake-session.mjs",
-    ["--slug", "1992-debate", "--title", "1992 demo smoke"],
+    [
+      "--slug",
+      "1992-debate",
+      "--title",
+      "1992 demo smoke",
+      "--audio-name",
+      "debate1992.opus",
+    ],
     { PAGES_ROOT: cntxtRoot },
   );
 

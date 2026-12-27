@@ -1,5 +1,17 @@
 import { apiFetch } from "./app/api-client.js";
 
+/** Directory URL so app-relative assets resolve on static hosts (/cntxt/app/). */
+export function resolveSignInPageUrl(signInPath, locationHref) {
+  const url = new URL(signInPath, locationHref);
+  if (url.pathname.endsWith("/index.html")) {
+    url.pathname = url.pathname.slice(0, -"index.html".length);
+  }
+  if (!url.pathname.endsWith("/")) {
+    url.pathname = `${url.pathname}/`;
+  }
+  return url;
+}
+
 async function loadConfig(apiConfigPath) {
   try {
     const res = await fetch(apiConfigPath, { cache: "no-store" });
@@ -31,9 +43,11 @@ export async function ensureSignedIn({ apiConfigPath, signInPath, returnPath }) 
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
   if (me?.authenticated) return true;
 
-  const signIn = new URL(signInPath, location.href);
+  const signIn = resolveSignInPageUrl(signInPath, location.href);
   const path = returnPath.startsWith("/") ? returnPath : `/${returnPath.replace(/^\//, "")}`;
   signIn.searchParams.set("return", path);
   location.replace(signIn.href);
+  // Halt this module until navigation completes (avoids uncaught errors after redirect).
+  await new Promise(() => {});
   return false;
 }

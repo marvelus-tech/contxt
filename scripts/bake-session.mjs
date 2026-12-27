@@ -51,6 +51,9 @@ function parseArgs(argv) {
   }
   if (!out.slug) throw new Error("--slug is required");
   if (!out.title) throw new Error("--title is required");
+  if (out.slug === "1992-debate" && out.audioName === "audio.opus") {
+    out.audioName = "debate1992.opus";
+  }
   return out;
 }
 

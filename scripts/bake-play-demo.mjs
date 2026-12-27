@@ -100,15 +100,18 @@ const artifactNames = [
   "claims.json",
   "scorecard.json",
 ];
+/** GitHub Pages /cntxt/play/ keeps redirect stubs from publish-record; never overwrite them. */
+const pagesPlayPublish = Boolean(process.env.PAGES_PLAY_DIR);
 const uiNames = [
-  "index.html",
   "play.css",
   "play.js",
   "ingest.js",
   "mic.js",
   "mic-engine.js",
   "mic-worklet.js",
-  "mic-config.json",
+  ...(pagesPlayPublish
+    ? []
+    : ["index.html", "deck.html", "mic-config.json"]),
 ];
 
 for (const dir of new Set([staging, outDir])) {

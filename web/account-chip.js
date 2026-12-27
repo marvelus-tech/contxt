@@ -1,4 +1,5 @@
 import { apiFetch } from "./app/api-client.js";
+import { resolveSignInPageUrl } from "./auth-gate.js";
 
 async function loadConfig(apiConfigPath) {
   try {
@@ -51,7 +52,7 @@ export async function mountAccountChip({
     } catch {
       /* still leave local session UI */
     }
-    const signIn = new URL(signInPath, location.href);
+    const signIn = resolveSignInPageUrl(signInPath, location.href);
     signIn.searchParams.set("return", `${location.pathname}${location.search}`);
     location.replace(signIn.href);
   });
