@@ -542,8 +542,33 @@ function phraseInTitle(phrase, title) {
   return parts.every((part) => normTitle.includes(part));
 }
 function isGenericGeoEntity(phrase) {
-  const norm = phrase.trim().toLowerCase();
-  return norm === "united states" || norm === "u.s." || norm === "united kingdom";
+  const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
+  return norm === "united states" || norm === "u.s." || norm === "u.s" || norm === "united kingdom" || norm === "uk" || norm === "u.k.";
+}
+function personEntityPhrases(entities) {
+  return entities.filter((phrase) => {
+    const stripped = phrase.replace(/^The\s+/i, "").trim();
+    if (isGenericGeoEntity(stripped)) return false;
+    const parts = stripped.split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return false;
+    return parts.every((part) => /^[A-Z\p{L}]/u.test(part));
+  });
+}
+function tangentialPolicyRejectsHit(claimText, hitTitle, entities) {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  if (!/\b(?:president|presidency|governor|senator|candidate|prime minister)\b/i.test(claimText)) {
+    return false;
+  }
+  const title = hitTitle.toLowerCase();
+  const looksLikePolicy = /\b(?:act|policy|relations|treaty|agreement|sanctions)\b/i.test(hitTitle) || /\b(?:hong kong|taiwan|embargo)\b/i.test(title);
+  if (!looksLikePolicy) return false;
+  const primary = people[0];
+  const nameParts = primary.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 2);
+  const surname = nameParts.at(-1);
+  if (surname && title.includes(surname)) return false;
+  if (nameParts.some((part) => title.includes(part))) return false;
+  return true;
 }
 function hitTitleMatchesSubject(hit, claimText, entities) {
   const multi = entities.filter(
@@ -609,6 +634,7 @@ function scoreHitRelevance(hit, claimText, discourse) {
   const entities = extractEntityPhrases(claimText);
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   const hitTitle = hit.title ?? "";
   const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);
   if (strictEntities.length > 0) {
@@ -676,6 +702,73 @@ function pickRelevantHits(hits, claimText, discourse) {
   return [];
 }
 
+// pipeline/snippets.ts
+var TRAILING_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|No|Vol|Fig|Dept|Inc|Ltd|Corp|Co|D\.C|U\.S|U\.K|H\.W|U\.S\.A)\.$/i;
+var TRAILING_INITIAL = /\b[A-Z]\.$/;
+function joinAbbreviationParts(parts) {
+  const out = [];
+  for (const part of parts.filter(Boolean)) {
+    const last = out.at(-1);
+    if (last !== void 0 && (TRAILING_ABBREVIATION.test(last.trim()) || TRAILING_INITIAL.test(last.trim()))) {
+      out[out.length - 1] = `${last} ${part}`;
+    } else {
+      out.push(part);
+    }
+  }
+  return out;
+}
+var sentenceSegmenter;
+function splitSentences(text) {
+  sentenceSegmenter ??= new Intl.Segmenter("en", { granularity: "sentence" });
+  const parts = [...sentenceSegmenter.segment(text)].map(({ segment }) => segment.trim());
+  return joinAbbreviationParts(parts);
+}
+function normalizeSnippetInput(content) {
+  return content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim();
+}
+function isSnippetFragment(sentence) {
+  const t = sentence.trim();
+  if (!t) return true;
+  const body = t.replace(/[.!?]["')\]]?$/u, "").trim();
+  if (!body) return true;
+  if (/\b(?:[A-Z]\.){1,4}[A-Za-z]?$/u.test(body)) return true;
+  if (/\b(?:U\.S|H\.W|U\.K|D\.C)\.?$/iu.test(body)) return true;
+  const words = body.split(/\s+/).filter(Boolean);
+  if (words.length === 1) {
+    const word = words[0];
+    if (word.length < 10 && /^[A-Z][a-z]*\.?$/u.test(word)) return true;
+  }
+  if (words.length <= 2 && body.length < 18) return true;
+  const last = words.at(-1) ?? "";
+  if (/^[A-Z]\.?$/u.test(last)) return true;
+  if (body.length < 12 && !/[.!?]["')\]]?$/u.test(t)) return true;
+  return false;
+}
+function firstCompleteSentence(text) {
+  const normalized = normalizeSnippetInput(text);
+  if (!normalized) return "";
+  const sentences = splitSentences(normalized);
+  for (const sentence of sentences) {
+    if (!isSnippetFragment(sentence)) return sentence.trim();
+  }
+  return sentences[0]?.trim() ?? normalized;
+}
+function cleanWikipediaSnippet(content) {
+  const normalized = normalizeSnippetInput(content);
+  if (!normalized) return "";
+  const sentences = splitSentences(normalized);
+  let chosen = "";
+  for (const sentence of sentences) {
+    if (isSnippetFragment(sentence) && !chosen) continue;
+    chosen = chosen ? `${chosen} ${sentence}` : sentence;
+    if (!isSnippetFragment(chosen) && chosen.length >= 48) break;
+    if (!isSnippetFragment(chosen) && /[.!?]["')\]]?$/u.test(chosen.trim())) break;
+  }
+  if (chosen && !isSnippetFragment(chosen)) return chosen.trim();
+  const fallback = firstCompleteSentence(normalized);
+  return fallback;
+}
+
 // pipeline/stages.ts
 var stopWords = /* @__PURE__ */ new Set([
   "a",
@@ -710,12 +803,12 @@ function normalizeClaim(text) {
 function contentTokens(text) {
   return normalizeClaim(text).split(" ").filter((token) => token.length > 2 && !stopWords.has(token));
 }
-var TRAILING_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs)\.$/i;
+var TRAILING_ABBREVIATION2 = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs)\.$/i;
 function joinAbbreviations(parts) {
   const out = [];
   for (const part of parts.filter(Boolean)) {
     const last = out.at(-1);
-    if (last !== void 0 && TRAILING_ABBREVIATION.test(last)) out[out.length - 1] = `${last} ${part}`;
+    if (last !== void 0 && TRAILING_ABBREVIATION2.test(last)) out[out.length - 1] = `${last} ${part}`;
     else out.push(part);
   }
   return out;
@@ -1157,18 +1250,10 @@ function buildIntentQuery(claim, topic, context) {
   if (meaningfulTokenCount(researchTokensFromText2(query)) < 1) return null;
   return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}\u2026` : query;
 }
-function cleanSnippet(content) {
-  let snippet = content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim();
-  if (!snippet) return "";
-  const sentences = snippet.match(/[^.!?]+[.!?]+/g);
-  if (sentences?.length) {
-    snippet = sentences[0].trim();
-  }
-  return snippet;
-}
 function factTextFromHit(hit) {
   const title = (hit.title ?? "").trim();
-  const content = cleanSnippet((hit.content ?? "").trim());
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim());
+  if (content && isSnippetFragment(content)) content = "";
   let primary = content || title || hit.url;
   if (content && title) {
     const titleLower = title.toLowerCase();

@@ -2,6 +2,10 @@
   --record-dock-clearance: calc(11.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+.record-layout.is-post-session {
+  --record-dock-clearance: calc(7.25rem + env(safe-area-inset-bottom, 0px));
+}
+
 .record-layout {
   width: 100%;
   max-width: var(--cntxt-wide, 72rem);
@@ -78,11 +82,11 @@
 
 .record-layout .insight-stage {
   padding-top: 0.15rem;
-  min-height: calc(100vh - var(--cntxt-top-h) - 11rem);
-  padding-bottom: 0.75rem;
+  min-height: 0;
+  padding-bottom: 1rem;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   max-width: none;
 }
 
@@ -468,6 +472,16 @@
   padding: 0.4rem var(--cntxt-gutter) 0.35rem;
   box-sizing: border-box;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
+}
+
+.record-dock:not(.is-capturing) .record-dock__viz {
+  display: none;
+}
+
+.record-layout.is-post-session .insight-stage {
+  justify-content: flex-start;
+  min-height: auto;
+  padding-bottom: 0.5rem;
 }
 
 .record-dock__transport {
@@ -1213,13 +1227,13 @@
   }
 }
 
-.session-outcome__stats div {
+.session-outcome__stat {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
 }
 
-.session-outcome__stats dt {
+.session-outcome__label {
   font-family: var(--mono);
   font-size: 0.65rem;
   letter-spacing: 0.1em;
@@ -1228,10 +1242,20 @@
   font-weight: 650;
 }
 
-.session-outcome__stats dd {
-  margin: 0;
+.session-outcome__value {
   font-size: 1.15rem;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-layout.is-post-session .session-actions {
+  margin-top: 0.75rem;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.record-layout.is-post-session .transcript-compact,
+.record-dock.is-post-session .transcript-compact {
+  max-height: none;
 }
 
 .session-actions__primary {

@@ -1,6 +1,7 @@
 import { matchTokens } from "./claims.js";
 import { extractEntityPhrases } from "./entities.js";
 import { filterRelevantHits, pickRelevantHits } from "./relevance.js";
+import { cleanWikipediaSnippet, isSnippetFragment } from "./snippets.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
@@ -150,22 +151,10 @@ export function buildResearchQuery(claim: Claim, topic: Topic, context?: Researc
   return buildIntentQuery(claim, topic, context) ?? "";
 }
 
-function cleanSnippet(content: string): string {
-  let snippet = content
-    .replace(/^(\.\.\.|…)+\s*/u, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!snippet) return "";
-  const sentences = snippet.match(/[^.!?]+[.!?]+/g);
-  if (sentences?.length) {
-    snippet = sentences[0]!.trim();
-  }
-  return snippet;
-}
-
 function factTextFromHit(hit: SearchHit): string {
   const title = (hit.title ?? "").trim();
-  const content = cleanSnippet((hit.content ?? "").trim());
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim());
+  if (content && isSnippetFragment(content)) content = "";
   let primary = content || title || hit.url;
   if (content && title) {
     const titleLower = title.toLowerCase();

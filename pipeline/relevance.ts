@@ -78,8 +78,55 @@ function phraseInTitle(phrase: string, title: string): boolean {
 }
 
 function isGenericGeoEntity(phrase: string): boolean {
-  const norm = phrase.trim().toLowerCase();
-  return norm === "united states" || norm === "u.s." || norm === "united kingdom";
+  const norm = phrase
+    .trim()
+    .toLowerCase()
+    .replace(/^the\s+/, "");
+  return (
+    norm === "united states" ||
+    norm === "u.s." ||
+    norm === "u.s" ||
+    norm === "united kingdom" ||
+    norm === "uk" ||
+    norm === "u.k."
+  );
+}
+
+function personEntityPhrases(entities: string[]): string[] {
+  return entities.filter((phrase) => {
+    const stripped = phrase.replace(/^The\s+/i, "").trim();
+    if (isGenericGeoEntity(stripped)) return false;
+    const parts = stripped.split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return false;
+    return parts.every((part) => /^[A-Z\p{L}]/u.test(part));
+  });
+}
+
+/** Policy or foreign-relations titles when the claim is about a named officeholder. */
+function tangentialPolicyRejectsHit(
+  claimText: string,
+  hitTitle: string,
+  entities: string[],
+): boolean {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  if (!/\b(?:president|presidency|governor|senator|candidate|prime minister)\b/i.test(claimText)) {
+    return false;
+  }
+  const title = hitTitle.toLowerCase();
+  const looksLikePolicy =
+    /\b(?:act|policy|relations|treaty|agreement|sanctions)\b/i.test(hitTitle) ||
+    /\b(?:hong kong|taiwan|embargo)\b/i.test(title);
+  if (!looksLikePolicy) return false;
+  const primary = people[0]!;
+  const nameParts = primary
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2);
+  const surname = nameParts.at(-1);
+  if (surname && title.includes(surname)) return false;
+  if (nameParts.some((part) => title.includes(part))) return false;
+  return true;
 }
 
 /** Wikipedia hits must be about the spoken subject, not a year or tangential protocol. */
@@ -168,6 +215,7 @@ export function scoreHitRelevance(
   const entities = extractEntityPhrases(claimText);
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
 
   const hitTitle = hit.title ?? "";
   const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);

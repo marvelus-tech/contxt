@@ -77,6 +77,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordHtml, /class="mic-status"/);
   assert.doesNotMatch(recordHtml, /id="mic-status" class="sr-only"/);
   assert.match(recordHtml, /session-outcome-stats/);
+  assert.match(recordHtml, /session-outcome__title/);
+  assert.match(recordCss, /\.session-outcome__label/);
+  assert.match(recordCss, /\.record-dock:not\(\.is-capturing\) \.record-dock__viz/);
+  assert.match(recordCss, /\.record-layout\.is-post-session/);
+  assert.match(recordJs, /is-post-session/);
   assert.match(recordHtml, /record-coach/);
   assert.match(recordHtml, /app\/sessions\.html/);
 

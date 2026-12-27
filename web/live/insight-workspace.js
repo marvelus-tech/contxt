@@ -1,5 +1,7 @@
 /** Insight carousel, moments sheet, and hero. Shared by live record and baked sessions. */
 
+import { firstCompleteSentence, isSnippetFragment } from "./snippet-text.js";
+
 const FEED_TYPES = new Set([
   "page-created",
   "page-updated",
@@ -146,22 +148,28 @@ function truncate(text, max) {
 function firstSentence(text, max = HOOK_MAX) {
   const t = cleanSpokenQuote(text);
   if (!t) return "";
-  const match = t.match(/^[^.!?]+[.!?]+/);
-  const sentence = (match?.[0] ?? t).trim();
+  let sentence = firstCompleteSentence(t);
+  if (isSnippetFragment(sentence)) sentence = t;
   return sentence.length > max ? truncate(sentence, max) : sentence;
 }
 
 function factDisplayText(fact) {
   const raw = String(fact?.text ?? "").trim();
   if (!raw) return "";
-  return firstSentence(raw, 280);
+  let sentence = firstCompleteSentence(raw);
+  if (isSnippetFragment(sentence)) {
+    const title = String(fact?.sourceTitle ?? "").trim();
+    sentence = title || raw;
+  }
+  return sentence.length > 280 ? truncate(sentence, 280) : sentence;
 }
 
-function citationLabel(fact) {
+function citationLabel(fact, { preferSourceTitle = true } = {}) {
   const title = String(fact?.sourceTitle ?? "").trim();
-  if (title) return truncate(title, HEADLINE_MAX);
+  if (title && preferSourceTitle) return truncate(title, HEADLINE_MAX);
   const sentence = firstSentence(fact?.text ?? "", HEADLINE_MAX);
-  if (sentence) return sentence;
+  if (sentence && !isSnippetFragment(sentence)) return sentence;
+  if (title) return truncate(title, HEADLINE_MAX);
   return "Cited fact";
 }
 
@@ -204,9 +212,12 @@ function primaryClaimText(page) {
   return "";
 }
 
-function insightHeadline(page, liveMode = false) {
+function insightHeadline(page, liveMode = false, presentationMode = false) {
   if (!page) return "Moment";
   const fact = page.facts?.[0];
+  if (fact && presentationMode) {
+    return citationLabel(fact, { preferSourceTitle: true });
+  }
   if (fact) return citationLabel(fact);
   const claim = primaryClaimText(page);
   if (liveMode && claim) {
@@ -543,11 +554,17 @@ export function createInsightWorkspace(refs, options = {}) {
     const eyebrow = speakerLabel
       ? `${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}`
       : formatClock(page.createdAtMs);
-    const title = insightHeadline(page, live);
+    const title = insightHeadline(page, live, true);
     const heroes = presentation.datapoints ?? [];
     const primaryFact = factsList[heroes[0]?.factIndex ?? 0] ?? factsList[0];
     const insightText = primaryFact ? factDisplayText(primaryFact) : "";
-    const insightBlock = insightText
+    const titleNorm = normalizeForCompare(title);
+    const insightNorm = normalizeForCompare(insightText);
+    const showInsight =
+      insightText &&
+      insightNorm !== titleNorm &&
+      !(titleNorm && insightNorm.startsWith(titleNorm.replace(/…$/u, "").trimEnd()));
+    const insightBlock = showInsight
       ? `<p class="topic-slide__insight">${escapeHtml(insightText)}</p>`
       : "";
     const source = primarySourceFact(page);

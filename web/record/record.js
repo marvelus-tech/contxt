@@ -81,6 +81,7 @@ const recordTimerPhase = document.getElementById("record-timer-phase");
 const sessionMeta = document.getElementById("session-meta");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
+const recordLayout = document.querySelector(".record-layout");
 const speechTeaser = document.getElementById("speech-teaser");
 const recordCoach = document.getElementById("record-coach");
 const btnDismissCoach = document.getElementById("btn-dismiss-coach");
@@ -134,13 +135,16 @@ function renderSessionOutcome(snapshot) {
     ["Skipped claims", String(skipped)],
   ];
   for (const [label, value] of rows) {
-    const div = document.createElement("div");
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = value;
-    div.append(dt, dd);
-    sessionOutcomeStats.appendChild(div);
+    const row = document.createElement("div");
+    row.className = "session-outcome__stat";
+    const labelEl = document.createElement("span");
+    labelEl.className = "session-outcome__label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("span");
+    valueEl.className = "session-outcome__value";
+    valueEl.textContent = value;
+    row.append(labelEl, valueEl);
+    sessionOutcomeStats.appendChild(row);
   }
 }
 
@@ -422,6 +426,9 @@ function updateMicChrome(phase) {
   recordDock?.classList.toggle("is-paused", paused);
   recordDock?.classList.toggle("is-capturing", capturing);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
+  const postSession = phase === "stopped";
+  recordDock?.classList.toggle("is-post-session", postSession);
+  recordLayout?.classList.toggle("is-post-session", postSession);
   updatePauseTransport(phase);
   if (phase === "live") {
     statusEl.dataset.live = "true";
