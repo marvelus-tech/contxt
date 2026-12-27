@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import http from "node:http";
+import os from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -54,7 +55,20 @@ async function main() {
     assert.equal(result.boundText, "bound-ok");
     assert.ok(result.wikiCalls >= 1, `expected Wikipedia fetch, got ${result.wikiCalls}`);
     assert.ok(result.pages >= 1, `expected insight page, got ${result.pages}`);
-    await page.screenshot({ path: "/opt/cursor/artifacts/bind-fetch-playwright.png", fullPage: true });
+    const shotDir = process.env.PLAYWRIGHT_SCREENSHOT_DIR?.trim();
+    if (shotDir) {
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir(shotDir, { recursive: true });
+      await page.screenshot({
+        path: join(shotDir, "bind-fetch-playwright.png"),
+        fullPage: true,
+      });
+    } else {
+      await page.screenshot({
+        path: join(os.tmpdir(), `cntxt-bind-fetch-${process.pid}.png`),
+        fullPage: true,
+      }).catch(() => {});
+    }
     console.log("browser-fetch-playwright: ok");
   } finally {
     await browser.close();
