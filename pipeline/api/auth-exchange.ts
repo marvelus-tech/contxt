@@ -28,6 +28,11 @@ export function parseBearerSessionToken(
   return match?.[1] ?? null;
 }
 
+/** Compare stored ISO-8601 timestamps (e.g. 2026-01-01T12:00:00.000Z). */
+export function isExpiredIsoTimestamp(expiresAt: string, nowMs = Date.now()): boolean {
+  return expiresAt < new Date(nowMs).toISOString();
+}
+
 export async function insertAuthExchangeCode(
   db: {
     prepare(query: string): {

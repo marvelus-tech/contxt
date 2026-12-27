@@ -11,6 +11,7 @@ import {
   appendExchangeToPagesUrl,
   AUTH_EXCHANGE_QUERY_PARAM,
   hashAuthExchangeCode,
+  isExpiredIsoTimestamp,
   parseBearerSessionToken,
 } from "../pipeline/api/auth-exchange.js";
 import { hashMagicToken, createMagicRawToken, magicVerifyUrl } from "../pipeline/api/magic-link.js";
@@ -141,6 +142,13 @@ test("hybrid live researcher does not use cross-site cookies", async () => {
   const { resolve } = await import("node:path");
   const src = await readFile(resolve("pipeline/api/hybrid-researcher.ts"), "utf8");
   assert.match(src, /credentials: "omit"/);
+});
+
+test("isExpiredIsoTimestamp compares ISO strings reliably", () => {
+  const future = new Date(Date.now() + 60_000).toISOString();
+  const past = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(isExpiredIsoTimestamp(future), false);
+  assert.equal(isExpiredIsoTimestamp(past), true);
 });
 
 test("auth exchange code hash is stable", () => {

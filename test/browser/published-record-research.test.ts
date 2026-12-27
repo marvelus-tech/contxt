@@ -1,9 +1,9 @@
 /**
- * Published cntxt/sessions/record: OAuth handoff + live research sends bearer.
+ * Published record: auth handoff + mic pipeline sends bearer only to contxt-api.
  */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
@@ -14,7 +14,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 function ensurePlaywright(): void {
   const check = spawnSync("npx", ["playwright", "--version"], { cwd: root, encoding: "utf8" });
-  if (check.status !== 0) throw new Error("Playwright required: npm i -D @playwright/test && npx playwright install chromium");
+  if (check.status !== 0) {
+    throw new Error(
+      "Playwright required: npm i -D @playwright/test && npx playwright install chromium",
+    );
+  }
 }
 
 function runNode(script: string, args: string[] = [], env: Record<string, string> = {}) {
@@ -29,7 +33,7 @@ function runNode(script: string, args: string[] = [], env: Record<string, string
 }
 
 test(
-  "published record return path exchanges handoff and research uses bearer",
+  "published record pipeline sends bearer to API only, not Wikipedia",
   { timeout: 300_000 },
   async () => {
     ensurePlaywright();
@@ -46,8 +50,6 @@ test(
 
     const exchangeCodes = new Map<string, { token: string }>();
     let apiPort = 0;
-    let lastResearchAuth: string | null = null;
-
     let staticPort = 0;
 
     const api = createServer((req, res) => {
@@ -87,19 +89,12 @@ test(
         });
         return;
       }
-      if (url.pathname === "/api/me" && req.method === "GET") {
-        const auth = req.headers.authorization ?? "";
-        res.writeHead(200, cors);
-        res.end(JSON.stringify({ authenticated: /^Bearer\s+valid\./i.test(auth) }));
-        return;
-      }
       if (url.pathname === "/api/mic/token" && req.method === "GET") {
         res.writeHead(200, cors);
         res.end(JSON.stringify({ access_token: "test-mic-token" }));
         return;
       }
       if (url.pathname === "/api/research" && req.method === "POST") {
-        lastResearchAuth = req.headers.authorization ?? "";
         res.writeHead(200, cors);
         res.end(JSON.stringify({ facts: [] }));
         return;
@@ -133,41 +128,70 @@ test(
       const code = "pub-exchange-code";
       exchangeCodes.set(code, { token: "valid.session-token" });
       const recordUrl = `http://127.0.0.1:${port}/cntxt/sessions/record/?cntxt_exchange=${code}`;
-      await page.goto(recordUrl, { waitUntil: "networkidle" });
+      await page.goto(recordUrl, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(
+        (base) => Boolean(localStorage.getItem(`cntxt_session_bearer:${base}`)),
+        apiBase,
+        { timeout: 15_000 },
+      );
 
-      const me = await page.evaluate(async (base) => {
-        const key = `cntxt_session_bearer:${base}`;
-        const token = localStorage.getItem(key);
-        const res = await fetch(`${base}/api/me`, {
-          headers: token ? { authorization: `Bearer ${token}` } : {},
-          credentials: "omit",
-        });
-        return { token: Boolean(token), me: await res.json() };
+      const authByHost = await page.evaluate(async (base) => {
+        const seen: { api: string | null; wiki: string | null } = { api: null, wiki: null };
+        const realFetch = globalThis.fetch.bind(globalThis);
+
+        globalThis.fetch = async (input, init) => {
+          const req =
+            input instanceof Request
+              ? init !== undefined
+                ? new Request(input, init)
+                : input
+              : new Request(input, init);
+          const auth = req.headers.get("authorization");
+          const host = new URL(req.url).hostname;
+          if (host === new URL(base).hostname && req.url.includes("/api/research")) {
+            seen.api = auth;
+          }
+          if (host.includes("wikipedia.org")) {
+            seen.wiki = auth;
+            return new Response(
+              JSON.stringify({
+                query: {
+                  search: [
+                    {
+                      title: "Penguin",
+                      snippet: "Spheniscidae are flightless seabirds.",
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          return realFetch(req);
+        };
+
+        const clientUrl = new URL("/cntxt/sessions/record/api-client.js", location.origin).href;
+        const micUrl = new URL("/cntxt/sessions/record/mic-engine.js", location.origin).href;
+        const { createAuthenticatedFetch } = await import(clientUrl);
+        const { createMicrophonePipeline } = await import(micUrl);
+        const authFetch = createAuthenticatedFetch(base);
+        const { session } = createMicrophonePipeline(authFetch, { researchApiBase: base });
+        await session.processSegments(
+          [
+            {
+              startMs: 0,
+              endMs: 4000,
+              text: "Penguins live in Antarctica and eat fish in the ocean.",
+            },
+          ],
+          4000,
+        );
+        globalThis.fetch = realFetch;
+        return seen;
       }, apiBase);
-      assert.equal(me.token, true);
-      assert.equal(me.me.authenticated, true);
 
-      await page.evaluate(async (base) => {
-        const key = `cntxt_session_bearer:${base}`;
-        const token = localStorage.getItem(key) ?? "";
-        await fetch(`${base}/api/research`, {
-          method: "POST",
-          credentials: "omit",
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-            accept: "application/json",
-          },
-          body: JSON.stringify({ text: "test claim", topicTitle: "Test" }),
-        });
-      }, apiBase);
-
-      assert.match(lastResearchAuth ?? "", /^Bearer valid\.session-token$/i);
-
-      const micEngine = await readFile(join(root, "web/play/mic-engine.js"), "utf8");
-      assert.match(micEngine, /credentials:\s*"omit"/);
-      const publishedMic = await readFile(join(recordDir, "mic.js"), "utf8");
-      assert.match(publishedMic, /authenticatedFetch/);
+      assert.match(authByHost.api ?? "", /^Bearer valid\.session-token$/i);
+      assert.equal(authByHost.wiki, null);
     } finally {
       await browser.close();
       server.kill("SIGTERM");

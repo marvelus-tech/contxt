@@ -25,6 +25,19 @@ export function apiUrl(base, path) {
   return `${root}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+/** @param {string} apiBase @param {string} requestUrl */
+export function isCntxtApiRequestUrl(apiBase, requestUrl) {
+  const base = String(apiBase ?? "").trim();
+  if (!base || !requestUrl) return false;
+  try {
+    const apiOrigin = new URL(apiUrl(base, "/")).origin;
+    const targetOrigin = new URL(requestUrl, apiUrl(base, "/")).origin;
+    return targetOrigin === apiOrigin;
+  } catch {
+    return false;
+  }
+}
+
 async function apiFetchUncached(base, path, init = {}) {
   const url = apiUrl(base, path);
   if (!url) throw new Error("API is not configured on this site.");
@@ -57,7 +70,7 @@ async function apiFetchUncached(base, path, init = {}) {
 
 const bootstrappedBases = new Set();
 
-async function ensureBootstrap(base, init = {}) {
+async function ensureBootstrap(base) {
   const root = String(base ?? "").trim();
   if (!root || bootstrappedBases.has(root)) return;
   const handoff = await bootstrapSessionFromUrl(root, (exchangePath, exchangeInit) =>
@@ -82,22 +95,44 @@ export async function apiFetch(base, path, init = {}) {
 }
 
 /**
- * fetch() compatible client that attaches the session bearer for API calls.
+ * fetch() wrapper: attaches bearer only for requests to the CNTXT API origin.
  * @param {string} apiBase
  */
 export function createAuthenticatedFetch(apiBase) {
   const base = String(apiBase ?? "").trim();
-  return async (input, init = {}) => {
-    if (!base) return fetch(input, init);
-    await ensureBootstrap(base);
-    let url = input;
-    if (typeof input === "string") {
-      if (input.startsWith("/")) url = apiUrl(base, input);
-      else if (input.startsWith(base)) url = input;
+  return async (input, init) => {
+    if (!base) {
+      return input instanceof Request ? fetch(input, init) : fetch(input, init);
     }
-    const headers = new Headers(init.headers);
+    await ensureBootstrap(base);
+
     const token = getStoredSessionToken(base);
-    if (token && !headers.has("authorization")) {
+
+    if (input instanceof Request) {
+      const merged =
+        init !== undefined ? new Request(input, init) : input;
+      const headers = new Headers(merged.headers);
+      if (
+        token &&
+        !headers.has("authorization") &&
+        isCntxtApiRequestUrl(base, merged.url)
+      ) {
+        headers.set("authorization", `Bearer ${token}`);
+      }
+      const req = new Request(merged, { headers });
+      return fetch(req, { credentials: "omit" });
+    }
+
+    let url = typeof input === "string" ? input : input.href;
+    if (typeof input === "string" && input.startsWith("/")) {
+      url = apiUrl(base, input);
+    }
+    const headers = new Headers(init?.headers);
+    if (
+      token &&
+      !headers.has("authorization") &&
+      isCntxtApiRequestUrl(base, url)
+    ) {
       headers.set("authorization", `Bearer ${token}`);
     }
     return fetch(url, { ...init, headers, credentials: "omit" });

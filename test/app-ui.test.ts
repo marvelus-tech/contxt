@@ -63,6 +63,7 @@ test("api client uses bearer session storage for cross-site API", async () => {
   const client = await readApp("web/app/api-client.js");
   assert.match(client, /credentials: "omit"/);
   assert.match(client, /createAuthenticatedFetch/);
+  assert.match(client, /isCntxtApiRequestUrl/);
   assert.match(client, /authorization.*Bearer/);
   assert.match(client, /bootstrapSessionFromUrl/);
   const session = await readApp("web/app/api-session.js");

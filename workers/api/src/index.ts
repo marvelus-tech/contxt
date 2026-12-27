@@ -10,6 +10,7 @@ import {
   createAuthExchangeRawCode,
   hashAuthExchangeCode,
   insertAuthExchangeCode,
+  isExpiredIsoTimestamp,
   parseBearerSessionToken,
 } from "../../../pipeline/api/auth-exchange.js";
 import {
@@ -136,11 +137,11 @@ async function resolveAuthUser(
   const payload = sessionPayloadFromRequest(request, secret);
   if (!payload) return null;
   const row = await env.DB.prepare(
-    "SELECT id FROM server_sessions WHERE id = ? AND user_id = ? AND expires_at > datetime('now')",
+    "SELECT id, expires_at FROM server_sessions WHERE id = ? AND user_id = ?",
   )
     .bind(payload.sid, payload.uid)
-    .first<{ id: string }>();
-  if (!row) return null;
+    .first<{ id: string; expires_at: string }>();
+  if (!row || isExpiredIsoTimestamp(row.expires_at)) return null;
   return getUser(env.DB, payload.uid);
 }
 
@@ -438,9 +439,20 @@ export default {
     const rawCode = typeof body.code === "string" ? body.code.trim() : "";
     if (!rawCode) return respond({ error: "Invalid or expired code." }, 400);
     const codeHash = hashAuthExchangeCode(rawCode);
+    const pending = await env.DB.prepare(
+      `SELECT session_id, expires_at, used_at FROM auth_exchange_codes WHERE code_hash = ?`,
+    )
+      .bind(codeHash)
+      .first<{
+        session_id: string;
+        expires_at: string;
+        used_at: string | null;
+      }>();
+    if (!pending || pending.used_at || isExpiredIsoTimestamp(pending.expires_at)) {
+      return respond({ error: "Invalid or expired code." }, 400);
+    }
     const claim = await env.DB.prepare(
-      `UPDATE auth_exchange_codes SET used_at = datetime('now')
-       WHERE code_hash = ? AND used_at IS NULL AND expires_at > datetime('now')`,
+      `UPDATE auth_exchange_codes SET used_at = datetime('now') WHERE code_hash = ? AND used_at IS NULL`,
     )
       .bind(codeHash)
       .run();
@@ -451,24 +463,18 @@ export default {
     if (claimed !== 1) {
       return respond({ error: "Invalid or expired code." }, 400);
     }
-    const row = await env.DB.prepare(
-      `SELECT session_id FROM auth_exchange_codes WHERE code_hash = ?`,
-    )
-      .bind(codeHash)
-      .first<{ session_id: string }>();
-    if (!row) return respond({ error: "Invalid or expired code." }, 400);
     const sessionRow = await env.DB.prepare(
-      `SELECT user_id, expires_at FROM server_sessions WHERE id = ? AND expires_at > datetime('now')`,
+      `SELECT user_id, expires_at FROM server_sessions WHERE id = ?`,
     )
-      .bind(row.session_id)
+      .bind(pending.session_id)
       .first<{ user_id: string; expires_at: string }>();
-    if (!sessionRow) {
+    if (!sessionRow || isExpiredIsoTimestamp(sessionRow.expires_at)) {
       return respond({ error: "Invalid or expired code." }, 400);
     }
     const ttl = sessionTtlSec(env);
     const sessionToken = signSessionPayload(
       {
-        sid: row.session_id,
+        sid: pending.session_id,
         uid: sessionRow.user_id,
         exp: Math.floor(Date.now() / 1000) + ttl,
       },
