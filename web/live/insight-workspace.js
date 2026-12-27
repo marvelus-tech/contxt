@@ -303,7 +303,7 @@ export function createInsightWorkspace(refs, options = {}) {
     if (!btnBrowse) return;
     const desktop = window.matchMedia("(min-width: 821px)").matches;
     const railVisible = Boolean(momentsPanel && !momentsPanel.hidden);
-    btnBrowse.hidden = !live && desktop && railVisible;
+    btnBrowse.hidden = live || (desktop && railVisible);
   }
 
   function setMomentsOpen(open) {

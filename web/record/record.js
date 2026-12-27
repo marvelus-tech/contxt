@@ -3,15 +3,11 @@ import { ensureSignedIn } from "../auth-gate.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
-if (
-  !(await ensureSignedIn({
-    apiConfigPath: "./api-config.json",
-    signInPath: "../../app/index.html",
-    returnPath: recordReturn,
-  }))
-) {
-  throw new Error("sign-in required");
-}
+await ensureSignedIn({
+  apiConfigPath: "./api-config.json",
+  signInPath: "../../app/index.html",
+  returnPath: recordReturn,
+});
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
@@ -101,10 +97,12 @@ function initRecordCoach() {
     /* ignore */
   }
   recordCoach.hidden = false;
+  document.getElementById("btn-timeline")?.setAttribute("hidden", "");
 }
 
 function dismissRecordCoach() {
   if (recordCoach) recordCoach.hidden = true;
+  document.getElementById("btn-timeline")?.removeAttribute("hidden");
   try {
     localStorage.setItem(COACH_KEY, "1");
   } catch {

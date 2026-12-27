@@ -34,7 +34,8 @@
     "publish:app": "npm run build && node scripts/publish-app-assets.mjs",
     "publish:landing": "node scripts/publish-landing-assets.mjs",
     "publish:sessions-hub": "node scripts/publish-sessions-hub.mjs",
-    "publish:site-extras": "npm run build && node scripts/publish-site-extras.mjs"
+    "publish:site-extras": "npm run build && node scripts/publish-site-extras.mjs",
+    "publish:pages": "npm run build && node scripts/publish-pages.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",

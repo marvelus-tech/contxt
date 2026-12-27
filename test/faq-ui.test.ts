@@ -36,6 +36,19 @@ test("faq help page has SEO, shell, and module paths", async () => {
   assert.doesNotMatch(html, /github\.com/);
 });
 
+test("faq folder index redirects to sessions help faq", async () => {
+  const html = await readWeb("web/faq/index.html");
+  assert.match(html, /url=\.\.\/sessions\/help\/faq\.html/);
+  assert.match(html, /rel="icon" href="\.\.\/favicon\.svg"/);
+});
+
+test("publish-pages sets sessions hub and pages root env", async () => {
+  const pages = await readWeb("scripts/publish-pages.mjs");
+  assert.match(pages, /PAGES_SESSIONS_DIR/);
+  assert.match(pages, /debate1992\.opus/);
+  assert.match(pages, /Never overwrites/);
+});
+
 test("publish scripts copy faq bundle and faq.html", async () => {
   const landing = await readWeb("scripts/publish-landing-assets.mjs");
   const record = await readWeb("scripts/publish-record-assets.mjs");

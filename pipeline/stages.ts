@@ -349,6 +349,15 @@ function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
+/** Presentation deck uses the full spoken claim when the stored title was shortened. */
+function deckHeadline(page: Page): string {
+  const claim = (page.currentClaim ?? "").trim();
+  const title = (page.title ?? "").trim();
+  if (!claim) return title;
+  if (!title || title.endsWith("…") || claim.length > title.length + 4) return claim;
+  return title;
+}
+
 /** Skip repeating the same claim under a truncated deck headline. */
 function deckClaimRedundant(title: string, claim: string): boolean {
   const headline = title.trim();
@@ -403,10 +412,13 @@ export class HtmlPageBuilder implements PageBuilder {
     const sections = pages
       .map(
         (page, index) => {
-          const showClaim = !deckClaimRedundant(page.title, page.currentClaim);
+          const headline = deckHeadline(page);
+          const showClaim =
+            Boolean(page.currentClaim?.trim()) &&
+            !deckClaimRedundant(headline, page.currentClaim);
           return `<section id="${escapeHtml(page.id)}" class="deck-page page">
   <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(page.title)}</h1>${
+  <h1>${escapeHtml(headline)}</h1>${
     showClaim
       ? `\n  <p class="claim">${escapeHtml(page.currentClaim)}</p>`
       : ""
@@ -477,6 +489,7 @@ export class HtmlPageBuilder implements PageBuilder {
     min-height: 80vh;
     padding: 2.5rem var(--cntxt-gutter) 4rem;
     scroll-snap-align: start;
+    scroll-margin-top: calc(var(--cntxt-top-h) + 0.5rem);
     max-width: var(--cntxt-measure);
     margin: 0 auto;
     box-sizing: border-box;
@@ -517,8 +530,8 @@ export class HtmlPageBuilder implements PageBuilder {
 </header>
 <main class="cntxt-main deck-main">${sections || '<section class="deck-page page"><h1>No topics yet</h1></section>'}
 <section class="deck-timeline timeline" aria-labelledby="timeline-heading"><h1 id="timeline-heading">Chronological timeline</h1><ol>${markers}</ol></section></main>
-<nav class="deck-nav" aria-label="Slide navigation"><button type="button" onclick="move(-1)">Previous</button><button type="button" onclick="move(1)">Next</button></nav>
-<script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));pages[current]?.scrollIntoView({behavior:"smooth"})}</script>
+<nav class="deck-nav" aria-label="Slide navigation"><button type="button" id="deck-prev">Previous</button><button type="button" id="deck-next">Next</button></nav>
+<script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function activeIndex(){const probe=window.scrollY+window.innerHeight*0.38;let idx=0,dist=Infinity;pages.forEach((el,i)=>{const d=Math.abs(el.offsetTop-probe);if(d<dist){dist=d;idx=i;}});return idx;}function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;pages[current]?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});}document.getElementById("deck-prev")?.addEventListener("click",()=>move(-1));document.getElementById("deck-next")?.addEventListener("click",()=>move(1));document.addEventListener("keydown",(e)=>{if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();move(1);}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();move(-1);}});window.addEventListener("scroll",()=>{current=activeIndex();},{passive:true});const hash=location.hash.slice(1);if(hash){pages.forEach((el,i)=>{if(el.id===decodeURIComponent(hash))current=i;});pages[current]?.scrollIntoView({behavior:"auto",block:"start"});}</script>
 </body></html>`;
   }
 }
