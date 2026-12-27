@@ -132,6 +132,11 @@ test("research tokens drop mega-digit expansions for billion-scale statistics", 
   let querySeen = "";
   const provider = {
     id: "wikipedia",
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ query: { pages: {} } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as typeof fetch,
     async search(query: string) {
       querySeen = query;
       return [

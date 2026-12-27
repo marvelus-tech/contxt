@@ -56,11 +56,43 @@ export function yearsInText(text: string): string[] {
   return [...new Set(digitizeNumbers(text).match(/\b(?:19|20)\d{2}\b/g) ?? [])];
 }
 
+/** Inclusive year ranges such as "from 1989 to 1993" or "1989-1993". */
+export function yearRangesInText(text: string): Array<{ start: number; end: number }> {
+  const digitized = digitizeNumbers(text);
+  const ranges: Array<{ start: number; end: number }> = [];
+  const rx =
+    /\b((?:19|20)\d{2})\s*(?:-|\u2013|\u2014|to|until|through)\s*((?:19|20)\d{2})\b/gi;
+  for (const match of digitized.matchAll(rx)) {
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    if (Number.isFinite(start) && Number.isFinite(end)) {
+      ranges.push({ start: Math.min(start, end), end: Math.max(start, end) });
+    }
+  }
+  return ranges;
+}
+
+export function claimYearFitsArticle(claimText: string, articleText: string): boolean | null {
+  const claimYears = yearsInText(claimText).map(Number);
+  if (claimYears.length === 0) return null;
+  const ranges = yearRangesInText(articleText);
+  const articleYears = yearsInText(articleText).map(Number);
+  if (ranges.length === 0 && articleYears.length === 0) return null;
+  return claimYears.some((year) => {
+    if (articleYears.includes(year)) return true;
+    return ranges.some((range) => year >= range.start && year <= range.end);
+  });
+}
+
 export function salienceTokensFromClaim(claimText: string): string[] {
   const digitized = digitizeNumbers(claimText);
-  const tokens = matchTokens(digitized).filter(
-    (t) => t.length > 2 && !SALIENCE_STOP.has(t) && !/^\d{7,}$/.test(t),
-  );
+  const tokens = matchTokens(digitized).filter((t) => {
+    if (t.length <= 2 || /^\d{7,}$/.test(t)) return false;
+    if (SALIENCE_STOP.has(t)) return false;
+    // matchTokens stems "contains" → "contain"; keep the stop list in sync.
+    if (SALIENCE_STOP.has(`${t}s`) || SALIENCE_STOP.has(`${t}es`)) return false;
+    return true;
+  });
   for (const scale of ["trillion", "billion", "million", "thousand"] as const) {
     if (digitized.toLowerCase().includes(scale) && !tokens.includes(scale)) {
       tokens.push(scale);
@@ -101,7 +133,7 @@ export function titleMatchesEntityPhrase(title: string, entityPhrase: string): b
   return false;
 }
 
-/** Fraction of salient claim tokens present in haystack (0–1). */
+/** Fraction of salient claim tokens present in haystack (0-1). */
 export function claimTokenOverlap(claimText: string, haystack: string): number {
   const tokens = salienceTokensFromClaim(claimText);
   if (tokens.length === 0) return 0;
@@ -199,8 +231,12 @@ export function scoreArticleForClaim(
   }
   if (titleMatchesEntityPhrase(title, entityPhrase)) score += 28;
   else if (phraseInHaystack(entityPhrase, hay)) score += 12;
+  const yearFit = claimYearFitsArticle(claimText, hay);
+  if (yearFit === true) score += 16;
+  if (yearFit === false) score -= 18;
   score -= narrowArticlePenalty(entityPhrase, title, claimText);
-  if (nameVariantYearConflict(entityPhrase, title, bodyText, claimText)) score -= 80;
+  // Year mismatch ranks candidates; it must not discard the only main article.
+  if (nameVariantYearConflict(entityPhrase, title, bodyText, claimText)) score -= 24;
   if (/\bmay refer to:\b/i.test(bodyText)) score -= 60;
   return score;
 }

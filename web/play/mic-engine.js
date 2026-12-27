@@ -560,6 +560,51 @@ function isPlausibleSubjectPhrase(phrase) {
   if (words.length >= 2 && stopCount / words.length > 0.5) return false;
   return true;
 }
+var SUBJECT_VERB = /\b(?:is|are|was|were|am|been|being|has|have|had|does|do|did|won|win|wins|became|become|becomes|contains|contain|contained|released|releases|release|played|plays|play|painted|paints|paint|flows|flow|flowed|ran|run|runs|dissolved|dissolves|dissolve|used|uses|known|made|make|makes|served|serve|serves|founded|wrote|write|writes|built|build|builds|created|create|creates|invented|discovered|led|leads|ruled|died|lived|lives|moved|joined|started|began|ended|signed|passed|elected|named|called|located|lies|stands|covers|includes|belongs|orbits|converted|convert|converts)\b/i;
+function stripClaimLead(claimText) {
+  return claimText.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "").replace(/[.?!]["')\]]?\s*$/u, "").trim();
+}
+function titleCasePhrase(phrase) {
+  return phrase.replace(
+    /\S+/g,
+    (word) => word.length === 0 ? word : `${word[0].toUpperCase()}${word.slice(1)}`
+  );
+}
+function grammaticalSubjectPhrase(claimText) {
+  const base = stripClaimLead(claimText);
+  if (!base) return void 0;
+  const verb = SUBJECT_VERB.exec(base);
+  let nounPhrase = (verb ? base.slice(0, verb.index) : base).trim();
+  nounPhrase = nounPhrase.replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
+  if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
+  if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
+  return nounPhrase;
+}
+function subjectLookupPhrases(claimText) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  const add = (raw) => {
+    const phrase = (raw ?? "").replace(/\s+/g, " ").trim();
+    if (phrase.length < 2) return;
+    const key = phrase.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(phrase);
+    const titled = titleCasePhrase(phrase);
+    if (!seen.has(titled.toLowerCase())) {
+      seen.add(titled.toLowerCase());
+      out.push(titled);
+    }
+  };
+  const subject = grammaticalSubjectPhrase(claimText);
+  add(subject);
+  if (subject) {
+    const words = subject.split(/\s+/).filter(Boolean);
+    for (let n = words.length - 1; n >= 2; n -= 1) add(words.slice(0, n).join(" "));
+  }
+  for (const phrase of extractEntityPhrases(stripClaimLead(claimText))) add(phrase);
+  return out;
+}
 function claimSubjectPhrases(claimText) {
   const base = claimText.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "").replace(/\?["')\]]?\s*$/i, "").trim();
   const capitalized = extractEntityPhrases(base).filter(isPlausibleSubjectPhrase);
@@ -729,11 +774,38 @@ function normalizeMatchHaystack(value) {
 function yearsInText(text) {
   return [...new Set(digitizeNumbers(text).match(/\b(?:19|20)\d{2}\b/g) ?? [])];
 }
+function yearRangesInText(text) {
+  const digitized = digitizeNumbers(text);
+  const ranges = [];
+  const rx = /\b((?:19|20)\d{2})\s*(?:-|\u2013|\u2014|to|until|through)\s*((?:19|20)\d{2})\b/gi;
+  for (const match of digitized.matchAll(rx)) {
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    if (Number.isFinite(start) && Number.isFinite(end)) {
+      ranges.push({ start: Math.min(start, end), end: Math.max(start, end) });
+    }
+  }
+  return ranges;
+}
+function claimYearFitsArticle(claimText, articleText) {
+  const claimYears = yearsInText(claimText).map(Number);
+  if (claimYears.length === 0) return null;
+  const ranges = yearRangesInText(articleText);
+  const articleYears = yearsInText(articleText).map(Number);
+  if (ranges.length === 0 && articleYears.length === 0) return null;
+  return claimYears.some((year) => {
+    if (articleYears.includes(year)) return true;
+    return ranges.some((range) => year >= range.start && year <= range.end);
+  });
+}
 function salienceTokensFromClaim(claimText) {
   const digitized = digitizeNumbers(claimText);
-  const tokens = matchTokens(digitized).filter(
-    (t) => t.length > 2 && !SALIENCE_STOP.has(t) && !/^\d{7,}$/.test(t)
-  );
+  const tokens = matchTokens(digitized).filter((t) => {
+    if (t.length <= 2 || /^\d{7,}$/.test(t)) return false;
+    if (SALIENCE_STOP.has(t)) return false;
+    if (SALIENCE_STOP.has(`${t}s`) || SALIENCE_STOP.has(`${t}es`)) return false;
+    return true;
+  });
   for (const scale of ["trillion", "billion", "million", "thousand"]) {
     if (digitized.toLowerCase().includes(scale) && !tokens.includes(scale)) {
       tokens.push(scale);
@@ -833,8 +905,11 @@ function scoreArticleForClaim(title, bodyText, claimText, entityPhrase) {
   }
   if (titleMatchesEntityPhrase(title, entityPhrase)) score += 28;
   else if (phraseInHaystack(entityPhrase, hay)) score += 12;
+  const yearFit = claimYearFitsArticle(claimText, hay);
+  if (yearFit === true) score += 16;
+  if (yearFit === false) score -= 18;
   score -= narrowArticlePenalty(entityPhrase, title, claimText);
-  if (nameVariantYearConflict(entityPhrase, title, bodyText, claimText)) score -= 80;
+  if (nameVariantYearConflict(entityPhrase, title, bodyText, claimText)) score -= 24;
   if (/\bmay refer to:\b/i.test(bodyText)) score -= 60;
   return score;
 }
@@ -848,7 +923,7 @@ function episodeTitleWithoutClaimContext(title, claimText) {
 var MIN_ARTICLE_MATCH_SCORE = 18;
 
 // pipeline/snippets.ts
-var TRAILING_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|No|Vol|Fig|Dept|Inc|Ltd|Corp|Co|D\.C|U\.S|U\.K|H\.W|U\.S\.A)\.$/i;
+var TRAILING_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|No|Vol|Fig|Dept|Inc|Ltd|Corp|Co|D\.C|U\.S|U\.K|H\.W|U\.S\.A|c|ca|approx|b|d|r)\.$/i;
 var TRAILING_INITIAL = /\b[A-Z]\.$/;
 function joinAbbreviationParts(parts) {
   const out = [];
@@ -865,7 +940,9 @@ function joinAbbreviationParts(parts) {
 var sentenceSegmenter;
 function splitSentences(text) {
   sentenceSegmenter ??= new Intl.Segmenter("en", { granularity: "sentence" });
-  const parts = [...sentenceSegmenter.segment(text)].map(({ segment }) => segment.trim());
+  const parts = [...sentenceSegmenter.segment(text)].flatMap(
+    ({ segment }) => segment.trim().split(/(?<=[.!?])\s+(?=\d)/u).map((part) => part.trim()).filter(Boolean)
+  );
   return joinAbbreviationParts(parts);
 }
 function normalizeSnippetInput(content) {
@@ -874,6 +951,8 @@ function normalizeSnippetInput(content) {
 function isSnippetFragment(sentence) {
   const t = sentence.trim();
   if (!t) return true;
+  if (/^[a-z]/.test(t)) return true;
+  if (/={2,}/.test(t)) return true;
   const body = t.replace(/[.!?]["')\]]?$/u, "").trim();
   if (!body) return true;
   if (/\b(?:[A-Z]\.){1,4}[A-Za-z]?$/u.test(body)) return true;
@@ -897,23 +976,69 @@ function hintTokens(hint) {
   if (!hint) return [];
   return hint.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((t) => t.length > 2);
 }
+function tokenMatchesHint(token, hints) {
+  return hints.some(
+    (hint) => hint === token || hint.startsWith(token) || token.startsWith(hint)
+  );
+}
+function tokenVariants(token) {
+  const t = token.toLowerCase();
+  const out = /* @__PURE__ */ new Set([t]);
+  if (t.endsWith("s") && t.length > 4 && !t.endsWith("ss")) out.add(t.slice(0, -1));
+  else if (t.length > 2) out.add(`${t}s`);
+  if (t.endsWith("y") && t.length > 3) out.add(`${t.slice(0, -1)}ian`);
+  if (t.endsWith("ian") && t.length > 5) out.add(`${t.slice(0, -3)}y`);
+  if (t.endsWith("ist") && t.length > 4) out.add(`${t.slice(0, -3)}ism`);
+  if (t.endsWith("ism") && t.length > 4) out.add(`${t.slice(0, -3)}ist`);
+  if (t === "tallest") out.add("highest");
+  if (t === "highest") out.add("tallest");
+  if (t.length > 4 && !t.endsWith("n")) out.add(`${t}n`);
+  if (t.endsWith("n") && t.length > 5) out.add(t.slice(0, -1));
+  return [...out];
+}
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function tokenWordMatch(variant, text) {
+  return new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${escapeRegExp(variant)}(?:$|[^\\p{L}\\p{N}])`,
+    "u"
+  ).test(text.toLowerCase());
+}
+function tokenInText(token, text) {
+  return tokenVariants(token).some((variant) => tokenWordMatch(variant, text));
+}
+function tokenExactInText(token, text) {
+  return tokenWordMatch(token.toLowerCase(), text);
+}
 function scoreSentenceForClaim(sentence, index, claimContext, hints) {
   const claim = claimContext ?? "";
-  const lower = sentence.toLowerCase();
-  let score = claimTokenOverlap(claim, sentence) * 120;
   const claimYears = yearsInText(claim);
   const sentenceYears = yearsInText(sentence);
+  let score = 0;
   if (claimYears.length > 0 && sentenceYears.length > 0) {
     score += claimYears.filter((y) => sentenceYears.includes(y)).length * 25;
   }
-  for (const token of salienceTokensFromClaim(claim)) {
-    if (token.length > 3 && lower.includes(token)) score += 8;
+  const distinctive = salienceTokensFromClaim(claim).filter(
+    (token) => token.length > 2 && !tokenMatchesHint(token, hints)
+  );
+  let distinctiveHits = 0;
+  for (const token of distinctive) {
+    if (tokenExactInText(token, sentence)) {
+      distinctiveHits += 1;
+      score += 36;
+    } else if (tokenInText(token, sentence)) {
+      distinctiveHits += 1;
+      score += 22;
+    }
   }
+  if (distinctive.length > 0) score += distinctiveHits / distinctive.length * 50;
+  if (distinctive.length > 0 && distinctiveHits === 0) score -= 36;
   for (const token of hints) {
-    if (lower.includes(token)) score += 12;
+    if (tokenInText(token, sentence)) score += 2;
   }
-  score -= index * 10;
-  if (index === 0) score += 8;
+  score -= Math.min(index, 16) * 2.5;
+  if (index === 0) score += 10;
   return score;
 }
 function pickBestCitationSentence(text, subjectHint, claimContext) {
@@ -928,23 +1053,32 @@ function pickBestCitationSentence(text, subjectHint, claimContext) {
     if (!sentence || isSnippetFragment(sentence)) return;
     if (!sentenceEndsComplete(sentence)) return;
     const overlap = claimContext ? claimTokenOverlap(claimContext, sentence) : 0;
-    if (DANGLING_PRONOUN.test(sentence) && overlap < 0.18) return;
-    if (hints.length > 0) {
-      const anchorHit = hints.some((token) => sentence.toLowerCase().includes(token));
-      if (!anchorHit) return;
-    }
+    const distinctiveHit = !!claimContext && salienceTokensFromClaim(claimContext).some(
+      (token) => token.length > 2 && !tokenMatchesHint(token, hints) && tokenInText(token, sentence)
+    );
+    const namedHit = hints.length === 0 || hints.some((token) => tokenInText(token, sentence));
+    if (DANGLING_PRONOUN.test(sentence) && !namedHit && !distinctiveHit) return;
+    if (hints.length > 0 && !namedHit && !distinctiveHit && overlap < 0.2 && index > 0) return;
     const score = scoreSentenceForClaim(sentence, index, claimContext, hints);
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
     }
   });
-  if (best) return best;
-  for (const sentence of sentences) {
-    if (!isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())) {
-      return sentence.trim();
-    }
+  const firstMeaningful = sentences.find(
+    (sentence) => !isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())
+  )?.trim();
+  if (best && firstMeaningful && claimContext) {
+    const distinctive = salienceTokensFromClaim(claimContext).filter(
+      (token) => token.length > 2 && !tokenMatchesHint(token, hints)
+    );
+    const detail = distinctive.length > 0 ? distinctive : salienceTokensFromClaim(claimContext);
+    const bestHits = detail.filter((token) => tokenInText(token, best)).length;
+    const firstHits = detail.filter((token) => tokenInText(token, firstMeaningful)).length;
+    if (bestHits <= firstHits) return firstMeaningful;
   }
+  if (best) return best;
+  if (firstMeaningful) return firstMeaningful;
   return sentences[0]?.trim() ?? normalized;
 }
 function cleanWikipediaSnippet(content, subjectHint) {
@@ -963,11 +1097,8 @@ function isMeaningfulFactText(text, sourceTitle) {
   if (words.length < 4) return false;
   if (/^"[^"]{1,48}"\.?$/.test(t)) return false;
   if (/\bin Film\\?"/i.test(t) || /\\"\.?$/.test(t)) return false;
+  if (/={2,}/.test(t)) return false;
   return true;
-}
-function sentenceSupportedByClaim(sentence, claimText, articleScore) {
-  if (articleScore !== void 0 && articleScore >= 38) return true;
-  return claimTokenOverlap(claimText, sentence) >= 0.06;
 }
 
 // pipeline/relevance.ts
@@ -1223,7 +1354,9 @@ function scoreHitRelevance(hit, claimText, discourse) {
       articleScore += 32;
     }
   }
-  if (articleScore < MIN_ARTICLE_MATCH_SCORE) return 0;
+  if (articleScore < MIN_ARTICLE_MATCH_SCORE && !hitTitleMatchesSubject(hit, claimText, entities)) {
+    return 0;
+  }
   const anchors = anchorTokensForRelevance(claimText, discourse);
   if (anchors.length === 0) return articleScore / 100;
   const hay = normalizeMatchHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
@@ -1256,160 +1389,470 @@ function pickBestCitableHit(hits, claimText) {
 }
 
 // pipeline/wikipedia.ts
-async function fetchArticleBlurbs(titles, fetchImpl) {
+var WikipediaRateLimitError = class extends Error {
+  status = 429;
+  constructor(message = "Wikipedia rate limited (HTTP 429)") {
+    super(message);
+    this.name = "WikipediaRateLimitError";
+  }
+};
+function isWikipediaRateLimitError(error) {
+  return error instanceof WikipediaRateLimitError || typeof error === "object" && error !== null && "status" in error && error.status === 429;
+}
+var PAGE_PROPS = "extracts|description|pageimages|pageprops|info";
+var responseCaches = /* @__PURE__ */ new WeakMap();
+var inflightCaches = /* @__PURE__ */ new WeakMap();
+var thumbCaches = /* @__PURE__ */ new WeakMap();
+function mapFor(store, fetchImpl) {
+  let map = store.get(fetchImpl);
+  if (!map) {
+    map = /* @__PURE__ */ new Map();
+    store.set(fetchImpl, map);
+  }
+  return map;
+}
+function fetchImplFromProvider(provider) {
+  const maybe = provider;
+  return typeof maybe.fetchImpl === "function" ? maybe.fetchImpl : fetch;
+}
+function wikiApiUrl(params) {
+  const url = new URL("https://en.wikipedia.org/w/api.php");
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  url.searchParams.set("format", "json");
+  url.searchParams.set("origin", "*");
+  url.searchParams.set("utf8", "1");
+  return url.toString();
+}
+function cacheKeyForUrl(url) {
+  try {
+    const parsed = new URL(url);
+    const params = [...parsed.searchParams.entries()].sort(
+      ([a], [b]) => a.localeCompare(b)
+    );
+    return params.map(([k, v]) => `${k}=${v}`).join("&");
+  } catch {
+    return url;
+  }
+}
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function retryDelayMs(response, attempt) {
+  const header = response.headers.get("retry-after");
+  const retryAfter = header ? Number(header) : NaN;
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1e3, 8e3);
+  }
+  return Math.min(600 * 2 ** attempt, 4e3);
+}
+function wikiRequestInit() {
+  const proc = globalThis.process;
+  if (proc?.versions?.node) {
+    return {
+      headers: {
+        "User-Agent": "CNTXT/0.1 (citation research; https://github.com/marvelus-tech/contxt)",
+        Accept: "application/json"
+      }
+    };
+  }
+  return {};
+}
+async function wikiFetch(url, fetchImpl, attempt = 0) {
+  const key = cacheKeyForUrl(url);
+  const responseCache = mapFor(responseCaches, fetchImpl);
+  const inflight = mapFor(inflightCaches, fetchImpl);
+  if (attempt === 0 && responseCache.has(key)) {
+    const cached = responseCache.get(key);
+    return new Response(JSON.stringify(cached), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  }
+  if (attempt === 0 && inflight.has(key)) {
+    const cached = await inflight.get(key);
+    return new Response(JSON.stringify(cached), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  }
+  const run = (async () => {
+    const response = await fetchImpl(url, wikiRequestInit());
+    if (response.status === 429) {
+      if (attempt < 3) {
+        await sleep(retryDelayMs(response, attempt));
+        const retried = await wikiFetch(url, fetchImpl, attempt + 1);
+        return retried.json();
+      }
+      throw new WikipediaRateLimitError();
+    }
+    if (!response.ok) {
+      const error = new Error(`Wikipedia request failed: HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    const body = await response.json();
+    mapFor(responseCaches, fetchImpl).set(key, body);
+    return body;
+  })();
+  if (attempt === 0) inflight.set(key, run);
+  try {
+    const body = await run;
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  } finally {
+    if (attempt === 0) inflight.delete(key);
+  }
+}
+async function wikiJson(url, fetchImpl) {
+  const response = await wikiFetch(url, fetchImpl);
+  return response.json();
+}
+async function wikiJsonOrNull(url, fetchImpl) {
+  try {
+    return await wikiJson(url, fetchImpl);
+  } catch (error) {
+    if (isWikipediaRateLimitError(error)) throw error;
+    return null;
+  }
+}
+function isDisambiguationPage(page) {
+  if (page.pageprops?.disambiguation !== void 0) return true;
+  const description = (page.description ?? "").toLowerCase();
+  if (description.includes("topics referred to by the same term")) return true;
+  if (description.includes("wikimedia disambiguation")) return true;
+  const extract = page.extract ?? "";
+  return /\bmay refer to:\b/i.test(extract) || /\bmost commonly refers to:\b/i.test(extract);
+}
+function asWikiPage(page) {
+  const title = page.title?.trim();
+  if (!title) return null;
+  return {
+    title,
+    missing: page.missing !== void 0,
+    disambiguation: isDisambiguationPage(page),
+    description: page.description?.trim() ?? "",
+    extract: page.extract?.trim() ?? "",
+    thumbnail: page.thumbnail
+  };
+}
+function rememberThumb(page, fetchImpl) {
+  const thumb = page.thumbnail;
+  const payload = thumb?.source ? {
+    heroImageUrl: thumb.source,
+    heroImageAlt: page.title,
+    heroImageCredit: `Wikipedia: ${page.title}`,
+    thumbWidth: thumb.width,
+    thumbHeight: thumb.height
+  } : null;
+  mapFor(thumbCaches, fetchImpl).set(page.title.toLowerCase(), payload);
+}
+function followTitle(requested, normalized, redirects) {
+  let title = requested;
+  for (let i = 0; i < 4; i += 1) {
+    const norm = normalized.find((row) => row.from === title);
+    if (norm) title = norm.to;
+    const redir = redirects.find((row) => row.from === title);
+    if (redir) title = redir.to;
+    else if (!norm) break;
+  }
+  return title;
+}
+async function fetchPagesByTitles(titles, fetchImpl, introOnly = true) {
   const unique = [...new Set(titles.map((t) => t.trim()).filter(Boolean))];
   const out = /* @__PURE__ */ new Map();
   if (unique.length === 0) return out;
-  const CHUNK = 15;
+  const CHUNK = 20;
   for (let i = 0; i < unique.length; i += CHUNK) {
     const chunk = unique.slice(i, i + CHUNK);
-    const response = await wikiFetch(
-      wikiApiUrl({
-        action: "query",
-        prop: "description|extracts",
-        exintro: "1",
-        explaintext: "1",
-        redirects: "1",
-        titles: chunk.join("|")
-      }),
-      fetchImpl
-    );
-    if (!response.ok) continue;
-    const body = await response.json();
-    for (const page of Object.values(body.query?.pages ?? {})) {
-      const title = page?.title?.trim();
-      if (!title) continue;
-      out.set(title.toLowerCase(), {
-        description: page.description?.trim() ?? "",
-        extract: page.extract?.trim() ?? ""
-      });
+    const params = {
+      action: "query",
+      prop: PAGE_PROPS,
+      redirects: "1",
+      titles: chunk.join("|"),
+      ppprop: "disambiguation",
+      piprop: "thumbnail",
+      pithumbsize: "640",
+      pilimit: "max",
+      explaintext: "1",
+      exlimit: "max"
+    };
+    if (introOnly) params.exintro = "1";
+    const body = await wikiJsonOrNull(wikiApiUrl(params), fetchImpl);
+    if (!body) continue;
+    const pages = Object.values(body.query?.pages ?? {}).map(asWikiPage).filter((page) => !!page);
+    const byTitle = new Map(pages.map((page) => [page.title.toLowerCase(), page]));
+    for (const page of pages) {
+      if (!page.missing) {
+        out.set(page.title.toLowerCase(), page);
+        rememberThumb(page, fetchImpl);
+      }
+    }
+    const normalized = body.query?.normalized ?? [];
+    const redirects = body.query?.redirects ?? [];
+    for (const requested of chunk) {
+      const resolved = followTitle(requested, normalized, redirects);
+      const page = byTitle.get(resolved.toLowerCase());
+      if (page && !page.missing) out.set(requested.toLowerCase(), page);
+    }
+    if (pages.length === 1 && !pages[0].missing && chunk.length === 1) {
+      out.set(chunk[0].toLowerCase(), pages[0]);
     }
   }
   return out;
 }
-async function searchTitlesForPhrase(phrase, claimText, fetchImpl, limit = 8) {
-  const digitized = digitizeNumbers(claimText);
-  const tokens = salienceTokensFromClaim(digitized).slice(0, 6);
-  const query = [`"${phrase}"`, ...tokens].filter(Boolean).join(" ").slice(0, 280);
-  const response = await wikiFetch(
+async function prefixSearchTitles(phrase, fetchImpl, limit = 8) {
+  const body = await wikiJsonOrNull(
+    wikiApiUrl({
+      action: "query",
+      list: "prefixsearch",
+      pssearch: phrase,
+      pslimit: String(limit),
+      psnamespace: "0"
+    }),
+    fetchImpl
+  );
+  return (body?.query?.prefixsearch ?? []).map((row) => row.title?.trim() ?? "").filter(Boolean);
+}
+async function searchTitles(query, fetchImpl, limit = 8) {
+  const body = await wikiJsonOrNull(
     wikiApiUrl({
       action: "query",
       list: "search",
-      srsearch: query,
+      srsearch: query.slice(0, 280),
       srlimit: String(limit),
       srprop: "snippet"
     }),
     fetchImpl
   );
-  if (!response.ok) return [];
-  const body = await response.json();
-  return (body.query?.search ?? []).map((r) => r.title?.trim() ?? "").filter(Boolean);
+  return (body?.query?.search ?? []).map((row) => row.title?.trim() ?? "").filter(Boolean);
 }
-async function pickBestCandidateTitle(candidates, phrase, claimText, fetchImpl) {
-  const blurbs = await fetchArticleBlurbs(candidates, fetchImpl);
-  let bestTitle = null;
+async function disambiguationLinks(title, fetchImpl) {
+  const body = await wikiJsonOrNull(
+    wikiApiUrl({
+      action: "query",
+      titles: title,
+      prop: "links",
+      pllimit: "40",
+      plnamespace: "0",
+      redirects: "1"
+    }),
+    fetchImpl
+  );
+  const page = Object.values(body?.query?.pages ?? {})[0];
+  return (page?.links ?? []).map((link) => link.title?.trim() ?? "").filter(Boolean);
+}
+function subjectTokens(subject) {
+  return subject.toLowerCase().replace(/^the\s+/, "").split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 1);
+}
+function remainingClaimTokens(claimText, subject) {
+  const subjectSet = new Set(subjectTokens(subject));
+  return salienceTokensFromClaim(digitizeNumbers(claimText)).filter(
+    (token) => !subjectSet.has(token) && token.length > 2
+  );
+}
+function pageHaystack(page) {
+  return `${page.title} ${page.description} ${page.extract}`;
+}
+function titleCarriesSubject(title, subject) {
+  if (titleMatchesEntityPhrase(title, subject)) return true;
+  const tokens = subjectTokens(subject);
+  if (tokens.length === 0) return false;
+  const hay = normalizeMatchHaystack(title);
+  return tokens.every((token) => hay.includes(token));
+}
+function titleSubjectRank(title, subject) {
+  const titleNorm = normalizeMatchHaystack(title);
+  const subjectNorm = normalizeMatchHaystack(subject.replace(/^the\s+/i, ""));
+  if (!subjectNorm) return 0;
+  if (titleNorm === subjectNorm) return 4;
+  if (titleNorm.startsWith(`${subjectNorm} `) || titleNorm.startsWith(`${subjectNorm}(`)) return 3;
+  if (titleNorm.startsWith(subjectNorm)) return 3;
+  if (titleCarriesSubject(title, subject)) return 1;
+  return 0;
+}
+function senseOverlap(page, claimText, subject) {
+  const remaining = remainingClaimTokens(claimText, subject);
+  if (remaining.length === 0) return 1;
+  const hay = normalizeMatchHaystack(pageHaystack(page));
+  const hits = remaining.filter((token) => hay.includes(token));
+  return hits.length / remaining.length;
+}
+function isNarrowTitle(title, subject, claimText) {
+  if (/^list of\b/i.test(title) && !/\blist of\b/i.test(claimText)) return true;
+  if (/\b(?:incident|scandal|vomiting|airport|high school|intercontinental)\b/i.test(title) && !phraseInHaystack(title, claimText)) {
+    return true;
+  }
+  const extra = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((token) => token.length > 2 && !subjectTokens(subject).includes(token));
+  const claimNorm = normalizeMatchHaystack(claimText);
+  const unexplained = extra.filter((token) => !claimNorm.includes(token));
+  return unexplained.length >= 3 && !titleCarriesSubject(title, subject);
+}
+function scoreCandidate(page, claimText, subject, canonicalTitle) {
+  if (page.missing || page.disambiguation) return Number.NEGATIVE_INFINITY;
+  let score = scoreArticleForClaim(page.title, pageHaystack(page), claimText, subject);
+  if (canonicalTitle && page.title.toLowerCase() === canonicalTitle.toLowerCase()) {
+    score += 40;
+  }
+  const rank = titleSubjectRank(page.title, subject);
+  if (rank >= 3) score += 48;
+  else if (rank === 1) score += 12;
+  else if (phraseInHaystack(subject, pageHaystack(page))) score += 8;
+  else score -= 30;
+  score += senseOverlap(page, claimText, subject) * 50;
+  const yearFit = claimYearFitsArticle(claimText, pageHaystack(page));
+  if (yearFit === true) score += 20;
+  if (yearFit === false) score -= 28;
+  if (isNarrowTitle(page.title, subject, claimText)) score -= 35;
+  const extraTitleTokens = page.title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((token) => token.length > 2 && !subjectTokens(subject).includes(token));
+  const claimNorm = normalizeMatchHaystack(claimText);
+  for (const token of extraTitleTokens) {
+    score -= claimNorm.includes(token) ? 3 : 16;
+  }
+  if (page.description) score += 4;
+  return score;
+}
+function canonicalSenseIsStrong(page, claimText, subject) {
+  if (page.disambiguation || page.missing) return false;
+  const remaining = remainingClaimTokens(claimText, subject);
+  if (remaining.length === 0) return true;
+  const overlap = senseOverlap(page, claimText, subject);
+  if (overlap >= 0.2) return true;
+  const yearFit = claimYearFitsArticle(claimText, pageHaystack(page));
+  if (yearFit === true) return true;
+  const distinctive = remaining.filter((token) => token.length > 4);
+  return distinctive.length === 0 || overlap > 0;
+}
+function pickBestPage(pages, claimText, subject, canonicalTitle) {
+  let best = null;
   let bestScore = Number.NEGATIVE_INFINITY;
-  for (const title of candidates) {
-    const blurb = blurbs.get(title.toLowerCase());
-    const body = `${blurb?.description ?? ""} ${blurb?.extract ?? ""}`.trim();
-    const score = scoreArticleForClaim(title, body, claimText, phrase);
+  for (const page of pages) {
+    const score = scoreCandidate(page, claimText, subject, canonicalTitle);
     if (score > bestScore) {
       bestScore = score;
-      bestTitle = title;
+      best = page;
     }
   }
-  if (!bestTitle || bestScore < MIN_ARTICLE_MATCH_SCORE) return null;
-  return { title: bestTitle, score: bestScore };
+  if (!best || bestScore < 12) return null;
+  return best;
 }
-var titleResolveCache = /* @__PURE__ */ new Map();
-async function resolveWikipediaTitle(phrase, claimText, fetchImpl) {
-  const key = `${phrase.toLowerCase()}::${claimText.toLowerCase().slice(0, 120)}`;
-  if (titleResolveCache.has(key)) return titleResolveCache.get(key) ?? null;
-  const lookup = await wikiFetch(
-    wikiApiUrl({
-      action: "query",
-      titles: phrase.trim(),
-      redirects: "1",
-      prop: "pageprops",
-      ppprop: "disambiguation"
-    }),
-    fetchImpl
-  );
-  if (!lookup.ok) return null;
-  const lookupBody = await lookup.json();
-  const pages = lookupBody.query?.pages ?? {};
-  const page = Object.values(pages)[0];
-  if (!page?.title || page.missing !== void 0) {
-    const fromSearch2 = await searchTitlesForPhrase(phrase.trim(), claimText, fetchImpl);
-    const picked2 = await pickBestCandidateTitle(fromSearch2, phrase.trim(), claimText, fetchImpl);
-    titleResolveCache.set(key, picked2?.title ?? null);
-    return picked2?.title ?? null;
+function citationFromExtract(extract, title, subject, claimText) {
+  const sentence = pickBestCitationSentence(extract, title, claimText) || cleanWikipediaSnippet(extract, title);
+  if (sentence && isMeaningfulFactText(sentence, title) && /[.!?]["')\]]?$/u.test(sentence.trim())) {
+    return sentence;
   }
-  const canonical = page.title.trim();
-  if (!page.pageprops?.disambiguation) {
-    const blurbs = await fetchArticleBlurbs([canonical], fetchImpl);
-    const blurb = blurbs.get(canonical.toLowerCase());
-    const body = `${blurb?.description ?? ""} ${blurb?.extract ?? ""}`.trim();
-    const score = scoreArticleForClaim(canonical, body, claimText, phrase);
-    const overlap = body ? claimTokenOverlap(claimText, body) : 0;
-    if (score >= MIN_ARTICLE_MATCH_SCORE && (overlap >= 0.06 || body.length >= 100)) {
-      titleResolveCache.set(key, canonical);
-      return canonical;
+  return "";
+}
+function detailTokensForArticle(claimText, _title) {
+  return salienceTokensFromClaim(claimText).filter((token) => token.length > 2);
+}
+async function citationForPage(page, claimText, subject, fetchImpl) {
+  let sentence = citationFromExtract(page.extract, page.title, subject, claimText);
+  const remaining = detailTokensForArticle(claimText, page.title);
+  const tokenHits = (text) => {
+    const hay = normalizeMatchHaystack(text);
+    return remaining.filter((token) => hay.includes(token)).length;
+  };
+  const detailNouns = remaining.filter((token) => !/^(?:19|20)\d{2}$/.test(token));
+  const nounHits = (text) => {
+    const hay = normalizeMatchHaystack(text);
+    return detailNouns.filter((token) => {
+      if (hay.includes(token)) return true;
+      if (token === "tallest" && hay.includes("highest")) return true;
+      if (token === "highest" && hay.includes("tallest")) return true;
+      if (token === "dissolved" && hay.includes("dissolution")) return true;
+      return false;
+    }).length;
+  };
+  const yearCovered = claimYearFitsArticle(claimText, sentence || page.extract) === true || claimYearFitsArticle(claimText, page.extract) == null;
+  const introCoversNouns = detailNouns.length === 0 || nounHits(sentence) >= detailNouns.length;
+  if (!sentence || !introCoversNouns || !yearCovered) {
+    const full = await fetchPagesByTitles([page.title], fetchImpl, false);
+    const fullPage = full.get(page.title.toLowerCase());
+    if (fullPage?.extract) {
+      const better = citationFromExtract(fullPage.extract, page.title, subject, claimText);
+      if (better && (!sentence || nounHits(better) > nounHits(sentence))) {
+        sentence = better;
+      }
     }
   }
-  const linksRes = await wikiFetch(
-    wikiApiUrl({
-      action: "query",
-      titles: canonical,
-      prop: "links",
-      pllimit: "50",
-      plnamespace: "0"
-    }),
-    fetchImpl
-  );
-  let linkPage;
-  if (linksRes.ok) {
-    const linksBody = await linksRes.json();
-    linkPage = Object.values(linksBody.query?.pages ?? {})[0];
+  if (sentence) return sentence;
+  return citationFromExtract(page.extract, page.title, subject, claimText);
+}
+async function resolveSubjectPage(claimText, fetchImpl) {
+  const subject = grammaticalSubjectPhrase(claimText) ?? "";
+  const phrases = subjectLookupPhrases(claimText);
+  if (phrases.length === 0 && !subject) return null;
+  const direct = await fetchPagesByTitles(phrases.slice(0, 12), fetchImpl, true);
+  const subjectPage = subject && (direct.get(subject.toLowerCase()) || direct.get(subject)) || phrases.map((phrase) => direct.get(phrase.toLowerCase())).find(Boolean) || null;
+  const uniqueDirect = [...new Map(
+    [...direct.values()].map((page) => [page.title.toLowerCase(), page])
+  ).values()];
+  if (subjectPage && !subjectPage.disambiguation && canonicalSenseIsStrong(subjectPage, claimText, subject || subjectPage.title)) {
+    return { page: subjectPage, subject: subject || subjectPage.title };
   }
-  const fromLinks = (linkPage?.links ?? []).map((l) => l.title).filter(Boolean);
-  const fromSearch = await searchTitlesForPhrase(phrase.trim(), claimText, fetchImpl);
-  const candidates = [.../* @__PURE__ */ new Set([...fromSearch, ...fromLinks])].slice(0, 24);
-  const picked = await pickBestCandidateTitle(candidates, phrase.trim(), claimText, fetchImpl);
-  const resolved = picked?.title ?? null;
-  titleResolveCache.set(key, resolved);
-  return resolved;
+  const prefixSeed = subject || phrases[0] || "";
+  const rankedTitles = [];
+  const seenTitles = /* @__PURE__ */ new Set();
+  const pushTitle = (title) => {
+    const key = title.trim().toLowerCase();
+    if (!key || seenTitles.has(key)) return;
+    seenTitles.add(key);
+    rankedTitles.push(title.trim());
+  };
+  if (prefixSeed) {
+    for (const title of await prefixSearchTitles(prefixSeed, fetchImpl, 10)) pushTitle(title);
+    for (const title of await searchTitles(`intitle:${prefixSeed}`, fetchImpl, 10)) pushTitle(title);
+  }
+  if (subjectPage?.disambiguation) {
+    const links = await disambiguationLinks(subjectPage.title, fetchImpl);
+    links.sort((a, b) => titleSubjectRank(b, prefixSeed) - titleSubjectRank(a, prefixSeed)).forEach(pushTitle);
+  }
+  for (const page of uniqueDirect) {
+    if (!page.disambiguation) pushTitle(page.title);
+  }
+  let candidates = rankedTitles.slice(0, 20);
+  let fetched = await fetchPagesByTitles(candidates, fetchImpl, true);
+  let pages = [...new Map(
+    [...fetched.values()].map((page) => [page.title.toLowerCase(), page])
+  ).values()].filter((page) => !page.disambiguation && !page.missing);
+  let picked = pickBestPage(
+    pages,
+    claimText,
+    subject || prefixSeed,
+    subjectPage && !subjectPage.disambiguation ? subjectPage.title : void 0
+  );
+  const pickedOverlap = picked ? senseOverlap(picked, claimText, subject || picked.title) : 0;
+  if (!picked || pickedOverlap < 0.15) {
+    const remaining = remainingClaimTokens(claimText, subject).slice(0, 6);
+    const searchQuery = [`"${subject || prefixSeed}"`, ...remaining].filter(Boolean).join(" ");
+    const searched = await searchTitles(searchQuery, fetchImpl, 8);
+    for (const title of searched) {
+      if (!candidates.includes(title)) candidates.push(title);
+    }
+    candidates = candidates.slice(0, 24);
+    fetched = await fetchPagesByTitles(candidates, fetchImpl, true);
+    pages = [...new Map(
+      [...fetched.values()].map((page) => [page.title.toLowerCase(), page])
+    ).values()].filter((page) => !page.disambiguation && !page.missing);
+    picked = pickBestPage(
+      pages,
+      claimText,
+      subject || prefixSeed,
+      subjectPage && !subjectPage.disambiguation ? subjectPage.title : void 0
+    );
+  }
+  if (!picked && subjectPage && !subjectPage.disambiguation) {
+    picked = subjectPage;
+  }
+  if (!picked) return null;
+  return { page: picked, subject: subject || picked.title };
 }
 function wikipediaUrlForTitle(title) {
   return `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
-}
-async function wikipediaHitFromTitle(title, fetchImpl, subjectHint) {
-  const response = await fetchImpl(
-    wikiApiUrl({
-      action: "query",
-      prop: "extracts|pageprops",
-      ppprop: "disambiguation",
-      exintro: "1",
-      explaintext: "1",
-      redirects: "1",
-      titles: title
-    })
-  );
-  if (!response.ok) return null;
-  const body = await response.json();
-  const page = Object.values(body.query?.pages ?? {}).find((p) => p?.title && p.missing === void 0);
-  if (!page?.title) return null;
-  if (page.pageprops?.disambiguation !== void 0) return null;
-  const extract = page.extract?.trim() ?? "";
-  const hint = subjectHint?.trim() || page.title;
-  const sentence = extract ? pickBestCitationSentence(extract, hint) || cleanWikipediaSnippet(extract, hint) : "";
-  const content = sentence || extract;
-  if (!content || !isMeaningfulFactText(content, page.title)) return null;
-  return {
-    title: page.title,
-    url: wikipediaUrlForTitle(page.title),
-    content
-  };
 }
 function mergeSearchHits(primary, extra) {
   const seen = /* @__PURE__ */ new Set();
@@ -1425,56 +1868,38 @@ function mergeSearchHits(primary, extra) {
 function stripHtml(value) {
   return value.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 }
-function wikiApiUrl(params) {
-  const url = new URL("https://en.wikipedia.org/w/api.php");
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-  url.searchParams.set("format", "json");
-  url.searchParams.set("origin", "*");
-  return url.toString();
-}
 async function enrichHitsWithExtracts(hits, fetchImpl, subjectHint, claimText) {
   const titled = hits.filter((hit) => hit.title?.trim());
   if (titled.length === 0) return hits;
-  const titles = titled.map((hit) => hit.title.trim()).slice(0, 5);
-  const response = await fetchImpl(
-    wikiApiUrl({
-      action: "query",
-      prop: "extracts",
-      exintro: "1",
-      explaintext: "1",
-      redirects: "1",
-      titles: titles.join("|")
-    })
-  );
-  if (!response.ok) return hits;
-  const body = await response.json();
-  const pages = body.query?.pages ?? {};
-  const extractByTitle = /* @__PURE__ */ new Map();
-  for (const page of Object.values(pages)) {
-    const title = page?.title?.trim();
-    const extract = page?.extract?.trim();
-    if (title && extract) extractByTitle.set(title.toLowerCase(), extract);
-  }
+  const titles = titled.map((hit) => hit.title.trim()).slice(0, 8);
+  const pages = await fetchPagesByTitles(titles, fetchImpl, true);
   return hits.map((hit) => {
     const title = hit.title?.trim();
     if (!title) return hit;
-    const extract = extractByTitle.get(title.toLowerCase());
+    const page = pages.get(title.toLowerCase());
+    const extract = page?.extract;
     if (!extract || !isMeaningfulFactText(extract, title)) return hit;
     const hint = subjectHint ?? title;
     const sentence = pickBestCitationSentence(extract, hint, claimText) || cleanWikipediaSnippet(extract, hint);
     if (!sentence || !isMeaningfulFactText(sentence, title)) return hit;
-    return { ...hit, content: sentence };
+    return { ...hit, content: sentence, title: page?.title ?? title };
   });
 }
-async function wikiFetch(url, fetchImpl, attempt = 0) {
-  const response = await fetchImpl(url);
-  if (response.status === 429 && attempt < 3) {
-    await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
-    return wikiFetch(url, fetchImpl, attempt + 1);
-  }
-  return response;
+async function citeWikipediaClaim(claimText, fetchImpl) {
+  const resolved = await resolveSubjectPage(claimText, fetchImpl);
+  if (!resolved) return null;
+  const text = await citationForPage(
+    resolved.page,
+    claimText,
+    resolved.subject,
+    fetchImpl
+  );
+  if (!text || !isMeaningfulFactText(text, resolved.page.title)) return null;
+  return {
+    text,
+    sourceUrl: wikipediaUrlForTitle(resolved.page.title),
+    sourceTitle: resolved.page.title
+  };
 }
 var WikipediaSearchProvider = class {
   constructor(fetchImpl = fetch) {
@@ -1483,18 +1908,14 @@ var WikipediaSearchProvider = class {
   fetchImpl;
   id = "wikipedia";
   async search(query, maxResults) {
-    const url = new URL("https://en.wikipedia.org/w/api.php");
-    url.searchParams.set("action", "query");
-    url.searchParams.set("list", "search");
-    url.searchParams.set("srsearch", query.slice(0, 300));
-    url.searchParams.set("srlimit", String(Math.min(Math.max(maxResults, 1), 20)));
-    url.searchParams.set("srprop", "snippet");
-    url.searchParams.set("format", "json");
-    url.searchParams.set("origin", "*");
-    url.searchParams.set("utf8", "1");
-    const response = await wikiFetch(url.toString(), this.fetchImpl);
-    if (!response.ok) throw new Error(`Wikipedia search failed: HTTP ${response.status}`);
-    const body = await response.json();
+    const url = wikiApiUrl({
+      action: "query",
+      list: "search",
+      srsearch: query.slice(0, 300),
+      srlimit: String(Math.min(Math.max(maxResults, 1), 20)),
+      srprop: "snippet"
+    });
+    const body = await wikiJson(url, this.fetchImpl);
     return (body.query?.search ?? []).filter((row) => row.title).map((row) => {
       const title = row.title.replace(/ /g, "_");
       return {
@@ -1965,6 +2386,8 @@ function isGenericGeoEntity2(phrase) {
   return norm === "united states" || norm === "u.s." || norm === "u.s" || norm === "united kingdom";
 }
 function primaryResearchEntity(claimText) {
+  const grammatical = grammaticalSubjectPhrase(claimText);
+  if (grammatical) return grammatical;
   const base = stripCuriosityPrefix(claimText);
   const entities = claimSubjectPhrases(base);
   const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
@@ -2023,7 +2446,7 @@ function factTextFromHit(hit) {
   const clipped = content.slice(0, SNIPPET_MAX);
   const lastEnd = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("! "), clipped.lastIndexOf("? "));
   if (lastEnd > 80) return `${clipped.slice(0, lastEnd + 1).trim()}`;
-  return `${clipped.trim()}\u2026`;
+  return content;
 }
 function hitsToFacts(hits, maxFacts) {
   const seen = /* @__PURE__ */ new Set();
@@ -2097,63 +2520,50 @@ var WebResearcher = class {
     }
     try {
       const primaryEntity = primaryResearchEntity(claim.text);
-      const fetchImpl = this.options.provider instanceof WikipediaSearchProvider ? this.options.provider.fetchImpl : fetch;
-      let hits = [];
-      if (this.options.provider.id === "wikipedia" && primaryEntity) {
-        const resolved = await resolveWikipediaTitle(primaryEntity, claim.text, fetchImpl);
-        if (resolved) {
-          const direct = await wikipediaHitFromTitle(resolved, fetchImpl, primaryEntity);
-          if (direct) hits.push(direct);
-        }
-      }
-      const searchLimit = this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
-      const searched = await this.options.provider.search(query, searchLimit);
-      hits = mergeSearchHits(hits, searched);
-      if (hits.length === 0 && primaryEntity) {
-        hits = mergeSearchHits(
-          hits,
-          await this.options.provider.search(`"${primaryEntity}"`, searchLimit)
-        );
-      }
-      let candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
-      if (candidateHits.length === 0 && primaryEntity && this.options.provider.id === "wikipedia") {
-        hits = mergeSearchHits(
-          hits,
-          await this.options.provider.search(`"${primaryEntity}"`, searchLimit)
-        );
-        candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
-      }
-      if (this.options.provider.id === "wikipedia" && candidateHits.length > 0) {
-        candidateHits = await enrichHitsWithExtracts(
-          candidateHits.slice(0, Math.min(4, candidateHits.length)),
-          fetchImpl,
-          primaryEntity,
-          claim.text
-        );
-      }
-      let relevant = pickBestCitableHit(candidateHits, claim.text);
+      const fetchImpl = fetchImplFromProvider(this.options.provider);
       const factCap = this.options.provider.id === "wikipedia" ? Math.min(maxFacts, 1) : maxFacts;
-      if (primaryEntity && relevant.length > 0) {
-        const top = relevant[0];
-        const articleScore = scoreArticleForClaim(
-          top.title ?? "",
-          top.content ?? "",
-          claim.text,
-          primaryEntity
-        );
-        if (articleScore < MIN_ARTICLE_MATCH_SCORE) {
-          relevant = [];
+      if (this.options.provider.id === "wikipedia") {
+        const cited = await citeWikipediaClaim(claim.text, fetchImpl);
+        if (cited) {
+          facts = [
+            {
+              text: cited.text,
+              sourceUrl: cited.sourceUrl,
+              sourceTitle: cited.sourceTitle
+            }
+          ];
         }
       }
-      facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
-      if (this.options.provider.id === "wikipedia" && primaryEntity) {
-        facts = facts.filter((fact) => {
-          const title = fact.sourceTitle ?? "";
-          const articleScore = scoreArticleForClaim(title, fact.text, claim.text, primaryEntity);
-          return sentenceSupportedByClaim(fact.text, claim.text, articleScore);
-        });
+      if (facts.length === 0) {
+        const searchLimit = this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
+        let hits = await this.options.provider.search(query, searchLimit);
+        if (hits.length === 0 && primaryEntity) {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit)
+          );
+        }
+        let candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        if (candidateHits.length === 0 && primaryEntity && this.options.provider.id === "wikipedia") {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit)
+          );
+          candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        }
+        if (this.options.provider.id === "wikipedia" && candidateHits.length > 0) {
+          candidateHits = await enrichHitsWithExtracts(
+            candidateHits.slice(0, Math.min(4, candidateHits.length)),
+            fetchImpl,
+            primaryEntity,
+            claim.text
+          );
+        }
+        const relevant = pickBestCitableHit(candidateHits, claim.text);
+        facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
       }
-    } catch {
+    } catch (error) {
+      if (isWikipediaRateLimitError(error)) throw error;
       facts = [];
     }
     this.cache[key] = facts;

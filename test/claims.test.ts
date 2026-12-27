@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { runReplay } from "../harness/replay.js";
 import { ClaimIndex, classifyClaim, rewriteQuestionToClaim } from "../pipeline/claims.js";
-import { extractEntityPhrases } from "../pipeline/entities.js";
+import { extractEntityPhrases, grammaticalSubjectPhrase } from "../pipeline/entities.js";
 import { HeuristicClaimExtractor } from "../pipeline/stages.js";
 import { assemblyAiToSegments, deepgramToSegments } from "../pipeline/cloud.js";
 import { digitizeNumbers, hasNumber } from "../pipeline/numbers.js";
@@ -128,6 +128,16 @@ test("rewriteQuestionToClaim turns checkable questions into declaratives", () =>
 test("extractEntityPhrases prefers Lake Ontario over loose tokens", () => {
   const phrases = extractEntityPhrases("Lake Ontario is a tiny lake near Toronto.");
   assert.ok(phrases.some((p) => /lake ontario/i.test(p)));
+});
+
+test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => {
+  assert.equal(grammaticalSubjectPhrase("marie curie won two nobel prizes."), "marie curie");
+  assert.equal(
+    grammaticalSubjectPhrase("The federal budget deficit was over $300,000,000,000."),
+    "federal budget deficit",
+  );
+  assert.equal(grammaticalSubjectPhrase("coffee contains caffeine."), "coffee");
+  assert.equal(grammaticalSubjectPhrase("Insulin is used to treat diabetes."), "Insulin");
 });
 
 test("extractor marks derivedFromQuestion and resolves they", async () => {

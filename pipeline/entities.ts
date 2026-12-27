@@ -235,6 +235,66 @@ function isPlausibleSubjectPhrase(phrase: string): boolean {
   return true;
 }
 
+const SUBJECT_VERB =
+  /\b(?:is|are|was|were|am|been|being|has|have|had|does|do|did|won|win|wins|became|become|becomes|contains|contain|contained|released|releases|release|played|plays|play|painted|paints|paint|flows|flow|flowed|ran|run|runs|dissolved|dissolves|dissolve|used|uses|known|made|make|makes|served|serve|serves|founded|wrote|write|writes|built|build|builds|created|create|creates|invented|discovered|led|leads|ruled|died|lived|lives|moved|joined|started|began|ended|signed|passed|elected|named|called|located|lies|stands|covers|includes|belongs|orbits|converted|convert|converts)\b/i;
+
+function stripClaimLead(claimText: string): string {
+  return claimText
+    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "")
+    .replace(/[.?!]["')\]]?\s*$/u, "")
+    .trim();
+}
+
+function titleCasePhrase(phrase: string): string {
+  return phrase.replace(/\S+/g, (word) =>
+    word.length === 0 ? word : `${word[0]!.toUpperCase()}${word.slice(1)}`,
+  );
+}
+
+/**
+ * Grammatical subject of a spoken claim, including lowercase transcription
+ * and common-noun subjects ("the federal budget deficit was...").
+ */
+export function grammaticalSubjectPhrase(claimText: string): string | undefined {
+  const base = stripClaimLead(claimText);
+  if (!base) return undefined;
+  const verb = SUBJECT_VERB.exec(base);
+  let nounPhrase = (verb ? base.slice(0, verb.index) : base).trim();
+  nounPhrase = nounPhrase.replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
+  if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
+  if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
+  return nounPhrase;
+}
+
+/** Title-lookup candidates: subject first, then shorter prefixes and other noun phrases. */
+export function subjectLookupPhrases(claimText: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (raw: string | undefined) => {
+    const phrase = (raw ?? "").replace(/\s+/g, " ").trim();
+    if (phrase.length < 2) return;
+    const key = phrase.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(phrase);
+    const titled = titleCasePhrase(phrase);
+    if (!seen.has(titled.toLowerCase())) {
+      seen.add(titled.toLowerCase());
+      out.push(titled);
+    }
+  };
+  const subject = grammaticalSubjectPhrase(claimText);
+  add(subject);
+  if (subject) {
+    const words = subject.split(/\s+/).filter(Boolean);
+    for (let n = words.length - 1; n >= 2; n -= 1) add(words.slice(0, n).join(" "));
+  }
+  // Capitalized names/places help with questions rewritten into claims.
+  // Skip lowercase n-grams such as "popular programming language".
+  for (const phrase of extractEntityPhrases(stripClaimLead(claimText))) add(phrase);
+  return out;
+}
+
 /** Entity phrases for relevance, including spoken subjects missed by capitalization. */
 export function claimSubjectPhrases(claimText: string): string[] {
   const base = claimText

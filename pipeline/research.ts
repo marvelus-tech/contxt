@@ -1,6 +1,6 @@
 import { matchTokens } from "./claims.js";
 import { digitizeNumbers } from "./numbers.js";
-import { claimSubjectPhrases, extractEntityPhrases } from "./entities.js";
+import { claimSubjectPhrases, grammaticalSubjectPhrase } from "./entities.js";
 import { filterRelevantHits, pickBestCitableHit, pickRelevantHits } from "./relevance.js";
 import {
   cleanWikipediaSnippet,
@@ -8,18 +8,14 @@ import {
   isSnippetFragment,
 } from "./snippets.js";
 import {
-  MIN_ARTICLE_MATCH_SCORE,
-  scoreArticleForClaim,
-} from "./article-match.js";
-import {
+  citeWikipediaClaim,
   enrichHitsWithExtracts,
+  fetchImplFromProvider,
+  isWikipediaRateLimitError,
   mergeSearchHits,
-  resolveWikipediaTitle,
-  wikipediaHitFromTitle,
   WikipediaSearchProvider,
 } from "./wikipedia.js";
 import { isCitedFact } from "./stages.js";
-import { sentenceSupportedByClaim } from "./snippets.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
 export {
@@ -141,6 +137,8 @@ function isGenericGeoEntity(phrase: string): boolean {
 
 /** Person or place anchor for Wikipedia search (skips bare country names). */
 export function primaryResearchEntity(claimText: string): string | undefined {
+  const grammatical = grammaticalSubjectPhrase(claimText);
+  if (grammatical) return grammatical;
   const base = stripCuriosityPrefix(claimText);
   const entities = claimSubjectPhrases(base);
   const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
@@ -233,7 +231,8 @@ function factTextFromHit(hit: SearchHit): string {
   const clipped = content.slice(0, SNIPPET_MAX);
   const lastEnd = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("! "), clipped.lastIndexOf("? "));
   if (lastEnd > 80) return `${clipped.slice(0, lastEnd + 1).trim()}`;
-  return `${clipped.trim()}…`;
+  // Never emit an ellipsis fragment; keep the complete sentence.
+  return content;
 }
 
 export function hitsToFacts(hits: SearchHit[], maxFacts: number): Fact[] {
@@ -363,74 +362,58 @@ export class WebResearcher implements Researcher {
     }
     try {
       const primaryEntity = primaryResearchEntity(claim.text);
-      const fetchImpl =
-        this.options.provider instanceof WikipediaSearchProvider
-          ? this.options.provider.fetchImpl
-          : fetch;
-      let hits: SearchHit[] = [];
-      if (this.options.provider.id === "wikipedia" && primaryEntity) {
-        const resolved = await resolveWikipediaTitle(primaryEntity, claim.text, fetchImpl);
-        if (resolved) {
-          const direct = await wikipediaHitFromTitle(resolved, fetchImpl, primaryEntity);
-          if (direct) hits.push(direct);
-        }
-      }
-      const searchLimit =
-        this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
-      const searched = await this.options.provider.search(query, searchLimit);
-      hits = mergeSearchHits(hits, searched);
-      if (hits.length === 0 && primaryEntity) {
-        hits = mergeSearchHits(
-          hits,
-          await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
-        );
-      }
-      let candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
-      if (
-        candidateHits.length === 0 &&
-        primaryEntity &&
-        this.options.provider.id === "wikipedia"
-      ) {
-        hits = mergeSearchHits(
-          hits,
-          await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
-        );
-        candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
-      }
-      if (this.options.provider.id === "wikipedia" && candidateHits.length > 0) {
-        candidateHits = await enrichHitsWithExtracts(
-          candidateHits.slice(0, Math.min(4, candidateHits.length)),
-          fetchImpl,
-          primaryEntity,
-          claim.text,
-        );
-      }
-      let relevant = pickBestCitableHit(candidateHits, claim.text);
+      const fetchImpl = fetchImplFromProvider(this.options.provider);
       const factCap =
         this.options.provider.id === "wikipedia"
           ? Math.min(maxFacts, 1)
           : maxFacts;
-      if (primaryEntity && relevant.length > 0) {
-        const top = relevant[0]!;
-        const articleScore = scoreArticleForClaim(
-          top.title ?? "",
-          top.content ?? "",
-          claim.text,
-          primaryEntity,
-        );
-        if (articleScore < MIN_ARTICLE_MATCH_SCORE) {
-          relevant = [];
+      if (this.options.provider.id === "wikipedia") {
+        const cited = await citeWikipediaClaim(claim.text, fetchImpl);
+        if (cited) {
+          facts = [
+            {
+              text: cited.text,
+              sourceUrl: cited.sourceUrl,
+              sourceTitle: cited.sourceTitle,
+            },
+          ];
         }
       }
-      facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
-      if (this.options.provider.id === "wikipedia" && primaryEntity) {
-        facts = facts.filter((fact) => {
-          const title = fact.sourceTitle ?? "";
-          const articleScore = scoreArticleForClaim(title, fact.text, claim.text, primaryEntity);
-          return sentenceSupportedByClaim(fact.text, claim.text, articleScore);
-        });
+      if (facts.length === 0) {
+        const searchLimit =
+          this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
+        let hits = await this.options.provider.search(query, searchLimit);
+        if (hits.length === 0 && primaryEntity) {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+          );
+        }
+        let candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        if (
+          candidateHits.length === 0 &&
+          primaryEntity &&
+          this.options.provider.id === "wikipedia"
+        ) {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+          );
+          candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        }
+        if (this.options.provider.id === "wikipedia" && candidateHits.length > 0) {
+          candidateHits = await enrichHitsWithExtracts(
+            candidateHits.slice(0, Math.min(4, candidateHits.length)),
+            fetchImpl,
+            primaryEntity,
+            claim.text,
+          );
+        }
+        const relevant = pickBestCitableHit(candidateHits, claim.text);
+        facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
       }
-    } catch {
+    } catch (error) {
+      if (isWikipediaRateLimitError(error)) throw error;
       facts = [];
     }
     this.cache[key] = facts;

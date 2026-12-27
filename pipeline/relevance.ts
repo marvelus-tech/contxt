@@ -370,7 +370,10 @@ export function scoreHitRelevance(
       articleScore += 32;
     }
   }
-  if (articleScore < MIN_ARTICLE_MATCH_SCORE) return 0;
+  // Keep a title-matching main article even when the snippet omits claim years.
+  if (articleScore < MIN_ARTICLE_MATCH_SCORE && !hitTitleMatchesSubject(hit, claimText, entities)) {
+    return 0;
+  }
 
   const anchors = anchorTokensForRelevance(claimText, discourse);
   if (anchors.length === 0) return articleScore / 100;
