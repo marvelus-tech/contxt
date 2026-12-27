@@ -33,16 +33,6 @@ function wikiApiUrl(params: Record<string, string>): string {
   return url.toString();
 }
 
-function commonsApiUrl(params: Record<string, string>): string {
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-  url.searchParams.set("format", "json");
-  url.searchParams.set("origin", "*");
-  return url.toString();
-}
-
 type ThumbPayload = {
   source?: string;
   width?: number;
@@ -81,56 +71,6 @@ async function fetchWikiPageThumb(
   };
 }
 
-async function fetchCommonsThumb(
-  searchTitle: string,
-  fetchImpl: FetchLike,
-  signal?: AbortSignal,
-): Promise<TopicImageResult | null> {
-  const searchResponse = await fetchImpl(
-    commonsApiUrl({
-      action: "query",
-      generator: "search",
-      gsrsearch: searchTitle,
-      gsrlimit: "1",
-      gsrnamespace: "6",
-      prop: "imageinfo",
-      iiprop: "url|extmetadata",
-      iiurlwidth: "640",
-    }),
-    { signal },
-  );
-  if (!searchResponse.ok) return null;
-  const body = (await searchResponse.json()) as {
-    query?: {
-      pages?: Record<
-        string,
-        {
-          title?: string;
-          imageinfo?: Array<{
-            thumburl?: string;
-            thumbwidth?: number;
-            thumbheight?: number;
-            extmetadata?: { Artist?: { value?: string }; Credit?: { value?: string } };
-          }>;
-        }
-      >;
-    };
-  };
-  const page = Object.values(body.query?.pages ?? {})[0];
-  const info = page?.imageinfo?.[0];
-  if (!info?.thumburl) return null;
-  const artist = info.extmetadata?.Artist?.value?.replace(/<[^>]+>/g, "").trim();
-  const credit = info.extmetadata?.Credit?.value?.replace(/<[^>]+>/g, "").trim();
-  const creditLine = [artist, credit].filter(Boolean).join(" · ") || `Wikimedia Commons: ${page?.title ?? searchTitle}`;
-  return {
-    heroImageUrl: info.thumburl,
-    heroImageAlt: page?.title?.replace(/^File:/, "") ?? searchTitle,
-    heroImageCredit: creditLine.slice(0, 120),
-    thumbWidth: info.thumbwidth,
-    thumbHeight: info.thumbheight,
-  };
-}
-
 export interface ResolveTopicImageOptions {
   fetchImpl?: FetchLike;
   signal?: AbortSignal;
@@ -148,12 +88,6 @@ export async function resolveTopicImage(
 ): Promise<TopicImageResult | null> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const title = wikipediaTitleFromSourceUrl(sourceUrl);
-  if (title) {
-    const wiki = await fetchWikiPageThumb(title, fetchImpl, options.signal);
-    if (wiki?.heroImageUrl) return wiki;
-  }
-  if (options.skipCommonsFallback) return null;
-  const fallbackQuery = options.topicTitle?.trim() || title;
-  if (!fallbackQuery) return null;
-  return fetchCommonsThumb(fallbackQuery, fetchImpl, options.signal);
+  if (!title) return null;
+  return fetchWikiPageThumb(title, fetchImpl, options.signal);
 }

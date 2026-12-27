@@ -3,22 +3,35 @@
   --record-primary: #1d4ed8;
   --record-source: #0d7c7c;
   --record-card: #ffffff;
-  --record-dock-clearance: calc(8.5rem + env(safe-area-inset-bottom, 0px));
-  --record-dock-clearance-live: calc(10.5rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance: 0px;
+  --record-dock-clearance-live: 0px;
+  --record-dock-h: 0px;
   background: var(--record-bg);
   color: var(--ink);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.record-shell:has(.record-dock:not(.is-post-session)) {
+  --record-dock-h: 4.25rem;
+}
+
+.record-shell:has(.record-dock.is-capturing:not(.is-post-session)) {
+  --record-dock-h: 8.75rem;
 }
 
 .record-shell .cntxt-main.record-layout {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-bottom: var(--record-dock-clearance);
+  overflow: visible;
+  padding-bottom: 0;
 }
 
 .record-layout.is-capturing {
-  padding-bottom: var(--record-dock-clearance-live) !important;
+  padding-bottom: 0 !important;
 }
 
 .record-shell .cntxt-top__nav .cntxt-link {
@@ -31,7 +44,7 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   padding: 0.35rem var(--cntxt-gutter) 0.75rem;
   max-width: var(--cntxt-content-max);
@@ -40,45 +53,57 @@
   box-sizing: border-box;
 }
 
+.record-main {
+  order: 1;
+}
+
+.record-transcript-panel {
+  order: 2;
+}
+
+.record-dock {
+  order: 3;
+  flex-shrink: 0;
+}
+
+@media (max-width: 899px) {
+  .record-main,
+  .record-transcript-panel {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
+
 @media (min-width: 900px) {
   .record-body {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.7fr);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) min(22rem, 38%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main transcript"
+      "dock dock";
+    align-items: stretch;
     gap: 1.25rem;
-  }
-
-  .record-layout.is-post-session .record-body {
-    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.7fr);
-  }
-
-  .record-layout.is-post-session .record-main {
-    display: contents;
-  }
-
-  .record-layout.is-post-session .workspace {
-    grid-column: 1;
-  }
-
-  .record-layout.is-post-session .record-transcript-panel {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .record-layout.is-post-session .session-actions {
-    grid-column: 1 / -1;
+    align-items: start;
   }
 
   .record-main {
-    flex: 1 1 58%;
+    grid-area: main;
     min-width: 0;
+    overflow: visible;
   }
 
   .record-transcript-panel {
-    flex: 0 0 min(22rem, 38%);
-    max-height: calc(100vh - var(--cntxt-top-h) - var(--record-dock-clearance-live) - 5rem);
-    position: sticky;
-    top: calc(var(--cntxt-top-h) + 0.5rem);
+    grid-area: transcript;
+    min-height: 0;
+    max-height: none;
+    position: relative;
+    top: auto;
+    overflow: visible;
+  }
+
+  .record-dock {
+    grid-area: dock;
   }
 }
 
@@ -182,8 +207,8 @@
 @media (max-width: 720px) {
   .record-shell {
     --cntxt-gutter: 1.25rem;
-    --record-dock-clearance: calc(11.5rem + env(safe-area-inset-bottom, 0px));
-    --record-dock-clearance-live: calc(12.5rem + env(safe-area-inset-bottom, 0px));
+    --record-dock-clearance: 0px;
+    --record-dock-clearance-live: 0px;
   }
   .record-layout .page-head,
   .record-layout .session-head--slim,
@@ -389,7 +414,7 @@
 .record-layout .moments-panel {
   display: none;
   position: fixed;
-  inset: auto 0 var(--record-dock-clearance, calc(11.5rem + env(safe-area-inset-bottom, 0px))) 0;
+  inset: auto 0 calc(8rem + env(safe-area-inset-bottom, 0px)) 0;
   z-index: 15;
   max-height: min(48vh, 24rem);
   border-left: none;
@@ -409,19 +434,18 @@
 }
 
 @media (max-width: 899px) {
-  .record-layout.is-capturing .cntxt-main.record-layout {
-    padding-bottom: calc(var(--record-dock-clearance-live) + 1.25rem);
-  }
-
   .record-layout.is-capturing .record-transcript-panel {
     position: relative;
     z-index: 4;
     margin-bottom: 0.75rem;
+    max-height: none;
+    overflow: visible;
   }
+}
 
-  .record-layout.is-capturing .record-dock {
-    z-index: 20;
-  }
+.record-layout.is-capturing .record-transcript-panel {
+  max-height: none;
+  overflow: visible;
 }
 
 @media (min-width: 821px) {
@@ -742,15 +766,16 @@
 }
 
 .record-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: static;
+  flex: 0 0 auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
   z-index: 30;
   margin: 0;
-  padding: 0.55rem var(--cntxt-gutter) calc(0.7rem + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--raised) 90%, transparent);
-  backdrop-filter: blur(16px);
+  width: 100%;
+  padding: 0.45rem var(--cntxt-gutter) calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
   border-top: 1px solid var(--line);
   box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.28);
 }

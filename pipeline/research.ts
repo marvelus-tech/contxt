@@ -1,4 +1,5 @@
 import { matchTokens } from "./claims.js";
+import { digitizeNumbers } from "./numbers.js";
 import { extractEntityPhrases } from "./entities.js";
 import { filterRelevantHits, pickRelevantHits } from "./relevance.js";
 import {
@@ -6,7 +7,13 @@ import {
   isMeaningfulFactText,
   isSnippetFragment,
 } from "./snippets.js";
-import { enrichHitsWithExtracts, WikipediaSearchProvider } from "./wikipedia.js";
+import {
+  enrichHitsWithExtracts,
+  mergeSearchHits,
+  resolveWikipediaTitle,
+  wikipediaHitFromTitle,
+  WikipediaSearchProvider,
+} from "./wikipedia.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
@@ -96,6 +103,23 @@ function meaningfulTokenCount(tokens: string[]): number {
   return tokens.filter((t) => t.length > 2).length;
 }
 
+const NON_PERSON_PHRASE_TAIL =
+  /(?:prizes|award|awards|treaty|budget|deficit|ocean|reef|tower|barrier|states|kingdom|union)$/i;
+
+function looksLikePersonName(phrase: string, claimText: string): boolean {
+  const parts = phrase.replace(/^The\s+/i, "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return false;
+  const last = parts.at(-1) ?? "";
+  if (NON_PERSON_PHRASE_TAIL.test(last)) return false;
+  if (/\bspiders?\b/i.test(claimText) && /\bwidow\b/i.test(phrase)) return false;
+  return parts.every((part) => /^[A-Z][\p{L}'-]/u.test(part));
+}
+
+function entityOrderInClaim(phrase: string, claimText: string): number {
+  const idx = claimText.toLowerCase().indexOf(phrase.toLowerCase());
+  return idx < 0 ? 9999 : idx;
+}
+
 function isGenericGeoEntity(phrase: string): boolean {
   const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
   return (
@@ -109,19 +133,36 @@ function isGenericGeoEntity(phrase: string): boolean {
 /** Person or place anchor for Wikipedia search (skips bare country names). */
 export function primaryResearchEntity(claimText: string): string | undefined {
   const base = stripCuriosityPrefix(claimText);
+  const spiderMatch = base.match(/\b(black widow)(?:\s+spiders?)?\b/i);
+  if (spiderMatch) {
+    return "Black Widow";
+  }
   const entities = extractEntityPhrases(base);
   const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  const byClaimOrder = [...strippedEntities].sort(
+    (a, b) => entityOrderInClaim(a, base) - entityOrderInClaim(b, base),
+  );
+  const landmark = byClaimOrder.find((p) =>
+    /\b(?:tower|reef|bridge|monument|pyramid|statue|cathedral|palace)\b/i.test(p),
+  );
+  if (landmark) return landmark;
   return (
-    strippedEntities.find(
+    byClaimOrder.find(
+      (p) =>
+        looksLikePersonName(p, base) &&
+        !isGenericGeoEntity(p) &&
+        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base),
+    ) ??
+    byClaimOrder.find((p) => looksLikePersonName(p, base) && !isGenericGeoEntity(p)) ??
+    byClaimOrder.find(
       (p) =>
         p.split(/\s+/).length >= 2 &&
         !isGenericGeoEntity(p) &&
-        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
-        /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
+        !/^(?:Paris|London|Berlin|Rome|Tokyo)$/i.test(p.replace(/^The\s+/i, "")),
     ) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeoEntity(p)) ??
+    byClaimOrder.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeoEntity(p)) ??
     entities.find((p) => /^Lake\s/i.test(p)) ??
-    strippedEntities[0] ??
+    byClaimOrder.find((p) => !isGenericGeoEntity(p.replace(/^The\s+/i, ""))) ??
     entities[0]
   );
 }
@@ -132,7 +173,7 @@ export function buildIntentQuery(
   topic: Topic,
   context?: ResearchContext,
 ): string | null {
-  const base = stripCuriosityPrefix(claim.text);
+  const base = digitizeNumbers(stripCuriosityPrefix(claim.text));
   let claimTokens = researchTokensFromText(base);
   if (context?.discourse?.primaryAnchor) {
     const anchor = context.discourse.primaryAnchor;
@@ -141,16 +182,15 @@ export function buildIntentQuery(
     }
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
-  const primaryEntity = primaryResearchEntity(base);
-  if (/\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
-    const year = claimTokens.find((t) => /^19\d{2}$/.test(t)) ?? "1992";
-    return `"George H. W. Bush" president ${year}`.trim();
-  }
-  if (/\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
-    return '"Ross Perot" 1992 presidential election independent';
-  }
-  if (/\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
-    return '"Dissolution of the Soviet Union" 1991';
+  let primaryEntity = primaryResearchEntity(base);
+  const topicTitle = topic.title.trim();
+  if (
+    primaryEntity &&
+    primaryEntity.split(/\s+/).length === 1 &&
+    topicTitle.split(/\s+/).length >= 2 &&
+    base.toLowerCase().includes(topicTitle.toLowerCase())
+  ) {
+    primaryEntity = topicTitle;
   }
   const lead = primaryEntity ? `"${primaryEntity}"` : "";
   const tailTokens = claimTokens.filter((t) => {
@@ -179,10 +219,11 @@ function factTextFromHit(hit: SearchHit): string {
   let content = cleanWikipediaSnippet((hit.content ?? "").trim(), hit.title ?? "");
   if (content && isSnippetFragment(content)) content = "";
   if (!content || !isMeaningfulFactText(content, title)) return "";
-  const primary = content;
-  return primary.length > SNIPPET_MAX
-    ? `${primary.slice(0, SNIPPET_MAX - 1)}…`
-    : primary;
+  if (content.length <= SNIPPET_MAX) return content;
+  const clipped = content.slice(0, SNIPPET_MAX);
+  const lastEnd = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("! "), clipped.lastIndexOf("? "));
+  if (lastEnd > 80) return `${clipped.slice(0, lastEnd + 1).trim()}`;
+  return `${clipped.trim()}…`;
 }
 
 export function hitsToFacts(hits: SearchHit[], maxFacts: number): Fact[] {
@@ -312,9 +353,27 @@ export class WebResearcher implements Researcher {
     }
     try {
       const primaryEntity = primaryResearchEntity(claim.text);
-      let hits = await this.options.provider.search(query, maxFacts * 2);
+      const fetchImpl =
+        this.options.provider instanceof WikipediaSearchProvider
+          ? this.options.provider.fetchImpl
+          : fetch;
+      let hits: SearchHit[] = [];
+      if (this.options.provider.id === "wikipedia" && primaryEntity) {
+        const resolved = await resolveWikipediaTitle(primaryEntity, claim.text, fetchImpl);
+        if (resolved) {
+          const direct = await wikipediaHitFromTitle(resolved, fetchImpl, primaryEntity);
+          if (direct) hits.push(direct);
+        }
+      }
+      const searchLimit =
+        this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
+      const searched = await this.options.provider.search(query, searchLimit);
+      hits = mergeSearchHits(hits, searched);
       if (hits.length === 0 && primaryEntity) {
-        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
+        hits = mergeSearchHits(
+          hits,
+          await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+        );
       }
       let relevant = pickRelevantHits(hits, claim.text, context?.discourse);
       if (
@@ -322,17 +381,18 @@ export class WebResearcher implements Researcher {
         primaryEntity &&
         this.options.provider.id === "wikipedia"
       ) {
-        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
+        hits = mergeSearchHits(
+          hits,
+          await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+        );
         relevant = pickRelevantHits(hits, claim.text, context?.discourse);
       }
       if (this.options.provider.id === "wikipedia" && relevant.length > 0) {
-        const fetchImpl =
-          this.options.provider instanceof WikipediaSearchProvider
-            ? this.options.provider.fetchImpl
-            : fetch;
         relevant = await enrichHitsWithExtracts(
           relevant.slice(0, Math.min(maxFacts, 2)),
           fetchImpl,
+          primaryEntity,
+          claim.text,
         );
       }
       const factCap =

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WikipediaSearchProvider, enrichHitsWithExtracts } from "../pipeline/wikipedia.js";
-import { buildIntentQuery, hitsToFacts } from "../pipeline/research.js";
-import { pickRelevantHits } from "../pipeline/relevance.js";
+import { WikipediaSearchProvider } from "../pipeline/wikipedia.js";
+import { WebResearcher } from "../pipeline/research.js";
 import { normalizeClaim } from "../pipeline/stages.js";
 import { isMeaningfulFactText } from "../pipeline/snippets.js";
 import type { Claim, Topic } from "../pipeline/types.js";
@@ -41,21 +40,14 @@ test(
   "live Wikipedia returns meaningful facts for demo and everyday claims",
   { skip: !LIVE },
   async () => {
-    const wp = new WikipediaSearchProvider();
+    const researcher = new WebResearcher({
+      provider: new WikipediaSearchProvider(),
+      maxFacts: 1,
+    });
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     for (const text of [...DEMO_LINES, ...EVERYDAY_LINES]) {
-      await delay(350);
-      const q = buildIntentQuery(claim(text), topic());
-      assert.ok(q, `no query for: ${text}`);
-      let hits = await wp.search(q!, 5);
-      let relevant = pickRelevantHits(hits, text);
-      if (relevant.length === 0 && text.includes("George Bush")) {
-        hits = await wp.search('"George H. W. Bush" president 1992', 5);
-        relevant = pickRelevantHits(hits, text);
-      }
-      assert.ok(relevant.length >= 1, `no relevant hit for: ${text} (query ${q})`);
-      const enriched = await enrichHitsWithExtracts(relevant.slice(0, 1), fetch);
-      const facts = hitsToFacts(enriched, 1);
+      await delay(800);
+      const facts = await researcher.research(claim(text), topic());
       assert.ok(facts[0]?.text, `no fact for: ${text}`);
       assert.ok(
         isMeaningfulFactText(facts[0]!.text, facts[0]!.sourceTitle),

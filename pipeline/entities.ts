@@ -47,6 +47,19 @@ export function extractEntityPhrases(text: string): string[] {
   return out;
 }
 
+/** Entity phrases for relevance, including spoken subjects missed by capitalization. */
+export function claimSubjectPhrases(claimText: string): string[] {
+  const base = claimText
+    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "")
+    .replace(/\?["')\]]?\s*$/i, "")
+    .trim();
+  const phrases = extractEntityPhrases(base);
+  if (/\b(black widow)(?:\s+spiders?)?\b/i.test(base)) {
+    if (!phrases.some((p) => /black widow/i.test(p))) phrases.unshift("Black Widow");
+  }
+  return phrases;
+}
+
 export function entityPhrasesToTokens(phrases: string[]): string[] {
   const tokens = new Set<string>();
   for (const phrase of phrases) {

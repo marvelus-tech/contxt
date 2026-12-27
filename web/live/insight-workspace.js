@@ -1073,20 +1073,27 @@ export function createInsightWorkspace(refs, options = {}) {
     detailEl.classList.add("insight-deck");
     showDeckEmpty();
     let touchStartX = 0;
+    let touchStartY = 0;
     detailEl.addEventListener(
       "touchstart",
       (event) => {
-        touchStartX = event.changedTouches[0]?.clientX ?? 0;
+        const t = event.touches[0];
+        if (!t) return;
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
       },
       { passive: true },
     );
     detailEl.addEventListener(
       "touchend",
       (event) => {
-        const endX = event.changedTouches[0]?.clientX ?? 0;
-        const delta = endX - touchStartX;
-        if (Math.abs(delta) < 52) return;
-        moveTopic(delta > 0 ? -1 : 1);
+        const t = event.changedTouches[0];
+        if (!t) return;
+        const deltaX = t.clientX - touchStartX;
+        const deltaY = t.clientY - touchStartY;
+        if (Math.abs(deltaX) < 52) return;
+        if (Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+        moveTopic(deltaX > 0 ? -1 : 1);
       },
       { passive: true },
     );
