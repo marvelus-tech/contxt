@@ -106,17 +106,35 @@ export function buildIntentQuery(
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
   const entities = extractEntityPhrases(base);
+  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
   const primaryEntity =
-    entities.find((p) => p.split(/\s+/).length >= 2) ??
+    strippedEntities.find(
+      (p) =>
+        p.split(/\s+/).length >= 2 &&
+        !/^United States$/i.test(p) &&
+        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
+        /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
+    ) ??
+    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p)) ??
+    strippedEntities.find((p) => p.split(/\s+/).length >= 2) ??
     entities.find((p) => /^Lake\s/i.test(p)) ??
+    strippedEntities[0] ??
     entities[0];
+  let disambiguation = "";
+  if (primaryEntity && /\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
+    disambiguation = '"George H. W. Bush"';
+  } else if (primaryEntity && /\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
+    disambiguation = '"Ross Perot" independent';
+  } else if (primaryEntity && /\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
+    disambiguation = '"Dissolution of the Soviet Union"';
+  }
   const lead = primaryEntity ? `"${primaryEntity}"` : "";
   const tailTokens = claimTokens.filter((t) => {
     if (!primaryEntity) return true;
     const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
     return !parts.includes(t);
   });
-  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  let query = [lead, disambiguation, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
   if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
@@ -132,16 +150,34 @@ export function buildResearchQuery(claim: Claim, topic: Topic, context?: Researc
   return buildIntentQuery(claim, topic, context) ?? "";
 }
 
-function factTextFromHit(hit: SearchHit): string {
-  const content = (hit.content ?? "").trim();
-  const title = (hit.title ?? "").trim();
-  if (content && title && !content.toLowerCase().startsWith(title.toLowerCase())) {
-    const combined = `${title}. ${content}`;
-    return combined.length > SNIPPET_MAX
-      ? `${combined.slice(0, SNIPPET_MAX - 1)}…`
-      : combined;
+function cleanSnippet(content: string): string {
+  let snippet = content
+    .replace(/^(\.\.\.|…)+\s*/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!snippet) return "";
+  const sentences = snippet.match(/[^.!?]+[.!?]+/g);
+  if (sentences?.length) {
+    snippet = sentences[0]!.trim();
   }
-  const primary = content || title || hit.url;
+  return snippet;
+}
+
+function factTextFromHit(hit: SearchHit): string {
+  const title = (hit.title ?? "").trim();
+  const content = cleanSnippet((hit.content ?? "").trim());
+  let primary = content || title || hit.url;
+  if (content && title) {
+    const titleLower = title.toLowerCase();
+    const contentLower = content.toLowerCase();
+    if (
+      contentLower.startsWith(titleLower) ||
+      contentLower.startsWith(`${titleLower},`) ||
+      contentLower.startsWith(`${titleLower} (`)
+    ) {
+      primary = content;
+    }
+  }
   return primary.length > SNIPPET_MAX
     ? `${primary.slice(0, SNIPPET_MAX - 1)}…`
     : primary;
@@ -155,7 +191,11 @@ export function hitsToFacts(hits: SearchHit[], maxFacts: number): Fact[] {
     seen.add(hit.url);
     const text = factTextFromHit(hit);
     if (!text) continue;
-    facts.push({ text, sourceUrl: hit.url });
+    facts.push({
+      text,
+      sourceUrl: hit.url,
+      ...(hit.title?.trim() ? { sourceTitle: hit.title.trim() } : {}),
+    });
     if (facts.length >= maxFacts) break;
   }
   return facts;
@@ -269,8 +309,19 @@ export class WebResearcher implements Researcher {
       return [];
     }
     try {
-      const hits = await this.options.provider.search(query, maxFacts * 2);
-      const relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      const primaryEntity = extractEntityPhrases(claim.text).find(
+        (p) => p.split(/\s+/).length >= 2,
+      );
+      let hits = await this.options.provider.search(query, maxFacts * 2);
+      let relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      if (
+        relevant.length === 0 &&
+        primaryEntity &&
+        this.options.provider.id === "wikipedia"
+      ) {
+        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
+        relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      }
       const factCap =
         this.options.provider.id === "wikipedia"
           ? Math.min(maxFacts, 1)

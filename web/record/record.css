@@ -1,8 +1,12 @@
+.record-shell {
+  --record-dock-clearance: calc(11.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 .record-layout {
   width: 100%;
   max-width: var(--cntxt-wide, 72rem);
   margin: 0 auto;
-  padding: 0 var(--cntxt-gutter) calc(7.85rem + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--cntxt-gutter) var(--record-dock-clearance);
   box-sizing: border-box;
 }
 
@@ -74,7 +78,8 @@
 
 .record-layout .insight-stage {
   padding-top: 0.15rem;
-  min-height: calc(100vh - var(--cntxt-top-h) - 7.5rem);
+  min-height: calc(100vh - var(--cntxt-top-h) - 11rem);
+  padding-bottom: 0.75rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -122,7 +127,7 @@
 .record-layout .moments-panel {
   display: none;
   position: fixed;
-  inset: auto 0 calc(7.75rem + env(safe-area-inset-bottom, 0px)) 0;
+  inset: auto 0 var(--record-dock-clearance, calc(11.5rem + env(safe-area-inset-bottom, 0px))) 0;
   z-index: 15;
   max-height: min(48vh, 24rem);
   border-left: none;
@@ -212,7 +217,8 @@
   transform: scale(0.88);
   opacity: 0.72;
   transition: transform 0.32s ease-out, opacity 0.32s ease-out, box-shadow 0.32s ease-out;
-  transform-origin: center bottom;
+  transform-origin: center center;
+  margin-bottom: 0.35rem;
 }
 
 .topic-slide.is-active {
@@ -267,8 +273,10 @@
   font-size: clamp(1.25rem, 2.8vw, 1.75rem);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.25;
   margin: 0.35rem 0 0.85rem;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .topic-slide__frame--present {
@@ -1102,9 +1110,16 @@
 .transcript-compact {
   margin: 0.35rem 0 0;
   padding-left: 1.1rem;
+  padding-right: 0.15rem;
   max-height: 6rem;
   overflow-y: auto;
+  overflow-x: hidden;
   font-size: 0.86rem;
+}
+
+.transcript-compact li {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .session-actions {
@@ -1184,9 +1199,18 @@
 
 .session-outcome__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: 0.5rem 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1.25rem;
   margin: 0;
+  width: 100%;
+  max-width: 28rem;
+}
+
+@media (min-width: 540px) {
+  .session-outcome__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: none;
+  }
 }
 
 .session-outcome__stats div {

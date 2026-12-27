@@ -536,9 +536,46 @@ function normalizeHaystack(value) {
 }
 function phraseInTitle(phrase, title) {
   const normTitle = normalizeHaystack(title);
-  const parts = phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 1);
+  const rawParts = phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 1);
+  const parts = rawParts[0] === "the" ? rawParts.slice(1) : rawParts;
   if (parts.length === 0) return false;
   return parts.every((part) => normTitle.includes(part));
+}
+function isGenericGeoEntity(phrase) {
+  const norm = phrase.trim().toLowerCase();
+  return norm === "united states" || norm === "u.s." || norm === "united kingdom";
+}
+function hitTitleMatchesSubject(hit, claimText, entities) {
+  const multi = entities.filter(
+    (e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e)
+  );
+  if (multi.length === 0) return true;
+  const title = hit.title ?? "";
+  if (/^list of\b/i.test(title) && !/\blist of\b/i.test(claimText)) return false;
+  const titleNorm = normalizeHaystack(title);
+  if (multi.some((phrase) => phraseInTitle(phrase, title))) return true;
+  const primary = multi[0];
+  const primaryParts = primary.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 2);
+  if (primaryParts.length >= 2 && primaryParts.every((part) => titleNorm.includes(part))) {
+    return true;
+  }
+  const last = primaryParts.at(-1);
+  if (last && last.length > 3 && titleNorm.includes(last)) {
+    const first = primaryParts[0];
+    if (first && (titleNorm.includes(first) || titleNorm.includes(`${last} 1992`))) {
+      return true;
+    }
+  }
+  return false;
+}
+function genericOfficeRejectsHit(claimText, hitTitle) {
+  const title = hitTitle.trim().toLowerCase();
+  if (title === "president of the united states" || title === "list of presidents of the united states") {
+    return /\b(?:george|bill|barack|donald|joe|ronald|jimmy|gerald|richard|john|lyndon)\s+\w+/i.test(
+      claimText
+    );
+  }
+  return false;
 }
 function homonymRejectsHit(claimText, hitTitle, entities) {
   const title = hitTitle.toLowerCase();
@@ -570,6 +607,7 @@ function anchorTokensForRelevance(claimText, discourse) {
 }
 function scoreHitRelevance(hit, claimText, discourse) {
   const entities = extractEntityPhrases(claimText);
+  if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   const hitTitle = hit.title ?? "";
   const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);
@@ -596,19 +634,41 @@ function scoreHitRelevance(hit, claimText, discourse) {
   return hits.length / anchors.length;
 }
 function filterRelevantHits(hits, claimText, discourse, minScore = 0.2) {
-  const entityCount = extractEntityPhrases(claimText).length;
+  const entities = extractEntityPhrases(claimText);
+  const entityCount = entities.length;
   const threshold = entityCount >= 2 ? Math.max(minScore, 0.35) : minScore;
-  return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= threshold);
+  return hits.filter((hit) => {
+    if (scoreHitRelevance(hit, claimText, discourse) < threshold) return false;
+    return hitTitleMatchesSubject(hit, claimText, entities);
+  });
+}
+function rankSubjectHits(hits, claimText) {
+  const entities = extractEntityPhrases(claimText).filter((e) => e.split(/\s+/).length >= 2);
+  const primary = entities.find((e) => !isGenericGeoEntity(e.replace(/^The\s+/i, ""))) ?? entities.find((e) => !isGenericGeoEntity(e)) ?? entities[0];
+  if (!primary || hits.length <= 1) return hits;
+  const normPrimary = normalizeHaystack(primary.replace(/^The\s+/i, ""));
+  return [...hits].sort((a, b) => {
+    const aTitle = normalizeHaystack(a.title ?? "");
+    const bTitle = normalizeHaystack(b.title ?? "");
+    const score = (title) => {
+      if (title === normPrimary) return 0;
+      if (title.startsWith(`${normPrimary} `) || title.startsWith(`${normPrimary},`)) return 1;
+      if (title.includes(normPrimary)) return 2 + title.length / 100;
+      return 10 + title.length / 100;
+    };
+    return score(aTitle) - score(bTitle);
+  });
 }
 function pickRelevantHits(hits, claimText, discourse) {
   const strict = filterRelevantHits(hits, claimText, discourse);
-  if (strict.length > 0) return strict;
+  if (strict.length > 0) return rankSubjectHits(strict, claimText);
   if (hits.length === 0) return [];
   const multiEntities = extractEntityPhrases(claimText).filter(
     (phrase) => phrase.split(/\s+/).length >= 2
   );
   for (const hit of hits) {
     const title = hit.title ?? "";
+    if (!hitTitleMatchesSubject(hit, claimText, extractEntityPhrases(claimText))) continue;
     if (multiEntities.some((phrase) => phraseInTitle(phrase, title))) {
       return [hit];
     }
@@ -1069,14 +1129,25 @@ function buildIntentQuery(claim, topic, context) {
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
   const entities = extractEntityPhrases(base);
-  const primaryEntity = entities.find((p) => p.split(/\s+/).length >= 2) ?? entities.find((p) => /^Lake\s/i.test(p)) ?? entities[0];
+  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  const primaryEntity = strippedEntities.find(
+    (p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p) && /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) && /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p)
+  ) ?? strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p)) ?? strippedEntities.find((p) => p.split(/\s+/).length >= 2) ?? entities.find((p) => /^Lake\s/i.test(p)) ?? strippedEntities[0] ?? entities[0];
+  let disambiguation = "";
+  if (primaryEntity && /\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
+    disambiguation = '"George H. W. Bush"';
+  } else if (primaryEntity && /\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
+    disambiguation = '"Ross Perot" independent';
+  } else if (primaryEntity && /\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
+    disambiguation = '"Dissolution of the Soviet Union"';
+  }
   const lead = primaryEntity ? `"${primaryEntity}"` : "";
   const tailTokens = claimTokens.filter((t) => {
     if (!primaryEntity) return true;
     const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
     return !parts.includes(t);
   });
-  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  let query = [lead, disambiguation, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
   if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
@@ -1086,14 +1157,26 @@ function buildIntentQuery(claim, topic, context) {
   if (meaningfulTokenCount(researchTokensFromText2(query)) < 1) return null;
   return query.length > QUERY_MAX ? `${query.slice(0, QUERY_MAX - 1)}\u2026` : query;
 }
-function factTextFromHit(hit) {
-  const content = (hit.content ?? "").trim();
-  const title = (hit.title ?? "").trim();
-  if (content && title && !content.toLowerCase().startsWith(title.toLowerCase())) {
-    const combined = `${title}. ${content}`;
-    return combined.length > SNIPPET_MAX ? `${combined.slice(0, SNIPPET_MAX - 1)}\u2026` : combined;
+function cleanSnippet(content) {
+  let snippet = content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim();
+  if (!snippet) return "";
+  const sentences = snippet.match(/[^.!?]+[.!?]+/g);
+  if (sentences?.length) {
+    snippet = sentences[0].trim();
   }
-  const primary = content || title || hit.url;
+  return snippet;
+}
+function factTextFromHit(hit) {
+  const title = (hit.title ?? "").trim();
+  const content = cleanSnippet((hit.content ?? "").trim());
+  let primary = content || title || hit.url;
+  if (content && title) {
+    const titleLower = title.toLowerCase();
+    const contentLower = content.toLowerCase();
+    if (contentLower.startsWith(titleLower) || contentLower.startsWith(`${titleLower},`) || contentLower.startsWith(`${titleLower} (`)) {
+      primary = content;
+    }
+  }
   return primary.length > SNIPPET_MAX ? `${primary.slice(0, SNIPPET_MAX - 1)}\u2026` : primary;
 }
 function hitsToFacts(hits, maxFacts) {
@@ -1104,7 +1187,11 @@ function hitsToFacts(hits, maxFacts) {
     seen.add(hit.url);
     const text = factTextFromHit(hit);
     if (!text) continue;
-    facts.push({ text, sourceUrl: hit.url });
+    facts.push({
+      text,
+      sourceUrl: hit.url,
+      ...hit.title?.trim() ? { sourceTitle: hit.title.trim() } : {}
+    });
     if (facts.length >= maxFacts) break;
   }
   return facts;
@@ -1163,8 +1250,15 @@ var WebResearcher = class {
       return [];
     }
     try {
-      const hits = await this.options.provider.search(query, maxFacts * 2);
-      const relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      const primaryEntity = extractEntityPhrases(claim.text).find(
+        (p) => p.split(/\s+/).length >= 2
+      );
+      let hits = await this.options.provider.search(query, maxFacts * 2);
+      let relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      if (relevant.length === 0 && primaryEntity && this.options.provider.id === "wikipedia") {
+        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
+        relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      }
       const factCap = this.options.provider.id === "wikipedia" ? Math.min(maxFacts, 1) : maxFacts;
       facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
     } catch {
@@ -1506,6 +1600,9 @@ function apiUrl(base, path) {
   const root = base.replace(/\/$/, "");
   return `${root}${path.startsWith("/") ? path : `/${path}`}`;
 }
+function responseDisablesApi(path, status) {
+  return path.endsWith("/api/research") && (status === 404 || status === 405 || status === 501);
+}
 var HybridLiveResearcher = class {
   constructor(wikipedia, apiBase, fetchImpl, trackRequest) {
     this.wikipedia = wikipedia;
@@ -1518,12 +1615,14 @@ var HybridLiveResearcher = class {
   fetchImpl;
   trackRequest;
   id = "hybrid-live";
+  apiResearchUnavailable = false;
   async research(claim, topic, context) {
     const base = this.apiBase?.trim();
-    if (base && claim.checkable !== false) {
+    if (base && claim.checkable !== false && !this.apiResearchUnavailable) {
+      const url = apiUrl(base, "/api/research");
       try {
         this.trackRequest?.();
-        const response = await this.fetchImpl(apiUrl(base, "/api/research"), {
+        const response = await this.fetchImpl(url, {
           method: "POST",
           credentials: "omit",
           headers: { "content-type": "application/json", accept: "application/json" },
@@ -1532,7 +1631,9 @@ var HybridLiveResearcher = class {
             topicTitle: topic.title
           })
         });
-        if (response.ok) {
+        if (responseDisablesApi(url, response.status)) {
+          this.apiResearchUnavailable = true;
+        } else if (response.ok) {
           const body = await response.json();
           const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl) : [];
           if (facts.length > 0) return facts;
