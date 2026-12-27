@@ -455,6 +455,7 @@
       </nav>
       <div class="cntxt-top__end">
         <a class="cntxt-link cntxt-link--cta" href="sessions/record/" data-cntxt-record>Record</a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
           <span class="nav-toggle__bars" aria-hidden="true"></span>
@@ -643,6 +644,12 @@
   <script type="module">
     import { runAuthHandoff } from "./app/api-session.js";
     await runAuthHandoff("./app/api-config.json", { signInPath: "./app/index.html" });
+    const { mountAccountChip } = await import("./account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./app/api-config.json",
+      signInPath: "./app/index.html",
+      sessionsHref: "./app/sessions.html",
+    });
   </script>
 </body>
 </html>

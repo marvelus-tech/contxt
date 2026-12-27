@@ -945,8 +945,20 @@ function splitSentences(text) {
   );
   return joinAbbreviationParts(parts);
 }
+var LIFE_DATES = /\b(?:c\.\s*)?\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\s*[\u2013-]\s*\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\s*[\u2013-]\s*(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\b/;
+var PRONUNCIATION_RESPELLING = /\b[A-Z]{2,}(?:-[A-Za-z\u00C0-\u024F\u0250-\u02AF]+)+\b|\b[\p{L}]*[əɪʊɔæɑɒɛθðʃʒŋ][\p{L}]*-[\p{L}]+\b|\b[\p{L}]+-[A-Z]{2,}\b/u;
+function stripPronunciationGuides(text) {
+  return text.replace(/\(([^()]*)\)/g, (full, inner) => {
+    const pronunciation = /\[[^\[\]]+\]/.test(inner) || PRONUNCIATION_RESPELLING.test(inner) || /\b(?:UK|US)\s*:/.test(inner) && /(?:French|pronounced|\[)/i.test(inner);
+    if (!pronunciation) return full;
+    const dates = inner.match(LIFE_DATES)?.[0];
+    return dates ? `(${dates})` : "";
+  }).replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+}
 function normalizeSnippetInput(content) {
-  return content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim();
+  return stripPronunciationGuides(
+    content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim()
+  );
 }
 function isSnippetFragment(sentence) {
   const t = sentence.trim();
@@ -1075,11 +1087,39 @@ function pickBestCitationSentence(text, subjectHint, claimContext) {
     const detail = distinctive.length > 0 ? distinctive : salienceTokensFromClaim(claimContext);
     const bestHits = detail.filter((token) => tokenInText(token, best)).length;
     const firstHits = detail.filter((token) => tokenInText(token, firstMeaningful)).length;
-    if (bestHits <= firstHits) return firstMeaningful;
+    if (bestHits <= firstHits) best = firstMeaningful;
   }
-  if (best) return best;
-  if (firstMeaningful) return firstMeaningful;
-  return sentences[0]?.trim() ?? normalized;
+  const chosen = best || firstMeaningful || sentences[0]?.trim() || normalized;
+  return preferSelfContainedSentence(chosen, sentences, claimContext, hints);
+}
+var SUBJECT_PRONOUN_LEAD = /^(?:He|She|It)\b/;
+function preferSelfContainedSentence(chosen, sentences, claimContext, hints) {
+  if (!chosen || !SUBJECT_PRONOUN_LEAD.test(chosen)) return chosen;
+  let alt = "";
+  let altScore = Number.NEGATIVE_INFINITY;
+  sentences.forEach((raw, index) => {
+    const sentence = raw.trim();
+    if (!sentence || SUBJECT_PRONOUN_LEAD.test(sentence)) return;
+    if (isSnippetFragment(sentence) || !sentenceEndsComplete(sentence)) return;
+    const score = scoreSentenceForClaim(sentence, index, claimContext, hints);
+    if (score > altScore) {
+      altScore = score;
+      alt = sentence;
+    }
+  });
+  if (!alt) return chosen;
+  const chosenIndex = Math.max(0, sentences.findIndex((sentence) => sentence.trim() === chosen));
+  const chosenScore = scoreSentenceForClaim(chosen, chosenIndex, claimContext, hints);
+  const namedHit = hints.length === 0 || hints.some((token) => tokenInText(token, alt));
+  const detail = claimContext ? salienceTokensFromClaim(claimContext).filter(
+    (token) => token.length > 2 && !tokenMatchesHint(token, hints)
+  ) : [];
+  const chosenHits = detail.filter((token) => tokenInText(token, chosen)).length;
+  const altHits = detail.filter((token) => tokenInText(token, alt)).length;
+  const comparableDetail = detail.length === 0 || altHits >= chosenHits;
+  const claimSupported = !claimContext || claimTokenOverlap(claimContext, alt) >= 0.08 || altHits > 0;
+  if (claimSupported && namedHit && comparableDetail && altScore >= chosenScore - 16) return alt;
+  return chosen;
 }
 function cleanWikipediaSnippet(content, subjectHint) {
   const normalized = normalizeSnippetInput(content);

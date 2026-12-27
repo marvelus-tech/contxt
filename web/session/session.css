@@ -530,6 +530,36 @@
   .topic-slide__visual { min-height: 0; }
   .topic-slide__img { max-height: 7.5rem; }
 }
+@media (max-width: 639px) {
+  .topic-slide__frame--present {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    gap: 0.35rem 0.75rem;
+    padding: 0.85rem;
+    align-items: start;
+  }
+  .topic-slide__frame--present > .topic-slide__visual,
+  .topic-slide__frame--present .topic-slide__visual-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 4.75rem;
+    margin: 0;
+  }
+  .topic-slide__visual,
+  .topic-slide__img {
+    width: 4.75rem;
+    height: 4.75rem;
+    max-height: none;
+  }
+  .topic-slide__body { display: contents; }
+  .topic-slide__body > .speaker,
+  .topic-slide__title { grid-column: 2; }
+  .topic-slide__title { margin: 0.1rem 0 0; }
+  .topic-slide__fact,
+  .topic-slide__source,
+  .spoken-hook,
+  .topic-slide__body > .muted { grid-column: 1 / -1; }
+}
 .topic-slide__img {
   display: block;
   width: 100%;

@@ -350,12 +350,24 @@ export function createInsightWorkspace(refs, options = {}) {
     btnBrowse.hidden = live || (desktop && railVisible);
   }
 
+  function syncLiveRail(open) {
+    const rail = document.getElementById("record-rail");
+    if (!rail) return;
+    rail.classList.toggle("is-moments", open);
+    const transcriptTab = document.getElementById("btn-rail-transcript");
+    transcriptTab?.classList.toggle("is-on", !open);
+    transcriptTab?.setAttribute("aria-selected", open ? "false" : "true");
+    btnTimeline?.classList.toggle("is-on", open);
+    btnTimeline?.setAttribute("aria-selected", open ? "true" : "false");
+  }
+
   function setMomentsOpen(open) {
     momentsOpen = open;
     const liveRail = Boolean(document.getElementById("record-rail"));
     workspaceEl?.classList.toggle("moments-open", open && !liveRail);
     btnBrowse?.setAttribute("aria-expanded", String(open));
     btnTimeline?.setAttribute("aria-expanded", String(open));
+    syncLiveRail(open);
     if (live) {
       if (momentsPanel) momentsPanel.hidden = !open;
     } else if (window.matchMedia("(max-width: 820px)").matches) {
@@ -661,6 +673,8 @@ export function createInsightWorkspace(refs, options = {}) {
     if (sessionMeta) {
       if (recordPhase === "stopped") {
         sessionMeta.textContent = "Session complete · save your insights or record again";
+      } else if (recordPhase === "paused") {
+        sessionMeta.textContent = "Recording paused. Tap Resume to continue.";
       } else if (!sessionIsLive) {
         sessionMeta.textContent = "Tap Record when you are ready to speak";
       } else {

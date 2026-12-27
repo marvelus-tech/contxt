@@ -32,11 +32,35 @@ function splitSentences(text) {
   return joinAbbreviationParts(parts);
 }
 
-function normalizeSnippetInput(content) {
-  return content
-    .replace(/^(\.\.\.|…)+\s*/u, "")
-    .replace(/\s+/g, " ")
+const LIFE_DATES =
+  /\b(?:c\.\s*)?\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\s*[\u2013-]\s*\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\s*[\u2013-]\s*(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\b/;
+
+const PRONUNCIATION_RESPELLING =
+  /\b[A-Z]{2,}(?:-[A-Za-z\u00C0-\u024F\u0250-\u02AF]+)+\b|\b[\p{L}]*[əɪʊɔæɑɒɛθðʃʒŋ][\p{L}]*-[\p{L}]+\b|\b[\p{L}]+-[A-Z]{2,}\b/u;
+
+export function stripPronunciationGuides(text) {
+  return String(text ?? "")
+    .replace(/\(([^()]*)\)/g, (full, inner) => {
+      const pronunciation =
+        /\[[^\[\]]+\]/.test(inner) ||
+        PRONUNCIATION_RESPELLING.test(inner) ||
+        (/\b(?:UK|US)\s*:/.test(inner) && /(?:French|pronounced|\[)/i.test(inner));
+      if (!pronunciation) return full;
+      const dates = inner.match(LIFE_DATES)?.[0];
+      return dates ? `(${dates})` : "";
+    })
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
     .trim();
+}
+
+function normalizeSnippetInput(content) {
+  return stripPronunciationGuides(
+    content
+      .replace(/^(\.\.\.|…)+\s*/u, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 }
 
 export function isSnippetFragment(sentence) {
@@ -97,13 +121,12 @@ export function pickBestCitationSentence(text, subjectHint) {
       best = sentence;
     }
   }
-  if (best) return best;
-  for (const sentence of sentences) {
-    if (!isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())) {
-      return sentence.trim();
-    }
-  }
-  return sentences[0]?.trim() ?? normalized;
+  const chosen = best || sentences.find((sentence) => !isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim()))?.trim() || sentences[0]?.trim() || normalized;
+  if (!/^(?:He|She|It)\b/.test(chosen)) return chosen;
+  const named = sentences
+    .map((sentence) => sentence.trim())
+    .find((sentence) => sentence && !/^(?:He|She|It)\b/.test(sentence) && !isSnippetFragment(sentence) && sentenceEndsComplete(sentence));
+  return named || chosen;
 }
 
 export function firstCompleteSentence(text) {

@@ -21,8 +21,24 @@ body.record-live .cntxt-top {
   flex: 0 0 auto;
 }
 
-body.record-live .cntxt-foot {
-  display: none;
+body.record-live .record-body .cntxt-foot,
+body.record-live.is-recording-live .record-body .cntxt-foot {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  margin: 0.35rem 0 0;
+  padding: 0.7rem 0 0.2rem;
+  background: transparent;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: none;
+}
+
+body.record-live .record-body .cntxt-foot__inner {
+  padding: 0;
+}
+
+body.record-live .record-body .cntxt-foot__legal {
+  padding-top: 0.45rem;
 }
 
 .record-shell .cntxt-main.record-layout {
@@ -69,6 +85,12 @@ body.record-live .record-body {
 
 .record-main {
   order: 1;
+}
+
+/* Footer is a later sibling than the rail, but flex order would otherwise
+   place it first because main and rail set explicit order values. */
+.record-body > .cntxt-foot {
+  order: 3;
 }
 
 .record-rail {
@@ -133,9 +155,15 @@ body.record-live .record-body {
   .record-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(22rem, 38%);
-    grid-template-areas: "main rail";
+    grid-template-areas:
+      "main rail"
+      "foot foot";
     align-items: start;
     gap: 1.25rem;
+  }
+
+  .record-body > .cntxt-foot {
+    grid-area: foot;
   }
 
   .record-main {
@@ -268,9 +296,9 @@ body.record-live .record-body {
     font-size: 0.72rem;
   }
   .record-spectrum {
-    min-width: 2.75rem;
-    max-width: 4.25rem;
-    flex: 1 1 3.25rem;
+    min-width: 4.75rem;
+    max-width: 6.5rem;
+    flex: 1 1 5.25rem;
   }
   .record-transport-btn--pause {
     min-width: 0;
@@ -731,11 +759,14 @@ body.record-live .record-coach {
   .topic-slide__frame--present {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: 0.35rem 0.75rem;
     padding: 0.85rem;
     align-items: start;
   }
-  .topic-slide__frame--present .topic-slide__visual-wrap {
+  .topic-slide__frame--present .topic-slide__visual-wrap,
+  .topic-slide__frame--present > .topic-slide__visual {
+    grid-column: 1;
+    grid-row: 1 / span 2;
     width: 4.75rem;
   }
   .topic-slide__visual,
@@ -751,8 +782,23 @@ body.record-live .record-coach {
     object-position: center 18%;
   }
   .topic-slide__credit { display: none; }
-  .topic-slide__body { padding: 0; }
-  .topic-slide__title { font-size: 1.15rem; margin: 0.15rem 0 0.45rem; }
+  .topic-slide__body { display: contents; }
+  .topic-slide__eyebrow,
+  .topic-slide__body > .speaker,
+  .topic-slide__title {
+    grid-column: 2;
+  }
+  .topic-slide__title { font-size: 1.15rem; margin: 0.15rem 0 0; }
+  .topic-slide__insight,
+  .topic-slide__fact,
+  .topic-slide__source,
+  .topic-slide__facts-visible,
+  .topic-slide__support,
+  .topic-slide__hero-stat,
+  .spoken-hook,
+  .topic-slide__body > .muted {
+    grid-column: 1 / -1;
+  }
 }
 
 .topic-slide__credit {
@@ -874,7 +920,7 @@ body.record-live .record-coach {
 }
 
 .record-dock--instrument {
-  --record-spectrum-h: 1.7rem;
+  --record-spectrum-h: 2.4rem;
   background: #fff;
 }
 
@@ -1108,9 +1154,9 @@ body.record-live .record-coach {
 }
 
 .record-spectrum {
-  flex: 1 1 8rem;
-  min-width: 5.5rem;
-  max-width: 16rem;
+  flex: 1 1 9rem;
+  min-width: 6.5rem;
+  max-width: 18rem;
   height: var(--record-spectrum-h);
   padding: 0;
   background: transparent;
@@ -1132,9 +1178,9 @@ body.record-live .record-coach {
 }
 
 .record-spectrum__col {
-  --level: 0.12;
+  --level: 0.18;
   flex: 1 1 0;
-  max-width: 0.42rem;
+  min-width: 0.22rem;
   height: 100%;
   display: flex;
   align-items: flex-end;
@@ -1144,8 +1190,9 @@ body.record-live .record-coach {
   content: "";
   display: block;
   width: 100%;
-  height: calc(18% + (var(--level) * 82%));
-  border-radius: 999px;
+  min-height: 0.55rem;
+  height: calc(38% + (var(--level) * 62%));
+  border-radius: 2px;
   background: #1d4ed8;
 }
 
@@ -1859,6 +1906,15 @@ body.record-live .record-coach {
   }
 }
 
+@media (max-width: 640px) {
+  .record-spectrum__cols {
+    gap: 2px;
+  }
+  .record-spectrum__col:nth-child(even) {
+    display: none;
+  }
+}
+
 @media (max-width: 420px) {
   .record-dock__bar {
     gap: 0.3rem;
@@ -1870,9 +1926,9 @@ body.record-live .record-coach {
     font-size: 0.72rem;
   }
   .record-spectrum {
-    min-width: 2.5rem;
-    max-width: 4rem;
-    flex: 1 1 3rem;
+    min-width: 4.75rem;
+    max-width: 6.5rem;
+    flex: 1 1 5.25rem;
   }
   .record-transport-btn--pause {
     min-width: 0;

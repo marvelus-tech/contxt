@@ -138,10 +138,12 @@ btnRailTranscript?.addEventListener("click", () => {
   syncRecordRail();
 });
 btnTimeline?.addEventListener("click", () => {
-  queueMicrotask(syncRecordRail);
+  // Workspace toggles aria-expanded in its own click listener. A microtask can
+  // run between those listeners, so sync on the next task after both have run.
+  window.setTimeout(syncRecordRail, 0);
 });
 document.getElementById("btn-close-moments")?.addEventListener("click", () => {
-  queueMicrotask(syncRecordRail);
+  window.setTimeout(syncRecordRail, 0);
 });
 syncRecordRail();
 
@@ -355,10 +357,12 @@ function updateSpectrum(level) {
     const dist = Math.abs(i - center) / center;
     const shape = 1 - dist * 0.55;
     const wobble = Math.sin(Date.now() / 90 + i * 0.7) * 0.12;
-    const want01 = (target / 100) * shape * band.jitter + wobble * (target / 100);
+    const shaped = Math.sqrt(target / 100);
+    const want01 = shaped * shape * band.jitter + wobble * shaped;
     let lit = Math.round(want01 * SEGMENTS);
     lit = Math.max(band.lit * 0.55 | 0, lit);
-    if (target < 4) lit = Math.min(lit, 1);
+    if (target < 2) lit = Math.min(lit, 1);
+    else lit = Math.max(lit, 2);
     applyBandLit(band, lit);
 
     band.peak = Math.max(band.peak * 0.92, lit);
@@ -473,7 +477,7 @@ function updateMicChrome(phase) {
   recordDock?.classList.toggle("is-post-session", postSession);
   recordLayout?.classList.toggle("is-post-session", postSession);
   workspace.updateLiveContext({
-    recordPhase: postSession ? "stopped" : capturing ? "live" : "idle",
+    recordPhase: postSession ? "stopped" : paused ? "paused" : capturing ? "live" : "idle",
     isLive: live,
   });
   updatePauseTransport(phase);
@@ -655,7 +659,7 @@ const micControl = bindMicrophone({
   },
   onLevel(rms) {
     if (lastMicPhase !== "live") return;
-    const level = Math.max(0, Math.min(100, Math.round(rms * 280)));
+    const level = Math.max(0, Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280)));
     if (levelMeter) {
       const dash = 100 - level * 0.92;
       levelMeter.style.strokeDashoffset = String(dash);

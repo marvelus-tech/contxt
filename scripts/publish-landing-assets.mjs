@@ -10,6 +10,8 @@ import { cp, mkdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { copyAuthModulesToCntxtRoot } from "./lib/auth-module-publish.mjs";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const staging = join(root, "export/landing-pages");
 const outDir = process.env.PAGES_CNTXT_DIR
@@ -48,6 +50,8 @@ for (const dir of new Set([staging, outDir])) {
   }
   await copyFaqBundle(dir);
   await cp(footerJs, join(dir, "footer.js"));
+  await cp(join(fromWeb, "api-friendly.js"), join(dir, "api-friendly.js"));
+  await copyAuthModulesToCntxtRoot(fromWeb, dir);
   await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
   await mkdir(join(dir, "agent"), { recursive: true });
   await cp(join(root, "web/agent/cntxt-agent.js"), join(dir, "agent/cntxt-agent.js"));
