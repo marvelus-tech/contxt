@@ -215,6 +215,39 @@ test("final transcript enters the claim pipeline and cites wikipedia", async () 
   const fetchImpl: typeof fetch = async (input) => {
     const href = String(input);
     assert.match(href, /en\.wikipedia\.org/);
+    const url = new URL(href);
+    if (url.searchParams.get("titles") && !url.searchParams.get("list")) {
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              "1": {
+                title: "National debt of the United States",
+                extract:
+                  "Federal debt was about four trillion dollars in the early 1990s.",
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.searchParams.get("prop")?.includes("extracts")) {
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              "1": {
+                title: "National debt of the United States",
+                extract:
+                  "Federal debt was about four trillion dollars in the early 1990s.",
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
     return new Response(JSON.stringify({
       query: {
         search: [{

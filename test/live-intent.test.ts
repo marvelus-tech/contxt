@@ -15,6 +15,35 @@ function wikiFetchMock(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(href);
     assert.match(href, /en\.wikipedia\.org/);
+    if (url.searchParams.get("titles") && !url.searchParams.get("list")) {
+      const titlesParam = url.searchParams.get("titles")!;
+      const wanted = titlesParam.split("|").map((t) => t.trim().toLowerCase());
+      const page =
+        rows.find((row) => {
+          const rt = row.title.toLowerCase();
+          return wanted.some(
+            (w) =>
+              rt === w ||
+              rt.startsWith(w) ||
+              w.startsWith(rt) ||
+              w.split(/\s+/).every((part) => part.length > 2 && rt.includes(part)),
+          );
+        }) ?? rows[0]!;
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              "1": {
+                title: page.title,
+                extract: page.extract ?? page.snippet,
+                ...(page.disambiguation ? { pageprops: { disambiguation: "" } } : {}),
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
     if (url.searchParams.get("list") === "search") {
       return new Response(
         JSON.stringify({
@@ -43,22 +72,37 @@ function wikiFetchMock(
     const titlesParam = url.searchParams.get("titles");
     if (titlesParam) {
       const wanted = titlesParam.split("|").map((t) => t.trim().toLowerCase());
-      const page = rows.find((row) => wanted.includes(row.title.toLowerCase())) ?? {
-        title: titlesParam.split("|")[0]!.replace(/_/g, " "),
-        snippet: "",
-        extract: "",
-      };
+      const page =
+        rows.find((row) => {
+          const rt = row.title.toLowerCase();
+          return wanted.some(
+            (w) =>
+              rt === w ||
+              rt.startsWith(w) ||
+              w.startsWith(rt) ||
+              w.split(/\s+/).every((part) => part.length > 2 && rt.includes(part)),
+          );
+        }) ?? {
+          title: titlesParam.split("|")[0]!.replace(/_/g, " "),
+          snippet: "",
+          extract: "",
+        };
+      const pages: Record<
+        string,
+        { title: string; extract?: string; description?: string; pageprops?: { disambiguation: string } }
+      > = {};
+      for (const title of titlesParam.split("|")) {
+        const key = String(Object.keys(pages).length + 1);
+        pages[key] = {
+          title: page.title,
+          extract: page.extract ?? page.snippet,
+          description: page.snippet,
+          ...(page.disambiguation ? { pageprops: { disambiguation: "" } } : {}),
+        };
+      }
       return new Response(
         JSON.stringify({
-          query: {
-            pages: {
-              "1": {
-                title: page.title,
-                extract: page.extract ?? page.snippet,
-                ...(page.disambiguation ? { pageprops: { disambiguation: "" } } : {}),
-              },
-            },
-          },
+          query: { pages },
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );

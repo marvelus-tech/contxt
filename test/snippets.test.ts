@@ -70,6 +70,38 @@ test("firstCompleteSentence handles quoted speech inside snippet", () => {
   assert.match(first, /1992 campaign/i);
 });
 
+test("pickBestCitationSentence keeps circa dates and rejects wiki headings", () => {
+  const picked = pickBestCitationSentence(
+    "William Shakespeare (c. 23 April 1564 – 23 April 1616) was an English playwright, poet and actor.",
+    "Shakespeare",
+  );
+  assert.match(picked, /23 April 1564/);
+  assert.equal(isSnippetFragment("== Career statistics == NBA champion."), true);
+});
+
+test("pickBestCitationSentence prefers claim detail over later subject-name repeats", () => {
+  const curie =
+    'Maria Salomea Skłodowska Curie (née Skłodowska; 7 November 1867 – 4 July 1934), better known as Marie Curie, was a Polish and naturalised-French physicist and chemist. She was the only person to win a Nobel Prize in two different scientific fields, sharing the 1903 Nobel Prize in Physics with her husband, Pierre Curie. Curie was the first woman to win a Nobel Prize, as well as the first person to win a Nobel Prize twice. In addition to her Nobel Prizes, she received numerous other honours and tributes; in 1995, she became the first woman to be entombed on her own merits in the Paris Panthéon, and Poland declared 2011 the Year of Marie Curie.';
+  const curiePick = pickBestCitationSentence(curie, "Marie Curie", "Marie Curie won two Nobel Prizes.");
+  assert.match(curiePick, /Nobel Prize/i);
+  assert.doesNotMatch(curiePick, /Panthéon|Pantheon/i);
+
+  const reef =
+    "The Great Barrier Reef is the world's largest coral reef system. The reef is located in the Coral Sea, off the coast of Queensland, Australia. The Great Barrier Reef has long been known to and used by the Aboriginal Australian and Torres Strait Islander peoples.";
+  const reefPick = pickBestCitationSentence(
+    reef,
+    "Great Barrier Reef",
+    "The Great Barrier Reef is in Australia.",
+  );
+  assert.match(reefPick, /Australia/);
+  assert.doesNotMatch(reefPick, /Aboriginal/i);
+
+  const florence =
+    "Florence (Italian: Firenze) is the capital and most populous city of the Italian region of Tuscany. From 1865 to 1871 the city served as the capital of the Kingdom of Italy.";
+  const florencePick = pickBestCitationSentence(florence, "Florence", "Florence is a city in Italy.");
+  assert.match(florencePick, /city of the Italian region/i);
+});
+
 test("pickBestCitationSentence skips pronoun-led Wikipedia fragments", () => {
   const raw =
     "... Ross Perot announced a campaign. He ran an independent campaign in 1992 as the nominee.";

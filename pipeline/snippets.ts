@@ -2,10 +2,14 @@
  * Wikipedia snippet and UI copy: keep full sentences, not fragments after abbreviations.
  */
 
-import { matchTokens } from "./claims.js";
+import {
+  claimTokenOverlap,
+  salienceTokensFromClaim,
+  yearsInText,
+} from "./article-match.js";
 
 const TRAILING_ABBREVIATION =
-  /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|No|Vol|Fig|Dept|Inc|Ltd|Corp|Co|D\.C|U\.S|U\.K|H\.W|U\.S\.A)\.$/i;
+  /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|No|Vol|Fig|Dept|Inc|Ltd|Corp|Co|D\.C|U\.S|U\.K|H\.W|U\.S\.A|c|ca|approx|b|d|r)\.$/i;
 
 const TRAILING_INITIAL = /\b[A-Z]\.$/;
 
@@ -29,7 +33,13 @@ let sentenceSegmenter: Intl.Segmenter | undefined;
 
 function splitSentences(text: string): string[] {
   sentenceSegmenter ??= new Intl.Segmenter("en", { granularity: "sentence" });
-  const parts = [...sentenceSegmenter.segment(text)].map(({ segment }) => segment.trim());
+  const parts = [...sentenceSegmenter.segment(text)].flatMap(({ segment }) =>
+    segment
+      .trim()
+      .split(/(?<=[.!?])\s+(?=\d)/u)
+      .map((part) => part.trim())
+      .filter(Boolean),
+  );
   return joinAbbreviationParts(parts);
 }
 
@@ -44,6 +54,8 @@ function normalizeSnippetInput(content: string): string {
 export function isSnippetFragment(sentence: string): boolean {
   const t = sentence.trim();
   if (!t) return true;
+  if (/^[a-z]/.test(t)) return true;
+  if (/={2,}/.test(t)) return true;
   const body = t.replace(/[.!?]["')\]]?$/u, "").trim();
   if (!body) return true;
   if (/\b(?:[A-Z]\.){1,4}[A-Za-z]?$/u.test(body)) return true;
@@ -72,27 +84,87 @@ function hintTokens(hint: string | undefined): string[] {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
-    .filter((t) => t.length > 3);
+    .filter((t) => t.length > 2);
 }
 
-const CLAIM_SENTENCE_STOP = new Set([
-  "president",
-  "united",
-  "states",
-  "became",
-  "released",
-  "contains",
-  "treat",
-  "used",
-  "first",
-  "over",
-]);
-
-function claimFocusTokens(claimContext: string | undefined): string[] {
-  if (!claimContext?.trim()) return [];
-  return matchTokens(claimContext).filter(
-    (token) => token.length > 4 && !CLAIM_SENTENCE_STOP.has(token),
+function tokenMatchesHint(token: string, hints: string[]): boolean {
+  return hints.some(
+    (hint) => hint === token || hint.startsWith(token) || token.startsWith(hint),
   );
+}
+
+/** Light variants so Italy/Italian and Impressionist/Impressionism still match. */
+function tokenVariants(token: string): string[] {
+  const t = token.toLowerCase();
+  const out = new Set<string>([t]);
+  if (t.endsWith("s") && t.length > 4 && !t.endsWith("ss")) out.add(t.slice(0, -1));
+  else if (t.length > 2) out.add(`${t}s`);
+  if (t.endsWith("y") && t.length > 3) out.add(`${t.slice(0, -1)}ian`);
+  if (t.endsWith("ian") && t.length > 5) out.add(`${t.slice(0, -3)}y`);
+  if (t.endsWith("ist") && t.length > 4) out.add(`${t.slice(0, -3)}ism`);
+  if (t.endsWith("ism") && t.length > 4) out.add(`${t.slice(0, -3)}ist`);
+  if (t === "tallest") out.add("highest");
+  if (t === "highest") out.add("tallest");
+  if (t.length > 4 && !t.endsWith("n")) out.add(`${t}n`);
+  if (t.endsWith("n") && t.length > 5) out.add(t.slice(0, -1));
+  return [...out];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function tokenWordMatch(variant: string, text: string): boolean {
+  return new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${escapeRegExp(variant)}(?:$|[^\\p{L}\\p{N}])`,
+    "u",
+  ).test(text.toLowerCase());
+}
+
+/** Word-boundary match, including light variants such as Italian / Impressionism. */
+export function tokenInText(token: string, text: string): boolean {
+  return tokenVariants(token).some((variant) => tokenWordMatch(variant, text));
+}
+
+function tokenExactInText(token: string, text: string): boolean {
+  return tokenWordMatch(token.toLowerCase(), text);
+}
+
+function scoreSentenceForClaim(
+  sentence: string,
+  index: number,
+  claimContext: string | undefined,
+  hints: string[],
+): number {
+  const claim = claimContext ?? "";
+  const claimYears = yearsInText(claim);
+  const sentenceYears = yearsInText(sentence);
+  let score = 0;
+  if (claimYears.length > 0 && sentenceYears.length > 0) {
+    score += claimYears.filter((y) => sentenceYears.includes(y)).length * 25;
+  }
+  const distinctive = salienceTokensFromClaim(claim).filter(
+    (token) => token.length > 2 && !tokenMatchesHint(token, hints),
+  );
+  let distinctiveHits = 0;
+  for (const token of distinctive) {
+    if (tokenExactInText(token, sentence)) {
+      distinctiveHits += 1;
+      score += 36;
+    } else if (tokenInText(token, sentence)) {
+      distinctiveHits += 1;
+      score += 22;
+    }
+  }
+  if (distinctive.length > 0) score += (distinctiveHits / distinctive.length) * 50;
+  if (distinctive.length > 0 && distinctiveHits === 0) score -= 36;
+  for (const token of hints) {
+    if (tokenInText(token, sentence)) score += 2;
+  }
+  // Lead bias: later sentences must add claim detail, not just repeat the subject name.
+  score -= Math.min(index, 16) * 2.5;
+  if (index === 0) score += 10;
+  return score;
 }
 
 /** Best single sentence for citation UI; skips pronoun-led and truncated lines. */
@@ -104,87 +176,45 @@ export function pickBestCitationSentence(
   const normalized = normalizeSnippetInput(text);
   if (!normalized) return "";
   const hints = hintTokens(subjectHint);
-  const claimTokens = claimFocusTokens(claimContext);
-  const hintIsGeorgeBush =
-    !!subjectHint && /^george\s+bush$/i.test(subjectHint.trim()) && /\b199[0-3]\b/.test(claimContext ?? "");
   const sentences = splitSentences(normalized);
   let best = "";
   let bestScore = -1;
   sentences.forEach((raw, index) => {
     const sentence = raw.trim();
     if (!sentence || isSnippetFragment(sentence)) return;
-    if (
-      DANGLING_PRONOUN.test(sentence) &&
-      !(
-        /\bnobel\b/i.test(claimContext ?? "") &&
-        /\bnobel\s+prize/i.test(sentence)
-      )
-    ) {
-      return;
-    }
     if (!sentenceEndsComplete(sentence)) return;
-    const lower = sentence.toLowerCase();
-    let score = Math.min(sentence.length, 220);
-    if (hints.length > 0) {
-      const anchorHit = hints.some((token) => token.length > 3 && lower.includes(token));
-      if (!anchorHit) return;
-    }
-    if (
-      hintIsGeorgeBush &&
-      /\bgeorge\s+w\.?\s*bush\b/.test(lower) &&
-      !/\bh\.?\s*w\.?\b/.test(lower)
-    ) {
-      score -= 200;
-    }
-    for (const token of hints) {
-      if (lower.includes(token)) score += 40;
-    }
-    for (const token of claimTokens) {
-      if (lower.includes(token)) score += 28;
-    }
-    const primaryHint = hints[0];
-    if (primaryHint && (lower.startsWith(primaryHint) || lower.includes(`${primaryHint} `))) {
-      score += 60;
-    }
-    if (index === 0) score += 90;
-    if (
-      index === 0 &&
-      claimContext &&
-      /\bdeficit\b/i.test(claimContext) &&
-      !/\b(?:deficit|debt|more spending than revenue|exceed(?:ed|s)? revenue)\b/i.test(lower)
-    ) {
-      return;
-    }
-    if (
-      index === 0 &&
-      /\b(?:president|nobel|dissolved|caffeine|iphone|deficit|independent|prize)\b/.test(lower)
-    ) {
-      score += 35;
-    }
-    if (/\bnobel\b/i.test(claimContext ?? "") && /\bnobel\s+prize/i.test(lower)) score += 120;
-    if (
-      /\bnobel\b/i.test(claimContext ?? "") &&
-      /\btwo\b/i.test(claimContext ?? "") &&
-      /\bnobel\s+prize/i.test(lower) &&
-      /\btwo\b/.test(lower)
-    ) {
-      score += 100;
-    }
-    if (/\bdeficit\b/i.test(claimContext ?? "") && /\b(?:deficit|debt|spending|revenue)\b/.test(lower)) {
-      score += 70;
-    }
-    score -= index * 12;
+    const overlap = claimContext ? claimTokenOverlap(claimContext, sentence) : 0;
+    const distinctiveHit =
+      !!claimContext &&
+      salienceTokensFromClaim(claimContext).some(
+        (token) =>
+          token.length > 2 &&
+          !tokenMatchesHint(token, hints) &&
+          tokenInText(token, sentence),
+      );
+    const namedHit = hints.length === 0 || hints.some((token) => tokenInText(token, sentence));
+    if (DANGLING_PRONOUN.test(sentence) && !namedHit && !distinctiveHit) return;
+    if (hints.length > 0 && !namedHit && !distinctiveHit && overlap < 0.2 && index > 0) return;
+    const score = scoreSentenceForClaim(sentence, index, claimContext, hints);
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
     }
   });
-  if (best) return best;
-  for (const sentence of sentences) {
-    if (!isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())) {
-      return sentence.trim();
-    }
+  const firstMeaningful = sentences.find(
+    (sentence) => !isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim()),
+  )?.trim();
+  if (best && firstMeaningful && claimContext) {
+    const distinctive = salienceTokensFromClaim(claimContext).filter(
+      (token) => token.length > 2 && !tokenMatchesHint(token, hints),
+    );
+    const detail = distinctive.length > 0 ? distinctive : salienceTokensFromClaim(claimContext);
+    const bestHits = detail.filter((token) => tokenInText(token, best)).length;
+    const firstHits = detail.filter((token) => tokenInText(token, firstMeaningful)).length;
+    if (bestHits <= firstHits) return firstMeaningful;
   }
+  if (best) return best;
+  if (firstMeaningful) return firstMeaningful;
   return sentences[0]?.trim() ?? normalized;
 }
 
@@ -211,5 +241,15 @@ export function isMeaningfulFactText(text: string, sourceTitle?: string): boolea
   if (words.length < 4) return false;
   if (/^"[^"]{1,48}"\.?$/.test(t)) return false;
   if (/\bin Film\\?"/i.test(t) || /\\"\.?$/.test(t)) return false;
+  if (/={2,}/.test(t)) return false;
   return true;
+}
+
+export function sentenceSupportedByClaim(
+  sentence: string,
+  claimText: string,
+  articleScore?: number,
+): boolean {
+  if (articleScore !== undefined && articleScore >= 38) return true;
+  return claimTokenOverlap(claimText, sentence) >= 0.06;
 }
