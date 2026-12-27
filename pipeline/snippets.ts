@@ -91,6 +91,10 @@ export function pickBestCitationSentence(text: string, subjectHint?: string): st
     for (const token of hints) {
       if (lower.includes(token)) score += 40;
     }
+    const primaryHint = hints[0];
+    if (primaryHint && (lower.startsWith(primaryHint) || lower.includes(`${primaryHint} `))) {
+      score += 60;
+    }
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
@@ -116,4 +120,15 @@ export function cleanWikipediaSnippet(content: string, subjectHint?: string): st
   const best = pickBestCitationSentence(normalized, subjectHint);
   if (best) return best;
   return normalized;
+}
+
+/** Citation body must be a real sentence, not a title echo or search fragment. */
+export function isMeaningfulFactText(text: string, sourceTitle?: string): boolean {
+  const t = text.trim();
+  if (!t || isSnippetFragment(t)) return false;
+  const title = (sourceTitle ?? "").trim();
+  if (title && t.toLowerCase() === title.toLowerCase()) return false;
+  const words = t.replace(/[.!?]["')\]]?$/u, "").split(/\s+/).filter(Boolean);
+  if (words.length < 4) return false;
+  return true;
 }

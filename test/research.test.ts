@@ -106,10 +106,20 @@ test("hitsToFacts stores Wikipedia sourceTitle on facts", () => {
 
 test("hitsToFacts deduplicates URLs and caps count", () => {
   const hits: SearchHit[] = [
-    { url: "https://example.com/a", content: "First", title: "A" },
-    { url: "https://example.com/a", content: "Duplicate" },
-    { url: "https://example.com/b", content: "Second" },
-    { url: "https://example.com/c", content: "Third" },
+    {
+      url: "https://example.com/a",
+      content: "First fact sentence with enough words to cite.",
+      title: "A",
+    },
+    { url: "https://example.com/a", content: "Duplicate url should be skipped entirely." },
+    {
+      url: "https://example.com/b",
+      content: "Second fact sentence with enough words to cite.",
+    },
+    {
+      url: "https://example.com/c",
+      content: "Third fact sentence with enough words to cite.",
+    },
   ];
   const facts = hitsToFacts(hits, 2);
   assert.equal(facts.length, 2);

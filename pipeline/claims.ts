@@ -173,7 +173,14 @@ export function matchTokens(text: string): string[] {
         .replace(/[^\p{L}\p{N}\s]/gu, " ")
         .split(/\s+/)
         .filter((token) => token.length > 1 && !STOP.has(token))
-        .map((token) => (token.length > 4 ? token.replace(/(?:es|s)$/, "") : token)),
+        .map((token) => {
+          if (token.length <= 4) return token;
+          if (token.endsWith("s") && !token.endsWith("ss")) {
+            const sans = token.slice(0, -1);
+            if (sans.length >= 4) return sans;
+          }
+          return token;
+        }),
     ),
   ];
 }

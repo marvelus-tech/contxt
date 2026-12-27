@@ -189,6 +189,21 @@ function hitTitleMatchesSubject(hit: SearchHit, claimText: string, entities: str
   return false;
 }
 
+/** Spoken "George Bush" in the early 1990s must not match George W. Bush pages. */
+function wrongGeorgeBushRejectsHit(claimText: string, hitTitle: string): boolean {
+  if (!/\bgeorge\b/i.test(claimText) || !/\bbush\b/i.test(claimText)) return false;
+  if (!/\b(?:president|presidency)\b/i.test(claimText)) return false;
+  const title = hitTitle.trim().toLowerCase();
+  const hwEra =
+    /\b199[0-3]\b/.test(claimText) ||
+    /\b1989\b/.test(claimText) ||
+    /\b41st\b/i.test(claimText);
+  if (!hwEra) return false;
+  if (title === "george w. bush" || title.startsWith("george w. bush ")) return true;
+  if (title.includes("george w. bush") && !title.includes("h. w")) return true;
+  return false;
+}
+
 function genericOfficeRejectsHit(claimText: string, hitTitle: string): boolean {
   const title = hitTitle.trim().toLowerCase();
   if (title === "president of the united states" || title === "list of presidents of the united states") {
@@ -241,6 +256,7 @@ export function scoreHitRelevance(
   discourse?: DiscourseSnapshot,
 ): number {
   const entities = extractEntityPhrases(claimText);
+  if (wrongGeorgeBushRejectsHit(claimText, hit.title ?? "")) return 0;
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
@@ -299,10 +315,20 @@ function rankSubjectHits(hits: SearchHit[], claimText: string): SearchHit[] {
     entities[0];
   if (!primary || hits.length <= 1) return hits;
   const normPrimary = normalizeHaystack(primary.replace(/^The\s+/i, ""));
+  const bush1992 =
+    /\bgeorge\b/i.test(claimText) &&
+    /\bbush\b/i.test(claimText) &&
+    /\b(?:president|presidency)\b/i.test(claimText) &&
+    /\b199[0-3]\b/.test(claimText);
   return [...hits].sort((a, b) => {
     const aTitle = normalizeHaystack(a.title ?? "");
     const bTitle = normalizeHaystack(b.title ?? "");
     const score = (title: string) => {
+      if (bush1992) {
+        if (title.includes("presidency of george h. w. bush")) return -2;
+        if (title === "george h. w. bush") return -1;
+        if (title.includes("george w. bush")) return 50;
+      }
       if (title === normPrimary) return 0;
       if (title.startsWith(`${normPrimary} `) || title.startsWith(`${normPrimary},`)) return 1;
       if (title.includes(normPrimary)) return 2 + title.length / 100;

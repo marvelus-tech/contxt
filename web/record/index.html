@@ -62,10 +62,16 @@
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head insight-stage__head--live">
           <h2 id="insight-heading" class="sr-only">Topic slides</h2>
-          <nav class="carousel-nav carousel-nav--legacy" aria-label="Browse moments" hidden>
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
-            <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
+          <nav class="deck-nav" id="deck-nav" aria-label="Browse insights" hidden>
+            <button type="button" class="deck-nav__btn deck-nav__btn--prev" id="btn-prev" aria-label="Previous insight">
+              <span class="deck-nav__glyph" aria-hidden="true">&#8592;</span>
+              <span class="deck-nav__text">Back</span>
+            </button>
+            <p class="deck-nav__count" id="carousel-count" aria-live="polite">1 of 1</p>
+            <button type="button" class="deck-nav__btn deck-nav__btn--next" id="btn-next" aria-label="Next insight">
+              <span class="deck-nav__text">Forward</span>
+              <span class="deck-nav__glyph" aria-hidden="true">&#8594;</span>
+            </button>
           </nav>
           <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel" hidden>
             Moments

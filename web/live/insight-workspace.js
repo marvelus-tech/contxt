@@ -1,6 +1,10 @@
 /** Insight carousel, moments sheet, and hero. Shared by live record and baked sessions. */
 
-import { isSnippetFragment, pickBestCitationSentence } from "./snippet-text.js";
+import {
+  isMeaningfulFactText,
+  isSnippetFragment,
+  pickBestCitationSentence,
+} from "./snippet-text.js";
 
 const FEED_TYPES = new Set([
   "page-created",
@@ -158,10 +162,10 @@ function factDisplayText(fact) {
   if (!raw) return "";
   const hint = fact?.sourceTitle ?? "";
   let sentence = pickBestCitationSentence(raw, hint);
-  if (isSnippetFragment(sentence)) {
-    const title = String(fact?.sourceTitle ?? "").trim();
-    sentence = title || raw;
+  if (!isMeaningfulFactText(sentence, hint)) {
+    sentence = pickBestCitationSentence(raw);
   }
+  if (!isMeaningfulFactText(sentence, hint)) return "";
   return sentence.length > 280 ? truncate(sentence, 280) : sentence;
 }
 
@@ -569,6 +573,10 @@ export function createInsightWorkspace(refs, options = {}) {
       insightText &&
       insightNorm !== titleNorm &&
       !(titleNorm && insightNorm.startsWith(titleNorm.replace(/…$/u, "").trimEnd()));
+    const factsFallback =
+      !showInsight && factsList.length
+        ? `<div class="topic-slide__facts-visible">${slideFactsHtml(page, page.id, prevFactCount)}</div>`
+        : "";
     const insightBlock = showInsight
       ? `<p class="topic-slide__insight">${escapeHtml(insightText)}</p>`
       : "";
@@ -577,7 +585,10 @@ export function createInsightWorkspace(refs, options = {}) {
     const sourceBlock = /^https?:\/\//i.test(sourceHref)
       ? `<a class="topic-slide__source" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(sourceDomain(sourceHref))}</a>`
       : "";
-    const legacyFacts = slideFactsHtml(page, page.id, prevFactCount);
+    const legacyFacts =
+      showInsight || factsFallback
+        ? `<div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${slideFactsHtml(page, page.id, prevFactCount)}</div>`
+        : "";
     return `
     <div class="topic-slide__visual-wrap">${visualBlockHtml(page, presentation)}</div>
     <div class="topic-slide__body">
@@ -586,10 +597,11 @@ export function createInsightWorkspace(refs, options = {}) {
       ${showHeroStats ? heroStatHtml(heroes[0], false) : ""}
       ${showHeroStats ? heroStatHtml(heroes[1], true) : ""}
       ${insightBlock}
+      ${factsFallback}
       ${supportingLinesHtml(page, presentation, primaryIdx)}
       ${sourceBlock}
     </div>
-    <div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${legacyFacts}</div>
+    ${legacyFacts}
   `;
   }
 
@@ -868,6 +880,9 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function updateCarouselChrome() {
+    const deckNav = document.getElementById("deck-nav");
+    const showNav = pageOrder.length > 1;
+    if (deckNav) deckNav.hidden = !showNav;
     const idx = pageOrder.indexOf(selectedId);
     if (idx < 0) {
       if (carouselCount) carouselCount.textContent = "—";
@@ -1049,6 +1064,29 @@ export function createInsightWorkspace(refs, options = {}) {
   if (detailEl && live) {
     detailEl.classList.add("insight-deck");
     showDeckEmpty();
+    let touchStartX = 0;
+    detailEl.addEventListener(
+      "touchstart",
+      (event) => {
+        touchStartX = event.changedTouches[0]?.clientX ?? 0;
+      },
+      { passive: true },
+    );
+    detailEl.addEventListener(
+      "touchend",
+      (event) => {
+        const endX = event.changedTouches[0]?.clientX ?? 0;
+        const delta = endX - touchStartX;
+        if (Math.abs(delta) < 52) return;
+        moveTopic(delta > 0 ? -1 : 1);
+      },
+      { passive: true },
+    );
+    detailEl.addEventListener("click", (event) => {
+      const slide = event.target.closest?.(".topic-slide");
+      if (!slide?.dataset?.pageId) return;
+      if (slide.dataset.pageId !== selectedId) selectPage(slide.dataset.pageId, true);
+    });
   }
 
   return {

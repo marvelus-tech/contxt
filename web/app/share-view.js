@@ -1,4 +1,5 @@
 import { loadApiConfig } from "./api-client.js";
+import { repairCitationFactsInPages } from "./fact-repair.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
@@ -45,6 +46,7 @@ if (!token) {
       );
 
       const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
+      await repairCitationFactsInPages(normalized.pages);
 
       workspace.revealWorkspace();
       workspace.applySnapshot({

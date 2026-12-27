@@ -229,8 +229,64 @@
   max-width: none;
 }
 
-.record-layout .insight-stage__head--live .carousel-nav--legacy {
+.deck-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.35rem auto 0.85rem;
+  padding: 0  var(--cntxt-gutter);
+  max-width: 40rem;
+  width: 100%;
+}
+
+.deck-nav[hidden] {
   display: none !important;
+}
+
+.deck-nav__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--record-primary) 35%, var(--line));
+  background: var(--record-card);
+  color: var(--record-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.deck-nav__btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.deck-nav__btn:not(:disabled):hover,
+.deck-nav__btn:not(:disabled):focus-visible {
+  background: color-mix(in srgb, var(--record-primary) 8%, var(--record-card));
+  outline: 2px solid color-mix(in srgb, var(--record-primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.deck-nav__glyph {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.deck-nav__count {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-width: 5.5rem;
+  text-align: center;
 }
 
 .record-layout .insight-stage__head--live .browse-btn[hidden] {
@@ -289,9 +345,25 @@
   display: inline;
 }
 
+@media (max-width: 899px) {
+  .record-layout.is-capturing .cntxt-main.record-layout {
+    padding-bottom: calc(var(--record-dock-clearance-live) + 1.25rem);
+  }
+
+  .record-layout.is-capturing .record-transcript-panel {
+    position: relative;
+    z-index: 4;
+    margin-bottom: 0.75rem;
+  }
+
+  .record-layout.is-capturing .record-dock {
+    z-index: 20;
+  }
+}
+
 @media (min-width: 821px) {
   .record-layout .workspace.moments-open {
-    grid-template-columns: minmax(0, 1fr) minmax(14rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30rem);
   }
 
   .record-layout .workspace.moments-open .moments-panel {
@@ -333,16 +405,15 @@
 
 .insight-deck {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: stretch;
-  gap: 1rem;
-  overflow-x: auto;
+  gap: 0;
+  overflow-x: hidden;
   overflow-y: visible;
-  scroll-snap-type: x proximity;
-  padding: 1.25rem var(--cntxt-gutter) 2rem;
-  margin: 0 calc(-1 * var(--cntxt-gutter));
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  padding: 0.35rem var(--cntxt-gutter) 1.5rem;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .insight-deck__empty {
@@ -352,6 +423,25 @@
   max-width: var(--cntxt-measure);
   margin: 0 auto;
   animation: record-empty-pulse 2.6s ease-in-out infinite;
+}
+
+.record-layout .topic-slide {
+  flex: none;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  display: none;
+  transform: none;
+  opacity: 1;
+}
+
+.record-layout .topic-slide.is-active {
+  display: block;
+  z-index: 2;
+}
+
+.record-layout .topic-slide.is-prior {
+  display: none;
 }
 
 .topic-slide {

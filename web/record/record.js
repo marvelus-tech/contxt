@@ -14,6 +14,7 @@ await mountAccountChip({
   signInPath: "../../app/index.html",
 });
 const recordApiConfig = await loadApiConfig();
+import { repairCitationFactsInPages } from "./fact-repair.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {
@@ -371,6 +372,18 @@ const workspace = createInsightWorkspace(
   { mode: "live", presentation: true, showHeroStats: false },
 );
 
+let citationRepairPass = 0;
+
+async function repairSnapshotCitationFacts(snapshot) {
+  if (!snapshot?.pages?.length) return;
+  const pass = ++citationRepairPass;
+  const changed = await repairCitationFactsInPages(snapshot.pages);
+  if (changed && pass === citationRepairPass) {
+    workspace.applySnapshot(snapshot, liveWorkspaceContext());
+    schedulePresentationEnrichment(snapshot);
+  }
+}
+
 function schedulePresentationEnrichment(snapshot) {
   for (const page of snapshot?.pages ?? []) {
     const factCount = page.facts?.length ?? 0;
@@ -457,9 +470,13 @@ function syncTranscriptPanel() {
   transcriptPanel.classList.toggle("has-lines", count > 0);
 }
 
+const TRANSCRIPT_ORPHAN_RE =
+  /^(?:New|You|The|And|But|So|Well|Now|Okay|Ok|Yes|No|I|We|It|They|He|She)\.$/i;
+
 function appendTranscriptLine(text) {
   const trimmed = String(text ?? "").trim();
   if (!trimmed || !transcriptEl) return;
+  if (TRANSCRIPT_ORPHAN_RE.test(trimmed)) return;
   const items = transcriptEl.querySelectorAll("li");
   const last = items[items.length - 1];
   const prior = last?.textContent?.trim() ?? "";
@@ -617,6 +634,7 @@ const micControl = bindMicrophone({
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
     schedulePresentationEnrichment(snapshot);
+    void repairSnapshotCitationFacts(snapshot);
   },
 });
 

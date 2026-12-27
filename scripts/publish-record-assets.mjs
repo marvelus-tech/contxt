@@ -44,6 +44,7 @@ const sharedAssets = [
   { src: join(fromLive, "insight-workspace.js"), dest: "insight-workspace.js" },
   { src: join(fromLive, "snippet-text.js"), dest: "snippet-text.js" },
   { src: join(fromLive, "topic-presentation.js"), dest: "topic-presentation.js" },
+  { src: join(fromLive, "fact-repair.js"), dest: "fact-repair.js" },
 ];
 const fontAssets = ["inter-latin-wght-normal.woff2"];
 const sharedCssSrc = join(fromWeb, "shared.css");

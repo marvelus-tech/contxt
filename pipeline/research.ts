@@ -1,7 +1,12 @@
 import { matchTokens } from "./claims.js";
 import { extractEntityPhrases } from "./entities.js";
 import { filterRelevantHits, pickRelevantHits } from "./relevance.js";
-import { cleanWikipediaSnippet, isSnippetFragment } from "./snippets.js";
+import {
+  cleanWikipediaSnippet,
+  isMeaningfulFactText,
+  isSnippetFragment,
+} from "./snippets.js";
+import { enrichHitsWithExtracts, WikipediaSearchProvider } from "./wikipedia.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
@@ -91,6 +96,36 @@ function meaningfulTokenCount(tokens: string[]): number {
   return tokens.filter((t) => t.length > 2).length;
 }
 
+function isGenericGeoEntity(phrase: string): boolean {
+  const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
+  return (
+    norm === "united states" ||
+    norm === "u.s." ||
+    norm === "u.s" ||
+    norm === "united kingdom"
+  );
+}
+
+/** Person or place anchor for Wikipedia search (skips bare country names). */
+export function primaryResearchEntity(claimText: string): string | undefined {
+  const base = stripCuriosityPrefix(claimText);
+  const entities = extractEntityPhrases(base);
+  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  return (
+    strippedEntities.find(
+      (p) =>
+        p.split(/\s+/).length >= 2 &&
+        !isGenericGeoEntity(p) &&
+        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
+        /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
+    ) ??
+    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeoEntity(p)) ??
+    entities.find((p) => /^Lake\s/i.test(p)) ??
+    strippedEntities[0] ??
+    entities[0]
+  );
+}
+
 /** Intent-first Wikipedia query: anchors, stopwords stripped, curiosity prefixes removed. */
 export function buildIntentQuery(
   claim: Claim,
@@ -106,31 +141,16 @@ export function buildIntentQuery(
     }
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
-  const entities = extractEntityPhrases(base);
-  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
-  const isGenericGeo = (phrase: string) => {
-    const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
-    return norm === "united states" || norm === "u.s." || norm === "u.s" || norm === "united kingdom";
-  };
-  const primaryEntity =
-    strippedEntities.find(
-      (p) =>
-        p.split(/\s+/).length >= 2 &&
-        !isGenericGeo(p) &&
-        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
-        /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
-    ) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeo(p)) ??
-    entities.find((p) => /^Lake\s/i.test(p)) ??
-    strippedEntities[0] ??
-    entities[0];
-  let disambiguation = "";
-  if (primaryEntity && /\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
-    disambiguation = '"George H. W. Bush"';
-  } else if (primaryEntity && /\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
-    disambiguation = '"Ross Perot" independent';
-  } else if (primaryEntity && /\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
-    disambiguation = '"Dissolution of the Soviet Union"';
+  const primaryEntity = primaryResearchEntity(base);
+  if (/\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
+    const year = claimTokens.find((t) => /^19\d{2}$/.test(t)) ?? "1992";
+    return `"George H. W. Bush" president ${year}`.trim();
+  }
+  if (/\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
+    return '"Ross Perot" 1992 presidential election independent';
+  }
+  if (/\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
+    return '"Dissolution of the Soviet Union" 1991';
   }
   const lead = primaryEntity ? `"${primaryEntity}"` : "";
   const tailTokens = claimTokens.filter((t) => {
@@ -138,7 +158,7 @@ export function buildIntentQuery(
     const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
     return !parts.includes(t);
   });
-  let query = [lead, disambiguation, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
   if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
@@ -158,18 +178,8 @@ function factTextFromHit(hit: SearchHit): string {
   const title = (hit.title ?? "").trim();
   let content = cleanWikipediaSnippet((hit.content ?? "").trim(), hit.title ?? "");
   if (content && isSnippetFragment(content)) content = "";
-  let primary = content || title || hit.url;
-  if (content && title) {
-    const titleLower = title.toLowerCase();
-    const contentLower = content.toLowerCase();
-    if (
-      contentLower.startsWith(titleLower) ||
-      contentLower.startsWith(`${titleLower},`) ||
-      contentLower.startsWith(`${titleLower} (`)
-    ) {
-      primary = content;
-    }
-  }
+  if (!content || !isMeaningfulFactText(content, title)) return "";
+  const primary = content;
   return primary.length > SNIPPET_MAX
     ? `${primary.slice(0, SNIPPET_MAX - 1)}…`
     : primary;
@@ -301,10 +311,11 @@ export class WebResearcher implements Researcher {
       return [];
     }
     try {
-      const primaryEntity = extractEntityPhrases(claim.text).find(
-        (p) => p.split(/\s+/).length >= 2,
-      );
+      const primaryEntity = primaryResearchEntity(claim.text);
       let hits = await this.options.provider.search(query, maxFacts * 2);
+      if (hits.length === 0 && primaryEntity) {
+        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
+      }
       let relevant = pickRelevantHits(hits, claim.text, context?.discourse);
       if (
         relevant.length === 0 &&
@@ -313,6 +324,16 @@ export class WebResearcher implements Researcher {
       ) {
         hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
         relevant = pickRelevantHits(hits, claim.text, context?.discourse);
+      }
+      if (this.options.provider.id === "wikipedia" && relevant.length > 0) {
+        const fetchImpl =
+          this.options.provider instanceof WikipediaSearchProvider
+            ? this.options.provider.fetchImpl
+            : fetch;
+        relevant = await enrichHitsWithExtracts(
+          relevant.slice(0, Math.min(maxFacts, 2)),
+          fetchImpl,
+        );
       }
       const factCap =
         this.options.provider.id === "wikipedia"

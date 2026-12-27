@@ -3,11 +3,30 @@ import test from "node:test";
 import {
   cleanWikipediaSnippet,
   firstCompleteSentence,
+  isMeaningfulFactText,
   isSnippetFragment,
   pickBestCitationSentence,
 } from "../pipeline/snippets.js";
+import { matchTokens } from "../pipeline/claims.js";
 import { hitsToFacts } from "../pipeline/research.js";
 import { pickRelevantHits } from "../pipeline/relevance.js";
+
+test("matchTokens does not stem states into stat", () => {
+  const tokens = matchTokens("George Bush was the president of The United States in 1992.");
+  assert.ok(tokens.includes("state") || tokens.includes("states"));
+  assert.equal(tokens.includes("stat"), false);
+});
+
+test("isMeaningfulFactText rejects title echoes and Systems.", () => {
+  assert.equal(isMeaningfulFactText("Ross Perot", "Ross Perot"), false);
+  assert.equal(isMeaningfulFactText("Systems.", "Ross Perot"), false);
+  assert.ok(
+    isMeaningfulFactText(
+      "Henry Ross Perot ran an independent campaign in the 1992 U.S. presidential election.",
+      "Ross Perot",
+    ),
+  );
+});
 
 test("cleanWikipediaSnippet keeps U.S. inside one sentence", () => {
   const snippet =
