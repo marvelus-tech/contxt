@@ -7,6 +7,14 @@ const statusEl = document.getElementById("status");
 const listEl = document.getElementById("session-list");
 const userLine = document.getElementById("user-line");
 
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function showStatus(message, bad = false) {
   statusEl.hidden = false;
   statusEl.textContent = message;
@@ -60,12 +68,18 @@ if (!apiBase) {
       const preview = document.createElement("div");
       preview.className = "session-card__preview";
       preview.setAttribute("aria-hidden", "true");
-      preview.innerHTML =
-        '<span class="session-card__sheet session-card__sheet--back"></span><span class="session-card__sheet"></span>';
-      const mark = document.createElement("span");
-      mark.className = "session-card__mark";
-      mark.textContent = "Saved session";
-      preview.appendChild(mark);
+      preview.innerHTML = `<span class="session-card__fallback">${escapeHtml((s.title || "S").slice(0, 1))}</span>`;
+      apiFetch(apiBase, `/api/sessions/${s.id}`)
+        .then((detail) => {
+          const pages = detail.snapshot?.pages ?? [];
+          const image = pages.map((page) => page.presentation?.heroImageUrl).find(Boolean);
+          if (!image) return;
+          const img = document.createElement("img");
+          img.src = image;
+          img.alt = "";
+          preview.replaceChildren(img);
+        })
+        .catch(() => {});
       const open = document.createElement("a");
       open.href = `session.html?id=${encodeURIComponent(s.id)}`;
       open.textContent = s.title;
@@ -87,6 +101,11 @@ if (!apiBase) {
         });
         location.reload();
       });
+      const menu = document.createElement("details");
+      menu.className = "session-card__menu";
+      const summary = document.createElement("summary");
+      summary.setAttribute("aria-label", `More actions for ${s.title}`);
+      summary.textContent = "More";
       const del = document.createElement("button");
       del.type = "button";
       del.className = "btn-danger";
@@ -96,6 +115,7 @@ if (!apiBase) {
         await apiFetch(apiBase, `/api/sessions/${s.id}`, { method: "DELETE" });
         location.reload();
       });
+      menu.append(summary, del);
       const share = document.createElement("button");
       share.type = "button";
       share.className = "btn-tonal";
@@ -115,7 +135,7 @@ if (!apiBase) {
           showStatus(err instanceof Error ? err.message : "Share link failed.", true);
         }
       });
-      actions.append(rename, share, del);
+      actions.append(rename, share, menu);
       li.append(preview, open, meta, actions);
       listEl.appendChild(li);
     }

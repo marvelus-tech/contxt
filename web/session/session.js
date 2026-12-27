@@ -1,6 +1,7 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
 import { loadPreloadedSession } from "./ingest.js";
+import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 
 const sessionReturn = `${location.pathname}${location.search}`;
 await ensureSignedIn({
@@ -77,6 +78,18 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function sourcePublication(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) return "Wikipedia";
+    if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
+    if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    return host;
+  } catch {
+    return "Source";
+  }
+}
+
 function truncate(text, max) {
   const t = String(text ?? "").trim();
   if (t.length <= max) return t;
@@ -100,7 +113,7 @@ function durationLabel(ms) {
 function insightHeadline(page) {
   if (!page) return "Moment";
   const fact = page.facts?.[0]?.text;
-  if (fact) return truncate(fact, HEADLINE_MAX);
+  if (fact) return fact;
   if (page.title) return truncate(page.title, HEADLINE_MAX);
   return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
 }
@@ -177,9 +190,9 @@ function feedRowLabel(event, page) {
   if (page) return insightHeadline(page);
   if (event.claim) {
     const who = event.speaker ? `${event.speaker}: ` : "";
-    return truncate(`${who}${event.claim}`, HEADLINE_MAX);
+    return `${who}${event.claim}`;
   }
-  return truncate(event.detail || "Moment", HEADLINE_MAX);
+  return event.detail || "Moment";
 }
 
 function renderFeed() {
@@ -217,43 +230,27 @@ function renderFeed() {
 }
 
 function renderInsightHero(page) {
-  const facts = (page.facts ?? []).map(
-    (fact, i) => `<li class="fact-card">
-        <div class="fact-card__head">
-          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
-        </div>
-        <p class="fact-card__text">${escapeHtml(fact.text)}</p>
-        <a class="fact-card__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
-      </li>`,
-  );
-  const factsBlock = facts.length
-    ? `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`
-    : `<p class="muted">No cited facts on this moment yet.</p>`;
-
-  const claims = (page.claims ?? [])
-    .slice(0, 12)
-    .map(
-      (item) =>
-        `<li><time>${formatClock(item.startMs)}</time> ${
-          item.speaker ? `<strong>${escapeHtml(item.speaker)}:</strong> ` : ""
-        }${escapeHtml(item.text)}</li>`,
-    )
-    .join("");
-
-  const transcriptBlock = claims
-    ? `<details class="transcript-disclosure"><summary>What was said</summary><ul>${claims}</ul></details>`
+  const fact = page.facts?.[0];
+  const image = page.presentation?.heroImageUrl
+    ? `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(page.presentation.heroImageUrl)}" alt="" width="640" height="400"></div>`
+    : `<div class="topic-slide__visual topic-slide__visual--empty" aria-hidden="true"></div>`;
+  const source = fact?.sourceUrl
+    ? `<a class="topic-slide__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourcePublication(fact.sourceUrl))}</a>`
     : "";
-
   const hook = spokenHook(page);
-  const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
-
   detailEl.innerHTML = `
-    <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-    <h3 class="sr-only">${escapeHtml(insightHeadline(page))}</h3>
-    ${factsBlock}
-    ${hookBlock}
-    ${transcriptBlock}
-    <a class="btn-primary present-link" href="deck.html#${encodeURIComponent(page.id)}">Present this topic</a>
+    <article class="topic-slide is-active">
+      <div class="topic-slide__frame topic-slide__frame--present">
+        ${image}
+        <div class="topic-slide__body">
+          <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
+          <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
+          ${fact && fact.text !== insightHeadline(page) ? `<p class="topic-slide__fact">${escapeHtml(fact.text)}</p>` : fact ? "" : `<p class="muted">No cited facts on this moment yet.</p>`}
+          ${hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : ""}
+          ${source}
+        </div>
+      </div>
+    </article>
   `;
 }
 
@@ -310,6 +307,12 @@ for (const chip of document.querySelectorAll("[data-filter]")) {
 searchEl.addEventListener("input", () => renderFeed());
 
 btnBrowse.addEventListener("click", () => setMomentsOpen(!momentsOpen));
+function syncBrowse() {
+  const desktop = window.matchMedia("(min-width: 821px)").matches;
+  btnBrowse.hidden = desktop && !momentsPanel.hidden;
+}
+syncBrowse();
+window.matchMedia("(min-width: 821px)").addEventListener("change", syncBrowse);
 btnCloseMoments.addEventListener("click", () => setMomentsOpen(false));
 btnPrev.addEventListener("click", () => moveTopic(-1));
 btnNext.addEventListener("click", () => moveTopic(1));
@@ -330,8 +333,11 @@ audio.addEventListener("timeupdate", () => highlightByAudio(audio.currentTime * 
 audio.addEventListener("seeked", () => highlightByAudio(audio.currentTime * 1000));
 
 document.addEventListener("keydown", (event) => {
-  if (event.target !== document.body && event.target !== detailEl) return;
-  if (event.code === "Space") {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+  const stage = document.getElementById("insight-stage");
+  if (!stage || !(target === document.body || stage.contains(target))) return;
+  if (event.code === "Space" && target === document.body) {
     event.preventDefault();
     if (audio.paused) audio.play();
     else audio.pause();
@@ -346,6 +352,24 @@ document.addEventListener("keydown", (event) => {
     moveTopic(1);
   }
 });
+
+let touchStartX = 0;
+detailEl.addEventListener("touchstart", (event) => {
+  touchStartX = event.changedTouches[0]?.clientX ?? 0;
+}, { passive: true });
+detailEl.addEventListener("touchend", (event) => {
+  const delta = (event.changedTouches[0]?.clientX ?? 0) - touchStartX;
+  if (Math.abs(delta) < 52) return;
+  moveTopic(delta > 0 ? -1 : 1);
+}, { passive: true });
+
+for (const page of pages) {
+  if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+  enqueuePageEnrichment(page.id, async (signal) => {
+    page.presentation = await enrichPagePresentation(page, { signal });
+    if (page.id === selectedId) renderInsightHero(page);
+  }).catch(() => {});
+}
 
 function renderSteps(activeIndex) {
   stepsEl.replaceChildren();
@@ -385,6 +409,7 @@ function showReady() {
   transportEl.hidden = false;
   renderFeed();
   initMomentsPanel();
+  syncBrowse();
   const fromHash = decodeURIComponent(location.hash.replace(/^#/, ""));
   const firstPage = pages[0]?.id;
   selectPage(pageById.has(fromHash) ? fromHash : firstPage, false);

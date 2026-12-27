@@ -137,7 +137,12 @@ function escapeHtml(text) {
 
 function sourceDomain(url) {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) return "Wikipedia";
+    if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
+    if (host === "wikidata.org" || host.endsWith(".wikidata.org")) return "Wikidata";
+    if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    return host;
   } catch {
     return "Source";
   }
@@ -287,10 +292,9 @@ function spokenHook(page) {
 export function createInsightWorkspace(refs, options = {}) {
   const live = (options.mode ?? "live") === "live";
   const presentationEnabled =
-    live &&
-    (options.presentation === true ||
-      refs.detailEl?.dataset.presentation === "v1" ||
-      document.querySelector("#topic-detail")?.dataset.presentation === "v1");
+    options.presentation === true ||
+    refs.detailEl?.dataset.presentation === "v1" ||
+    document.querySelector("#topic-detail")?.dataset.presentation === "v1";
   const showHeroStats = options.showHeroStats !== false;
 
   const workspaceEl = refs.workspaceEl;
@@ -607,7 +611,7 @@ export function createInsightWorkspace(refs, options = {}) {
 
   function buildSlideFrameHtml(page, prevFactCount = 0) {
     const pageId = page?.id;
-    if (live && presentationEnabled && (page?.facts?.length ?? 0) > 0) {
+    if (presentationEnabled && (page?.facts?.length ?? 0) > 0) {
       return buildPresentationSlideHtml(page, prevFactCount);
     }
     const factsBlock = slideFactsHtml(page, pageId, prevFactCount);
@@ -752,7 +756,7 @@ export function createInsightWorkspace(refs, options = {}) {
     slide.classList.toggle("insight-hero--skipped", skipped);
     const frame = document.createElement("div");
     const usePresent =
-      live && presentationEnabled && (factsList.length ?? 0) > 0;
+      presentationEnabled && (factsList.length ?? 0) > 0;
     frame.className = usePresent
       ? "topic-slide__frame topic-slide__frame--present"
       : "topic-slide__frame";
@@ -770,7 +774,7 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function syncDeckClasses() {
-    if (!detailEl || !live) return;
+    if (!detailEl || (!live && !presentationEnabled)) return;
     const idx = selectedId ? pageOrder.indexOf(selectedId) : -1;
     for (const id of pageOrder) {
       const slide = detailEl.querySelector(`.topic-slide[data-page-id="${CSS.escape(id)}"]`);
@@ -902,7 +906,8 @@ export function createInsightWorkspace(refs, options = {}) {
     if (!pageId || !pageById.has(pageId)) return;
     selectedId = pageId;
     const page = pageById.get(pageId);
-    if (live) {
+    if (live || presentationEnabled) {
+      if (!live) detailEl.replaceChildren();
       upsertSlide(page);
       syncDeckClasses();
     } else {
@@ -1050,7 +1055,10 @@ export function createInsightWorkspace(refs, options = {}) {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.target !== document.body && event.target !== detailEl) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+    const stage = detailEl?.closest(".insight-stage") ?? detailEl;
+    if (!stage || !(target === document.body || stage.contains(target))) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       moveTopic(-1);
@@ -1061,7 +1069,7 @@ export function createInsightWorkspace(refs, options = {}) {
     }
   });
 
-  if (detailEl && live) {
+  if (detailEl) {
     detailEl.classList.add("insight-deck");
     showDeckEmpty();
     let touchStartX = 0;

@@ -64,7 +64,7 @@
   gap: 0.85rem;
 }
 .session-list.is-cards {
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
 }
 
 .session-list li,
@@ -76,6 +76,56 @@
   padding: 1.05rem 1.15rem 1.15rem;
 }
 
+.session-card__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.session-card__fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  font-weight: 650;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.session-card__menu { position: relative; }
+.session-card__menu summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: var(--raised);
+  font-weight: 650;
+}
+.session-card__menu summary::-webkit-details-marker { display: none; }
+.session-card__menu .btn-danger {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 2;
+}
+.session-list .app-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.session-list .app-actions .btn-secondary,
+.session-list .app-actions .btn-tonal,
+.session-list .app-actions .session-card__menu summary {
+  padding-inline: 0.7rem;
+  font-size: 0.86rem;
+}
+@media (max-width: 420px) {
+  .session-list .app-actions { flex-wrap: wrap; }
+}
 .session-card__preview {
   position: relative;
   height: 7.5rem;

@@ -139,6 +139,7 @@ const meta = {
 
 const artifactNames = ["deck.html", "timeline.json", "claims.json", "scorecard.json"];
 const uiNames = ["index.html", "session.css", "session.js", "ingest.js", "README.txt"];
+const liveUi = ["topic-presentation.js"];
 
 for (const file of artifactNames) {
   await cp(join(result.runDir, file), join(sessionDir, file));
@@ -151,6 +152,9 @@ for (const file of uiNames) {
     await cp(src, join(sessionDir, file));
   } catch {
   }
+}
+for (const file of liveUi) {
+  await cp(join(root, "web/live", file), join(sessionDir, file));
 }
 
 for (const stale of ["auth-gate.js", "account-chip.js"]) {

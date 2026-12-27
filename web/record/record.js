@@ -536,6 +536,9 @@ const micControl = bindMicrophone({
     if (phase === "paused") {
       message = "Recording paused. Tap Resume to continue.";
     }
+    if (phase === "denied") {
+      message = "Microphone access is blocked. Allow the microphone for this site in the browser address bar, then tap Record again.";
+    }
     statusEl.textContent = message;
     const isBad = failedPhases.has(notice.phase);
     statusEl.classList.toggle("is-bad", isBad);

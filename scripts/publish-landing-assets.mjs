@@ -33,6 +33,7 @@ for (const dir of new Set([staging, outDir])) {
   for (const file of landingFiles) {
     await cp(join(fromLanding, file), join(dir, file));
   }
+  await cp(join(fromLanding, "assets"), join(dir, "assets"), { recursive: true });
   for (const file of siteRootFiles) {
     await cp(join(fromWeb, file), join(dir, file));
   }

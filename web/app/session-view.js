@@ -3,6 +3,7 @@ import { runAuthHandoff } from "./api-session.js";
 
 await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
 import { repairCitationFactsInPages } from "./fact-repair.js";
+import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
@@ -62,7 +63,7 @@ if (!sessionId) {
           researchNote: null,
           sessionMeta: document.getElementById("session-meta"),
         },
-        { mode: "readonly" },
+        { mode: "readonly", presentation: true, showHeroStats: false },
       );
 
       workspace.revealWorkspace();
@@ -73,6 +74,16 @@ if (!sessionId) {
         pagesUpdated: data.snapshot?.meta?.pagesUpdated,
         researchRequests: data.snapshot?.meta?.researchRequests,
       });
+      for (const page of normalized.pages) {
+        if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+        workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
+        enqueuePageEnrichment(page.id, async (signal) => {
+          const presentation = await enrichPagePresentation(page, { signal });
+          workspace.patchPagePresentation(page.id, presentation);
+        }).catch(() => {
+          workspace.patchPagePresentation(page.id, { imageStatus: "miss" });
+        });
+      }
 
       loadStatus.hidden = true;
       workspaceEl.hidden = false;

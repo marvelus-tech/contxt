@@ -131,7 +131,9 @@
     }
     .hero-stack {
       position: relative;
-      min-height: 28rem;
+      display: grid;
+      gap: 0.85rem;
+      min-height: 0;
     }
     .hero-card {
       background: var(--surface);
@@ -139,28 +141,17 @@
       box-shadow: var(--depth-3);
     }
     .hero-card--transcript {
-      position: absolute;
-      left: 0;
-      top: 2.25rem;
-      width: min(15.5rem, 58%);
       padding: 0.9rem 1rem 1rem;
-      z-index: 1;
+      max-width: 22rem;
     }
     .hero-card--insight {
-      position: absolute;
-      right: 0;
-      top: 0;
-      width: min(19.5rem, 68%);
       overflow: hidden;
-      z-index: 2;
+      margin-left: 1.5rem;
     }
     .hero-card--source {
-      position: absolute;
-      left: 0.5rem;
-      bottom: 0.25rem;
-      width: min(15rem, 62%);
       padding: 0.85rem 0.95rem;
-      z-index: 3;
+      max-width: 18rem;
+      margin-left: auto;
     }
     .hero-preview__head {
       display: flex;
@@ -207,11 +198,14 @@
     .hero-frame__art {
       display: block;
       width: 100%;
-      height: 8.5rem;
+      height: 9.5rem;
+      object-fit: cover;
       border-radius: 11px;
-      background:
-        linear-gradient(180deg, rgba(22, 21, 19, 0.08), rgba(22, 21, 19, 0.28)),
-        linear-gradient(135deg, #c9d7ea, #8aa4c4 45%, #d7c4a3);
+    }
+    .hero-frame__credit {
+      margin: 0.35rem 0 0;
+      font-size: 0.68rem;
+      color: var(--muted);
     }
     .hero-card--insight .hero-card__body {
       padding: 0.15rem 1rem 1rem;
@@ -272,16 +266,11 @@
       opacity: 0.55;
     }
     .hero-brand {
-      margin: 0;
-      padding: 0 var(--cntxt-gutter) 0.15rem;
-      align-self: end;
-      font-family: var(--sans);
-      font-weight: 500;
-      font-size: clamp(3.5rem, 12vw, 7.5rem);
-      letter-spacing: -0.06em;
-      line-height: 0.82;
-      color: color-mix(in srgb, var(--ink) 7%, transparent);
-      pointer-events: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
     }
 
     .use-row {
@@ -481,11 +470,11 @@
     </div>
   </header>
   <main id="story">
-    <section class="hero-shell hero-shell--light" aria-labelledby="product">
+    <section class="hero-shell hero-shell--light" aria-labelledby="hero-title">
       <div class="hero-inner">
         <div class="hero-copy">
           <p class="kicker hero-enter">Context for anything you say out loud</p>
-          <p class="promise hero-enter hero-enter--delay">We see what you mean.</p>
+          <h1 id="hero-title" class="promise hero-enter hero-enter--delay">We see what you mean.</h1>
           <p class="hero-lede hero-enter hero-enter--delay">CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
           <div class="cta-row hero-enter hero-enter--delay">
             <a class="btn btn-play btn-primary" href="app/?return=/cntxt/sessions/record/">Start live session</a>
@@ -503,36 +492,24 @@
             <article class="hero-card hero-card--transcript">
               <div class="hero-preview__head">
                 <p class="hero-preview__pill"><span class="hero-preview__live" aria-hidden="true"></span> Live session</p>
-                <p class="hero-preview__meta">Meeting, 12:04</p>
+                <p class="hero-preview__meta">12:04</p>
               </div>
-              <p class="hero-preview__quote">"Infrastructure spend tracked below peer cities for three straight years."</p>
+              <p class="hero-preview__quote">"The 1992 federal budget deficit was over 300 billion dollars."</p>
             </article>
             <article class="hero-card hero-card--insight">
               <div class="hero-frame">
-                <span class="hero-frame__art" role="img" aria-label="City infrastructure visual on the insight card"></span>
+                <img class="hero-frame__art" src="assets/meeting.jpg" alt="People in a meeting around a table" width="1280" height="851">
+                <p class="hero-frame__credit">Photo: Harless Todd, U.S. Fish and Wildlife Service. Public domain.</p>
               </div>
               <div class="hero-card__body">
-                <p class="hero-card__label">Insight, 12:04</p>
-                <p class="hero-card__title">Peer cities spent more on infrastructure</p>
-                <ul class="hero-preview__stack">
-                  <li>
-                    <span class="hero-preview__tag">Said</span>
-                    <span>Spend compared to a basket of similar metro budgets.</span>
-                  </li>
-                  <li>
-                    <span class="hero-preview__tag">Source</span>
-                    <span><span class="hero-preview__source">City audit report, 2024</span> linked on the topic page.</span>
-                  </li>
-                  <li>
-                    <span class="hero-preview__tag">Context</span>
-                    <span>CNTXT surfaces citations as people speak, so you can stay with the conversation.</span>
-                  </li>
-                </ul>
+                <p class="hero-card__label">Cited fact</p>
+                <p class="hero-card__title">The United States federal budget deficit was $290.4 billion in fiscal year 1992.</p>
               </div>
             </article>
             <article class="hero-card hero-card--source">
               <p class="hero-card__label">Source</p>
-              <p class="hero-card__title">City audit report, 2024</p>
+              <p class="hero-card__title">Wikipedia</p>
+              <p class="hero-preview__quote">United States federal budget</p>
             </article>
           </div>
         </aside>

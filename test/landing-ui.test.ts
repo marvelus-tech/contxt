@@ -27,7 +27,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /hero-stage/);
   assert.match(html, /data-hero-spectrum/);
   const floor = html.match(/class="hero-floor[\s\S]*?<\/div>\s*<\/section>/)?.[0] ?? "";
-  assert.match(floor, /<h1 id="product" class="hero-brand">CNTXT<\/h1>/);
+  assert.match(html, /<h1 id="hero-title"/);
+  assert.match(floor, /id="product"/);
   assert.match(floor, /data-hero-spectrum/);
   assert.match(html, /hero-hub\.js/);
   const heroCopy = html.match(/class="hero-copy"[\s\S]*?<\/div>/)?.[0] ?? "";

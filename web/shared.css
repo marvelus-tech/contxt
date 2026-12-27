@@ -326,6 +326,7 @@ details:focus-visible {
   color: var(--ink);
 }
 
+.browse-btn[hidden] { display: none !important; }
 .btn-tonal {
   background: var(--accent-soft);
   color: var(--accent);

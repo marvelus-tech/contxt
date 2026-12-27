@@ -3,7 +3,7 @@
  * Regression: record dock, insight cards, transcript, and summary must not overlap.
  */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -125,11 +125,12 @@ async function checkLayout(page, label) {
 
 async function main() {
   const { smokeRoot, url } = await prepPublishedTree();
-  const server = spawnSync(
+  const server = spawn(
     "python3",
     ["-m", "http.server", "4173", "--bind", "127.0.0.1"],
     { cwd: smokeRoot, detached: true, stdio: "ignore" },
   );
+  server.unref();
   await new Promise((r) => setTimeout(r, 600));
   const browser = await chromium.launch();
   try {

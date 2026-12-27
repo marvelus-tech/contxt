@@ -46,6 +46,7 @@ for (const dir of new Set([staging, outDir])) {
     await cp(join(fromApp, file), join(dir, file));
   }
   await cp(join(fromSession, "session.css"), join(dir, "session.css"));
+  await cp(join(root, "web/record/record.css"), join(dir, "record.css"));
   await cp(join(fromLive, "insight-workspace.js"), join(dir, "insight-workspace.js"));
   await cp(join(fromLive, "snippet-text.js"), join(dir, "snippet-text.js"));
   await cp(join(fromLive, "fact-repair.js"), join(dir, "fact-repair.js"));

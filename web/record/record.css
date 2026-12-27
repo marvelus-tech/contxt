@@ -181,8 +181,23 @@
 
 @media (max-width: 720px) {
   .record-shell {
-    --record-dock-clearance: calc(12.5rem + env(safe-area-inset-bottom, 0px));
-    --record-dock-clearance-live: calc(13.5rem + env(safe-area-inset-bottom, 0px));
+    --cntxt-gutter: 1.25rem;
+    --record-dock-clearance: calc(11.5rem + env(safe-area-inset-bottom, 0px));
+    --record-dock-clearance-live: calc(12.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .record-layout .page-head,
+  .record-layout .session-head--slim,
+  .record-body {
+    padding-left: var(--cntxt-gutter);
+    padding-right: var(--cntxt-gutter);
+  }
+  .topic-slide__visual,
+  .topic-slide__img {
+    max-height: 5.75rem;
+  }
+  .record-transcript-panel {
+    max-height: none;
+    overflow: visible;
   }
 }
 
@@ -267,8 +282,6 @@
   background-color: transparent;
   background-image: radial-gradient(rgba(22, 21, 19, 0.13) 1px, transparent 1px);
   background-size: 16px 16px;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%);
-  mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%);
 }
 
 .deck-nav {
@@ -302,10 +315,22 @@
   box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
-.deck-nav__btn:disabled {
-  opacity: 0.38;
+.deck-nav__btn:disabled,
+.carousel-nav__btn:disabled,
+.icon-btn:disabled {
+  opacity: 1;
+  color: #5c5852;
+  background: #eceae4;
+  border-color: #cfc8bc;
   cursor: not-allowed;
   box-shadow: none;
+}
+.deck-nav__btn:not(:disabled),
+.carousel-nav__btn:not(:disabled) {
+  color: var(--ink);
+  background: #fff;
+  border-color: #cfc8bc;
+  opacity: 1;
 }
 
 .deck-nav__btn:not(:disabled):hover,
@@ -323,10 +348,11 @@
 .deck-nav__count {
   margin: 0;
   font-family: var(--sans);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0;
   text-transform: none;
-  color: var(--muted);
+  color: var(--ink);
   min-width: 5.5rem;
   text-align: center;
 }
@@ -357,11 +383,6 @@
 @media (max-width: 480px) {
   .record-shell .cntxt-top__nav li:first-child {
     display: none;
-  }
-
-  .record-layout .session-head--slim {
-    padding-left: 0;
-    padding-right: 0;
   }
 }
 
@@ -608,6 +629,11 @@
   object-fit: cover;
   border-radius: 11px;
 }
+@media (max-width: 720px) {
+  .record-layout .insight-stage { min-height: 0; }
+  .topic-slide__visual,
+  .topic-slide__img { max-height: 5.5rem; height: auto; }
+}
 
 .topic-slide__credit {
   font-size: 0.65rem;
@@ -731,10 +757,10 @@
 
 .record-dock--instrument {
   --record-instrument-bg: color-mix(in srgb, var(--ink) 5%, var(--paper));
-  --record-seg-dim: color-mix(in srgb, var(--ink) 14%, var(--paper));
-  --record-seg-lit: color-mix(in srgb, var(--ink) 42%, var(--paper));
-  --record-seg-live: color-mix(in srgb, var(--record) 38%, var(--ink));
-  --record-spectrum-h: clamp(2.75rem, 9vw, 3.75rem);
+  --record-seg-dim: #b7b1a6;
+  --record-seg-lit: #1f1c18;
+  --record-seg-live: #b42318;
+  --record-spectrum-h: 2.25rem;
   padding-left: 0;
   padding-right: 0;
   padding-top: 0;
@@ -758,9 +784,14 @@
 }
 
 .record-dock__transport {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.55rem;
+}
+.record-dock .mic-status.mic-status--visible.is-bad {
+  flex: 1 0 100%;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .record-dock .record-control-wrap__label {
@@ -803,8 +834,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
-  opacity: 0.45;
+  color: var(--ink);
+  opacity: 1;
 }
 
 .record-timer::before {
@@ -1371,6 +1402,25 @@
   color: var(--muted);
   margin: 0;
   min-height: 0;
+}
+.mic-status.sr-only {
+  position: absolute;
+  clip: rect(0, 0, 0, 0);
+}
+.token-hint {
+  display: block;
+  width: auto;
+  max-width: var(--cntxt-content-max);
+  white-space: normal;
+}
+.mic-status.mic-status--visible.is-bad {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0.45rem var(--cntxt-gutter) 0.55rem;
+  clip: auto;
+  overflow: visible;
+  white-space: normal;
 }
 
 .mic-status--visible {
