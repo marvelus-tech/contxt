@@ -84,13 +84,34 @@
 }
 .session-card__fallback {
   position: absolute;
-  inset: 0;
+  inset: 0.7rem;
   display: grid;
   place-items: center;
-  font-size: 1.6rem;
-  font-weight: 650;
-  color: var(--accent);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--depth-2);
+  color: var(--ink);
+}
+.session-card__fallback-letter {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.session-card__fallback-label {
+  position: absolute;
+  left: 0.85rem;
+  right: 0.85rem;
+  bottom: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+  text-align: center;
 }
 .session-card__menu { position: relative; }
 .session-card__menu summary {
@@ -122,6 +143,11 @@
 .session-list .app-actions .session-card__menu summary {
   padding-inline: 0.7rem;
   font-size: 0.86rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.session-list.is-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
 }
 @media (max-width: 420px) {
   .session-list .app-actions { flex-wrap: wrap; }

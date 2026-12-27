@@ -64,6 +64,7 @@ function initSpectrum() {
       peak: 0,
       jitter: 0.85 + ((i * 17) % 31) / 100,
       segs,
+      col,
     });
   }
 }
@@ -118,6 +119,31 @@ function dismissRecordCoach() {
 
 btnDismissCoach?.addEventListener("click", dismissRecordCoach);
 initRecordCoach();
+
+const recordRail = document.getElementById("record-rail");
+const btnRailTranscript = document.getElementById("btn-rail-transcript");
+const btnTimeline = document.getElementById("btn-timeline");
+
+function syncRecordRail() {
+  const moments = btnTimeline?.getAttribute("aria-expanded") === "true";
+  recordRail?.classList.toggle("is-moments", moments);
+  btnRailTranscript?.classList.toggle("is-on", !moments);
+  btnRailTranscript?.setAttribute("aria-selected", moments ? "false" : "true");
+  btnTimeline?.classList.toggle("is-on", moments);
+  btnTimeline?.setAttribute("aria-selected", moments ? "true" : "false");
+}
+
+btnRailTranscript?.addEventListener("click", () => {
+  if (btnTimeline?.getAttribute("aria-expanded") === "true") btnTimeline.click();
+  syncRecordRail();
+});
+btnTimeline?.addEventListener("click", () => {
+  queueMicrotask(syncRecordRail);
+});
+document.getElementById("btn-close-moments")?.addEventListener("click", () => {
+  queueMicrotask(syncRecordRail);
+});
+syncRecordRail();
 
 function renderSessionOutcome(snapshot) {
   if (!sessionOutcomeStats || !snapshot) return;
@@ -302,6 +328,7 @@ function setTimerPhaseText() {
 function applyBandLit(band, litCount) {
   const lit = Math.max(0, Math.min(SEGMENTS, Math.round(litCount)));
   band.lit = lit;
+  band.col?.style.setProperty("--level", String(lit / SEGMENTS));
   for (let s = 0; s < SEGMENTS; s += 1) {
     band.segs[s].classList.toggle("is-on", s < lit);
   }

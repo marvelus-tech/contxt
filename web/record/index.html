@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="record.css">
 </head>
-<body class="cntxt-shell record-shell">
+<body class="cntxt-shell record-shell record-live">
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
@@ -70,7 +70,6 @@
       </p>
       <h1 id="session-title" class="page-title">Live session</h1>
       <p class="session-meta" id="session-meta">Tap Record when you are ready to speak</p>
-      <button type="button" class="btn-tonal record-timeline-toggle" id="btn-timeline" aria-expanded="false" aria-controls="moments-panel">Moments</button>
       <p class="session-research-info__body sr-only" id="research-note" aria-hidden="true">Wikipedia · 0 lookups</p>
     </div>
 
@@ -97,31 +96,6 @@
           <p class="muted insight-deck__empty">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
         </article>
       </section>
-
-      <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
-        <div class="moments-panel__handle" aria-hidden="true"></div>
-        <div class="moments-panel__head">
-          <div>
-            <h2 id="moments-heading">Moments in this session</h2>
-            <p class="moments-panel__help">Topics from your speech. Select one to open it.</p>
-          </div>
-          <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
-        </div>
-        <p class="moments-peek" id="moments-peek"></p>
-        <div class="moments-panel__tools">
-          <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search moments or speakers" autocomplete="off">
-          <details class="refine">
-            <summary>Filter moments</summary>
-            <div class="refine__body filters" role="group" aria-label="Moments filters">
-              <button type="button" class="chip is-on" data-filter="all">All</button>
-              <button type="button" class="chip" data-filter="page-updated">Updated</button>
-              <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
-            </div>
-          </details>
-        </div>
-        <ol id="feed" class="feed"></ol>
-      </aside>
     </div>
 
     <section class="session-actions surface-card" id="session-actions" hidden aria-label="After recording">
@@ -158,16 +132,50 @@
     </section>
     </div>
 
-    <aside class="record-transcript-panel surface-card" id="record-transcript-panel" aria-labelledby="record-transcript-heading">
-      <h2 class="record-transcript-panel__title" id="record-transcript-heading">What you said</h2>
-      <p class="record-transcript-panel__empty muted" id="transcript-empty">Your finished sentences appear here while you speak.</p>
-      <ol id="transcript" class="record-transcript" aria-live="polite"></ol>
+    <aside class="record-rail" id="record-rail">
+      <div class="record-rail__switch" role="tablist" aria-label="Session panels">
+        <button type="button" class="record-rail__tab is-on" id="btn-rail-transcript" role="tab" aria-selected="true" aria-controls="record-transcript-panel">Transcript</button>
+        <button type="button" class="record-rail__tab record-timeline-toggle" id="btn-timeline" role="tab" aria-selected="false" aria-expanded="false" aria-controls="moments-panel">Moments</button>
+      </div>
+      <section class="record-transcript-panel surface-card" id="record-transcript-panel" aria-labelledby="record-transcript-heading">
+        <h2 class="record-transcript-panel__title" id="record-transcript-heading">What you said</h2>
+        <p class="record-transcript-panel__empty muted" id="transcript-empty">Your finished sentences appear here while you speak.</p>
+        <ol id="transcript" class="record-transcript" aria-live="polite"></ol>
+      </section>
+      <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
+        <div class="moments-panel__head">
+          <div>
+            <h2 id="moments-heading">Moments in this session</h2>
+            <p class="moments-panel__help">Topics from your speech. Select one to open it.</p>
+          </div>
+          <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
+        </div>
+        <p class="moments-peek" id="moments-peek"></p>
+        <div class="moments-panel__tools">
+          <label class="sr-only" for="topic-search">Search moments</label>
+          <input id="topic-search" type="search" placeholder="Search moments or speakers" autocomplete="off">
+          <details class="refine">
+            <summary>Filter moments</summary>
+            <div class="refine__body filters" role="group" aria-label="Moments filters">
+              <button type="button" class="chip is-on" data-filter="all">All</button>
+              <button type="button" class="chip" data-filter="page-updated">Updated</button>
+              <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
+            </div>
+          </details>
+        </div>
+        <ol id="feed" class="feed"></ol>
+      </aside>
     </aside>
+    </div>
 
     <footer class="record-dock record-dock--instrument" aria-label="Recording controls">
-      <div class="record-dock__viz">
+      <div class="record-dock__bar">
+        <p id="record-timer" class="record-timer" role="timer" aria-live="off">
+          <span class="record-timer__value">00:00:00</span>
+          <span class="record-timer__phase" id="record-timer-phase" hidden></span>
+        </p>
         <div
-          class="record-spectrum record-spectrum--reflect"
+          class="record-spectrum"
           id="record-spectrum"
           role="meter"
           aria-label="Input level"
@@ -175,47 +183,60 @@
           aria-valuemax="100"
           aria-valuenow="0"
         >
-          <div class="record-spectrum__cols" id="record-spectrum-cols"></div>
-        </div>
-      </div>
-      <div class="record-dock__transport" aria-label="Recording controls">
-        <p id="record-timer" class="record-timer" role="timer" aria-live="off">
-          <span class="record-timer__value">00:00:00</span>
-          <span class="record-timer__phase" id="record-timer-phase" hidden></span>
-        </p>
-        <p id="mic-status" class="sr-only mic-status" role="status" aria-live="polite">Microphone is idle.</p>
-        <div class="record-dock__transport-cluster record-dock__transport-cluster--idle">
-          <div class="record-control-wrap--labeled">
-            <div class="record-control-wrap">
-              <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
-                <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
-                <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
-              </svg>
-              <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session">
-                <span class="record-button__idle" aria-hidden="true"></span>
-                <span class="record-button__stop" aria-hidden="true"></span>
-              </button>
-            </div>
-            <span id="mic-label" class="record-control-wrap__label">Start live session</span>
+          <div class="record-spectrum__cols" id="record-spectrum-cols">
+            <div class="record-spectrum__col" style="--level:0.28"></div>
+            <div class="record-spectrum__col" style="--level:0.46"></div>
+            <div class="record-spectrum__col" style="--level:0.62"></div>
+            <div class="record-spectrum__col" style="--level:0.38"></div>
+            <div class="record-spectrum__col" style="--level:0.74"></div>
+            <div class="record-spectrum__col" style="--level:0.52"></div>
+            <div class="record-spectrum__col" style="--level:0.84"></div>
+            <div class="record-spectrum__col" style="--level:0.44"></div>
+            <div class="record-spectrum__col" style="--level:0.68"></div>
+            <div class="record-spectrum__col" style="--level:0.34"></div>
+            <div class="record-spectrum__col" style="--level:0.58"></div>
+            <div class="record-spectrum__col" style="--level:0.8"></div>
+            <div class="record-spectrum__col" style="--level:0.4"></div>
+            <div class="record-spectrum__col" style="--level:0.7"></div>
+            <div class="record-spectrum__col" style="--level:0.5"></div>
+            <div class="record-spectrum__col" style="--level:0.76"></div>
+            <div class="record-spectrum__col" style="--level:0.36"></div>
+            <div class="record-spectrum__col" style="--level:0.64"></div>
+            <div class="record-spectrum__col" style="--level:0.48"></div>
+            <div class="record-spectrum__col" style="--level:0.3"></div>
           </div>
         </div>
+        <div class="record-dock__transport-cluster record-dock__transport-cluster--idle">
+          <div class="record-control-wrap">
+            <svg class="record-level-ring record-level-ring--accent" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+              <circle class="record-level-ring__track" cx="36" cy="36" r="32" fill="none" stroke-width="3"></circle>
+              <circle class="record-level-ring__meter" id="record-level-meter" cx="36" cy="36" r="32" fill="none" stroke-width="3" pathLength="100"></circle>
+            </svg>
+            <button type="button" id="btn-mic" class="record-button" aria-pressed="false" aria-label="Start live session">
+              <span class="record-button__idle" aria-hidden="true"></span>
+              <span class="record-button__stop" aria-hidden="true"></span>
+            </button>
+          </div>
+          <span id="mic-label" class="record-control-wrap__label">Record</span>
+        </div>
         <div class="record-dock__transport-cluster record-dock__transport-cluster--live">
-          <button type="button" id="btn-record-stop" class="record-transport-btn record-transport-btn--stop" aria-label="Stop recording">
-            <span class="record-transport-btn__glyph record-transport-btn__glyph--stop" aria-hidden="true"></span>
-          </button>
           <button type="button" id="btn-record-pause" class="record-transport-btn record-transport-btn--pause" aria-label="Pause recording">
             <span class="record-transport-btn__glyph record-transport-btn__glyph--pause" aria-hidden="true"></span>
             <span class="record-transport-btn__text">Pause</span>
           </button>
+          <button type="button" id="btn-record-stop" class="record-transport-btn record-transport-btn--stop" aria-label="Stop recording">
+            <span class="record-transport-btn__glyph record-transport-btn__glyph--stop" aria-hidden="true"></span>
+            <span class="record-transport-btn__text">Stop</span>
+          </button>
         </div>
       </div>
+      <p id="mic-status" class="sr-only mic-status" role="status" aria-live="polite">Microphone is idle.</p>
       <p id="heard-now" class="sr-only heard-now" aria-live="polite" hidden></p>
       <p class="sr-only speech-teaser" id="speech-teaser" aria-live="polite" hidden></p>
       <p id="mic-hint" class="partial-line token-hint" hidden></p>
       <p id="partial" class="sr-only" aria-live="polite">Waiting for speech.</p>
       <p id="heard-live" class="sr-only" aria-live="polite"></p>
     </footer>
-    </div>
   </main>
 
   <footer class="cntxt-foot cntxt-foot--compact">

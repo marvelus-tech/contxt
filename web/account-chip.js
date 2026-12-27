@@ -118,10 +118,11 @@ export async function mountAccountChip({
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      root.classList.remove("is-open");
-      trigger.setAttribute("aria-expanded", "false");
-    }
+    if (event.key !== "Escape" || !root.classList.contains("is-open")) return;
+    event.preventDefault();
+    root.classList.remove("is-open");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus();
   });
 
   document.querySelectorAll("[data-hide-when-signed-in]").forEach((el) => {
@@ -130,6 +131,7 @@ export async function mountAccountChip({
   document.querySelectorAll("[data-show-when-signed-in]").forEach((el) => {
     if (el instanceof HTMLElement) el.hidden = false;
   });
+  window.dispatchEvent(new Event("cntxt-auth-changed"));
 
   return true;
 }

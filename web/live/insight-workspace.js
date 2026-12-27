@@ -352,7 +352,8 @@ export function createInsightWorkspace(refs, options = {}) {
 
   function setMomentsOpen(open) {
     momentsOpen = open;
-    workspaceEl?.classList.toggle("moments-open", open);
+    const liveRail = Boolean(document.getElementById("record-rail"));
+    workspaceEl?.classList.toggle("moments-open", open && !liveRail);
     btnBrowse?.setAttribute("aria-expanded", String(open));
     btnTimeline?.setAttribute("aria-expanded", String(open));
     if (live) {

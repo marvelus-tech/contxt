@@ -68,7 +68,8 @@ if (!apiBase) {
       const preview = document.createElement("div");
       preview.className = "session-card__preview";
       preview.setAttribute("aria-hidden", "true");
-      preview.innerHTML = `<span class="session-card__fallback">${escapeHtml((s.title || "S").slice(0, 1))}</span>`;
+      const letter = escapeHtml((s.title || "S").trim().slice(0, 1).toUpperCase() || "S");
+      preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span><span class="session-card__fallback-label">No image yet</span></span>`;
       apiFetch(apiBase, `/api/sessions/${s.id}`)
         .then((detail) => {
           const pages = detail.snapshot?.pages ?? [];

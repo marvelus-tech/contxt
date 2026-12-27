@@ -3,9 +3,7 @@
   --record-primary: #1d4ed8;
   --record-source: #0d7c7c;
   --record-card: #ffffff;
-  --record-dock-clearance: 0px;
-  --record-dock-clearance-live: 0px;
-  --record-dock-h: 0px;
+  --record-dock-h: 4.25rem;
   background: var(--record-bg);
   color: var(--ink);
   min-height: 100dvh;
@@ -13,12 +11,18 @@
   flex-direction: column;
 }
 
-.record-shell:has(.record-dock:not(.is-post-session)) {
-  --record-dock-h: 4.25rem;
+body.record-live {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
 }
 
-.record-shell:has(.record-dock.is-capturing:not(.is-post-session)) {
-  --record-dock-h: 8.75rem;
+body.record-live .cntxt-top {
+  flex: 0 0 auto;
+}
+
+body.record-live .cntxt-foot {
+  display: none;
 }
 
 .record-shell .cntxt-main.record-layout {
@@ -28,6 +32,10 @@
   min-height: 0;
   overflow: visible;
   padding-bottom: 0;
+}
+
+body.record-live .cntxt-main.record-layout {
+  overflow: hidden;
 }
 
 .record-layout.is-capturing {
@@ -53,16 +61,63 @@
   box-sizing: border-box;
 }
 
+body.record-live .record-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 1.25rem;
+}
+
 .record-main {
   order: 1;
 }
 
-.record-transcript-panel {
+.record-rail {
   order: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.record-rail__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--record-bg));
+  width: fit-content;
+}
+
+.record-rail__tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 650;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.record-rail__tab.is-on,
+.record-rail__tab[aria-selected="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: var(--depth-1);
+}
+
+.record-rail.is-moments .record-transcript-panel {
+  display: none;
+}
+
+.record-rail.is-moments .moments-panel {
+  display: flex;
 }
 
 .record-dock {
-  order: 3;
   flex-shrink: 0;
 }
 
@@ -78,13 +133,9 @@
   .record-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(22rem, 38%);
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "main transcript"
-      "dock dock";
-    align-items: stretch;
-    gap: 1.25rem;
+    grid-template-areas: "main rail";
     align-items: start;
+    gap: 1.25rem;
   }
 
   .record-main {
@@ -93,17 +144,17 @@
     overflow: visible;
   }
 
+  .record-rail {
+    grid-area: rail;
+    min-height: 0;
+  }
+
   .record-transcript-panel {
-    grid-area: transcript;
     min-height: 0;
     max-height: none;
     position: relative;
     top: auto;
     overflow: visible;
-  }
-
-  .record-dock {
-    grid-area: dock;
   }
 }
 
@@ -188,8 +239,8 @@
   box-shadow: 0 8px 26px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.record-layout.is-post-session {
-  --record-dock-clearance: 0px;
+.record-layout.is-post-session .record-dock {
+  display: none;
 }
 
 .record-layout {
@@ -204,21 +255,51 @@
   min-height: 0;
 }
 
+@media (max-width: 420px) {
+  .record-dock__bar {
+    gap: 0.3rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+  .record-timer {
+    min-width: 0;
+    font-size: 0.72rem;
+  }
+  .record-spectrum {
+    min-width: 2.75rem;
+    max-width: 4.25rem;
+    flex: 1 1 3.25rem;
+  }
+  .record-transport-btn--pause {
+    min-width: 0;
+    padding-inline: 0.55rem;
+  }
+  .record-transport-btn--stop {
+    min-width: 2.75rem;
+    width: 2.75rem;
+    padding: 0;
+  }
+  .record-transport-btn--stop .record-transport-btn__text {
+    position: absolute;
+    clip: rect(0, 0, 0, 0);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
 @media (max-width: 720px) {
   .record-shell {
     --cntxt-gutter: 1.25rem;
-    --record-dock-clearance: 0px;
-    --record-dock-clearance-live: 0px;
   }
   .record-layout .page-head,
   .record-layout .session-head--slim,
-  .record-body {
+  .record-body,
+  .record-dock__bar {
     padding-left: var(--cntxt-gutter);
     padding-right: var(--cntxt-gutter);
-  }
-  .topic-slide__visual,
-  .topic-slide__img {
-    max-height: 5.75rem;
   }
   .record-transcript-panel {
     max-height: none;
@@ -239,6 +320,20 @@
   margin: 0 auto;
   border-bottom: none;
   width: 100%;
+}
+
+body.record-live .session-head--slim,
+body.record-live .page-head {
+  padding: 0.55rem var(--cntxt-gutter) 0.15rem;
+}
+
+body.record-live .page-title {
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  margin: 0.1rem 0 0.15rem;
+}
+
+body.record-live .record-coach {
+  margin-top: 0.45rem;
 }
 
 .record-layout .session-head .session-meta {
@@ -290,8 +385,7 @@
 }
 
 .record-layout .workspace.moments-open {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: block;
 }
 
 .record-layout .insight-stage {
@@ -399,10 +493,7 @@
 }
 
 .record-timeline-toggle {
-  border: none;
-  background: none;
   cursor: pointer;
-  min-height: 2.75rem;
 }
 
 @media (max-width: 480px) {
@@ -413,20 +504,16 @@
 
 .record-layout .moments-panel {
   display: none;
-  position: fixed;
-  inset: auto 0 calc(8rem + env(safe-area-inset-bottom, 0px)) 0;
-  z-index: 15;
-  max-height: min(48vh, 24rem);
-  border-left: none;
-  border-top: 1px solid var(--line);
-  background: var(--glass);
-  backdrop-filter: blur(14px);
-  padding: 0.85rem var(--cntxt-gutter) 1rem;
+  position: relative;
+  inset: auto;
+  z-index: 1;
+  max-height: none;
+  border: 1px solid rgba(27, 26, 23, 0.05);
+  border-radius: 20px;
+  background: var(--record-card);
+  padding: 0.95rem 1rem 1.05rem;
   box-shadow: var(--depth-2);
-}
-
-.record-layout .workspace.moments-open .moments-panel {
-  display: flex;
+  flex-direction: column;
 }
 
 .record-layout .moments-panel__close {
@@ -449,20 +536,6 @@
 }
 
 @media (min-width: 821px) {
-  .record-layout .workspace.moments-open {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30rem);
-  }
-
-  .record-layout .workspace.moments-open .moments-panel {
-    position: sticky;
-    inset: auto;
-    max-height: calc(100vh - 8rem);
-    border-left: 1px solid var(--line);
-    box-shadow: none;
-    background: var(--card);
-    backdrop-filter: none;
-  }
-
   .record-layout .insight-stage__head--live .browse-btn {
     display: none;
   }
@@ -653,10 +726,33 @@
   object-fit: cover;
   border-radius: 11px;
 }
-@media (max-width: 720px) {
-  .record-layout .insight-stage { min-height: 0; }
+@media (max-width: 639px) {
+  .record-layout .insight-stage { min-height: 0; padding: 0.65rem 0.35rem 0.85rem; }
+  .topic-slide__frame--present {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.85rem;
+    align-items: start;
+  }
+  .topic-slide__frame--present .topic-slide__visual-wrap {
+    width: 4.75rem;
+  }
   .topic-slide__visual,
-  .topic-slide__img { max-height: 5.5rem; height: auto; }
+  .topic-slide__img {
+    width: 4.75rem;
+    height: 4.75rem;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+  }
+  .topic-slide__img {
+    object-fit: cover;
+    object-position: center 18%;
+  }
+  .topic-slide__credit { display: none; }
+  .topic-slide__body { padding: 0; }
+  .topic-slide__title { font-size: 1.15rem; margin: 0.15rem 0 0.45rem; }
 }
 
 .topic-slide__credit {
@@ -768,66 +864,43 @@
 .record-dock {
   position: static;
   flex: 0 0 auto;
-  left: auto;
-  right: auto;
-  bottom: auto;
   z-index: 30;
   margin: 0;
   width: 100%;
-  padding: 0.45rem var(--cntxt-gutter) calc(0.55rem + env(safe-area-inset-bottom, 0px));
-  background: var(--paper);
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  background: #fff;
   border-top: 1px solid var(--line);
-  box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.28);
+  box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.18);
 }
 
 .record-dock--instrument {
-  --record-instrument-bg: color-mix(in srgb, var(--ink) 5%, var(--paper));
-  --record-seg-dim: #b7b1a6;
-  --record-seg-lit: #1f1c18;
-  --record-seg-live: #b42318;
-  --record-spectrum-h: 2.25rem;
-  padding-left: 0;
-  padding-right: 0;
-  padding-top: 0;
-  background: var(--paper);
-  border-top-color: color-mix(in srgb, var(--ink) 18%, var(--line));
-}
-
-.record-dock__viz {
-  width: 100%;
-  padding: 0.4rem var(--cntxt-gutter) 0.35rem;
-  box-sizing: border-box;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, var(--line));
-}
-
-.record-dock:not(.is-capturing) .record-dock__viz {
-  display: none;
+  --record-spectrum-h: 1.7rem;
+  background: #fff;
 }
 
 .record-dock.is-post-session {
   display: none;
 }
 
-.record-dock__transport {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.55rem;
-}
-.record-dock .mic-status.mic-status--visible.is-bad {
-  flex: 1 0 100%;
-  width: 100%;
+.record-dock__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.25rem;
+  max-height: 4.5rem;
+  max-width: var(--cntxt-content-max);
+  margin: 0 auto;
+  padding: 0.45rem var(--cntxt-gutter);
   box-sizing: border-box;
 }
 
+.record-dock .mic-status.mic-status--visible.is-bad {
+  display: block;
+  margin: 0 var(--cntxt-gutter) 0.45rem;
+}
+
 .record-dock .record-control-wrap__label {
-  display: none;
-}
-
-.record-dock .record-control-wrap--labeled {
-  margin-left: auto;
-}
-
-.record-dock.is-capturing .record-control-wrap__label {
   display: none;
 }
 
@@ -838,13 +911,7 @@
 }
 
 .record-dock__transport {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  max-width: var(--cntxt-content-max);
-  margin: 0 auto;
-  padding: 0.5rem var(--cntxt-gutter) 0.4rem;
-  min-height: 3.25rem;
+  display: contents;
 }
 
 .record-timer {
@@ -965,11 +1032,26 @@
 }
 
 .record-transport-btn--stop {
-  flex: 0 0 2.75rem;
-  width: 2.75rem;
-  padding: 0;
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+  padding: 0 0.85rem;
   border-color: color-mix(in srgb, var(--ink) 22%, var(--line));
-  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  background: #fff;
+}
+
+@media (max-width: 420px) {
+  .record-transport-btn--stop {
+    min-width: 2.75rem;
+    width: 2.75rem;
+    padding: 0;
+  }
+  .record-transport-btn--stop .record-transport-btn__text {
+    position: absolute;
+    clip: rect(0, 0, 0, 0);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }
 
 .record-transport-btn__glyph--stop {
@@ -981,19 +1063,18 @@
 }
 
 .record-transport-btn--pause {
-  flex: 1 1 8rem;
-  min-width: 6.5rem;
-  max-width: 11rem;
-  padding-inline: 1.1rem;
-  border-color: color-mix(in srgb, var(--record) 55%, #000);
-  background: var(--record);
+  flex: 0 0 auto;
+  min-width: 6.25rem;
+  padding-inline: 1rem;
+  border-color: color-mix(in srgb, var(--record-primary) 55%, #000);
+  background: var(--record-primary);
   color: #fff;
 }
 
 .record-transport-btn--pause:hover,
 .record-transport-btn--pause:focus-visible {
-  border-color: color-mix(in srgb, var(--record) 72%, #000);
-  background: color-mix(in srgb, var(--record) 92%, #000);
+  border-color: color-mix(in srgb, var(--record-primary) 72%, #000);
+  background: color-mix(in srgb, var(--record-primary) 92%, #000);
 }
 
 .record-transport-btn--pause.is-arming {
@@ -1027,93 +1108,54 @@
 }
 
 .record-spectrum {
-  flex: none;
-  width: 100%;
-  min-width: 0;
-  padding: 0.35rem 0.55rem 0.3rem;
-  background: var(--record-instrument-bg);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, var(--line));
-  border-radius: 0.35rem;
+  flex: 1 1 8rem;
+  min-width: 5.5rem;
+  max-width: 16rem;
+  height: var(--record-spectrum-h);
+  padding: 0;
+  background: transparent;
+  border: 0;
   position: relative;
-  box-sizing: border-box;
+}
+
+.record-dock:not(.is-capturing) .record-spectrum {
+  display: none;
 }
 
 .record-spectrum__cols {
   display: flex;
   align-items: flex-end;
   justify-content: stretch;
-  gap: clamp(2px, 0.65vw, 5px);
-  max-width: none;
+  gap: 3px;
+  height: 100%;
   margin: 0;
-  min-height: var(--record-spectrum-h);
-  padding-bottom: 2px;
 }
 
 .record-spectrum__col {
+  --level: 0.12;
   flex: 1 1 0;
-  max-width: 0.95rem;
+  max-width: 0.42rem;
+  height: 100%;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  align-items: flex-end;
 }
 
-.record-spectrum__stack {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  height: var(--record-spectrum-h);
+.record-spectrum__col::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: calc(18% + (var(--level) * 82%));
+  border-radius: 999px;
+  background: #1d4ed8;
 }
 
+.record-spectrum__stack,
 .record-spectrum__seg {
-  flex: 1 1 0;
-  min-height: 0;
-  border-radius: 1px;
-  background: var(--record-seg-dim);
-  transition: background 0.04s linear;
-}
-
-.record-spectrum__seg.is-on {
-  background: var(--record-seg-lit);
-}
-
-.record-dock.is-metering.is-live .record-spectrum__seg.is-on {
-  background: var(--record-seg-live);
-}
-
-.record-dock.is-metering.is-live .record-spectrum__seg.is-peak:not(.is-on) {
-  background: var(--record-seg-lit);
-  opacity: 0.9;
-}
-
-.record-dock.is-metering.is-live .record-spectrum__seg.is-on.is-peak {
-  filter: brightness(1.08);
-}
-
-.record-dock:not(.is-metering) .record-spectrum__seg {
-  opacity: 0.55;
-}
-
-.record-dock--instrument .record-spectrum--reflect::after {
   display: none;
 }
 
-.record-spectrum--reflect::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  left: 0.35rem;
-  right: 0.35rem;
-  bottom: 0;
-  height: calc(var(--record-spectrum-h) * 0.55);
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ink) 10%, transparent) 0%,
-    transparent 72%
-  );
-  transform: scaleY(-1);
-  transform-origin: top center;
-  opacity: 0.4;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent);
+.record-dock.is-paused .record-spectrum__col::after {
+  background: #93b4f5;
 }
 
 .record-dock__footer {
@@ -1163,18 +1205,20 @@
 
 #btn-timeline.has-moments-badge {
   position: relative;
+  padding-right: 1.15rem;
 }
 
 #btn-timeline.has-moments-badge::after {
   content: "";
   position: absolute;
-  top: 0.15rem;
-  right: 0.2rem;
-  width: 0.45rem;
-  height: 0.45rem;
+  top: 50%;
+  right: 0.45rem;
+  width: 0.42rem;
+  height: 0.42rem;
   border-radius: 50%;
-  background: var(--accent, #3d8bfd);
-  box-shadow: 0 0 0 2px var(--surface, #0f1419);
+  background: var(--accent, #1d4ed8);
+  transform: translateY(-50%);
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .record-level-ring--accent {
@@ -1247,8 +1291,8 @@
   text-transform: none;
 }
 
-.record-layout .moments-panel {
-  max-height: min(40vh, 22rem);
+.record-layout .moments-panel .feed {
+  max-height: min(52vh, 28rem);
 }
 
 .moments-row .row-claim {
@@ -1308,8 +1352,8 @@
 
 .record-control-wrap {
   position: relative;
-  width: 4rem;
-  height: 4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   flex-shrink: 0;
 }
 
@@ -1336,8 +1380,8 @@
 .record-button {
   position: relative;
   z-index: 1;
-  width: 4rem;
-  height: 4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--record) 55%, var(--line));
   background: color-mix(in srgb, var(--paper) 92%, var(--card));
@@ -1349,8 +1393,8 @@
 }
 
 .record-button__idle {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
   background: var(--record);
 }
@@ -1552,12 +1596,6 @@
   }
 }
 
-@media (max-width: 480px) {
-  .record-coach:not([hidden]) ~ .workspace.moments-open .moments-panel {
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
 
 .record-coach__title {
   font-size: 0.92rem;
@@ -1793,11 +1831,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .record-spectrum--reflect::after {
-    display: none;
-  }
-
-  .record-spectrum__seg {
+  .record-spectrum__col::after {
     transition: none;
   }
 
@@ -1822,5 +1856,31 @@
 
   .topic-slide:not(.is-active) {
     opacity: 0.85;
+  }
+}
+
+@media (max-width: 420px) {
+  .record-dock__bar {
+    gap: 0.3rem;
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+  }
+  .record-timer {
+    min-width: 0;
+    font-size: 0.72rem;
+  }
+  .record-spectrum {
+    min-width: 2.5rem;
+    max-width: 4rem;
+    flex: 1 1 3rem;
+  }
+  .record-transport-btn--pause {
+    min-width: 0;
+    padding-inline: 0.55rem;
+  }
+  .record-transport-btn--stop {
+    min-width: 2.75rem;
+    width: 2.75rem;
+    padding: 0;
   }
 }

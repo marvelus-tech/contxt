@@ -1,4 +1,8 @@
 /** Shared header: mobile menu, current-page marks, recording footer hide. */
+import { mountSharedNav } from "./nav.js";
+
+mountSharedNav();
+
 const top = document.querySelector(".cntxt-top");
 const toggle = document.getElementById("nav-toggle");
 const panel = document.getElementById("nav-panel");

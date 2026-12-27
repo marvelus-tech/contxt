@@ -23,8 +23,8 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-dock--instrument/);
   assert.match(html, /id="record-spectrum"/);
   assert.match(html, /record-spectrum__cols/);
-  assert.match(html, /record-dock__viz/);
-  assert.match(html, /record-dock__transport/);
+  assert.match(html, /record-dock__bar/);
+  assert.match(html, /record-rail/);
   assert.match(html, /id="record-timer"/);
   assert.match(html, /id="btn-record-stop"/);
   assert.match(html, /id="btn-record-pause"/);
@@ -35,13 +35,13 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="record-timer-phase"/);
   assert.match(html, /record-control-wrap__label/);
   assert.doesNotMatch(html, /record-dock__footer/);
-  assert.match(html, /record-spectrum[\s\S]*record-dock__viz|record-dock__viz[\s\S]*id="record-spectrum"/);
+  assert.match(html, /record-dock__bar[\s\S]*id="record-spectrum"/);
   assert.match(html, /id="heard-now"/);
 
   const recordCss = await readRecord("web/record/record.css");
   assert.match(recordCss, /record-coach__inner[\s\S]*color-mix\(in srgb, var\(--paper\)/);
-  assert.match(recordCss, /--record-instrument-bg:/);
-  assert.match(recordCss, /--record-seg-dim:/);
+  assert.match(recordCss, /body\.record-live/);
+  assert.match(recordCss, /minmax\(0,\s*1fr\)|overflow:\s*auto/);
   assert.match(recordCss, /\.record-dock__transport-cluster--live/);
   assert.match(recordCss, /\.record-transport-btn--pause/);
   assert.match(recordCss, /\.record-dock\.is-capturing \.record-dock__transport-cluster--live/);
@@ -82,7 +82,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordHtml, /session-outcome-stats/);
   assert.match(recordHtml, /session-outcome__title/);
   assert.match(recordCss, /\.session-outcome__label/);
-  assert.match(recordCss, /\.record-dock:not\(\.is-capturing\) \.record-dock__viz/);
+  assert.match(recordCss, /\.record-dock:not\(\.is-capturing\) \.record-spectrum/);
   assert.match(recordCss, /\.record-layout\.is-post-session/);
   assert.match(recordJs, /is-post-session/);
   assert.match(recordHtml, /record-coach/);

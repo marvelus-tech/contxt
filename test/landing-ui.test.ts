@@ -52,7 +52,9 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(mobileNav, /href="sessions\/"/);
   assert.doesNotMatch(mobileNav, /Sample deck/);
   assert.doesNotMatch(mobileNav, /How it works/);
-  assert.doesNotMatch(mobileNav, /1992-debate/);
+  assert.match(mobileNav, /1992-debate/);
+  assert.match(mobileNav, /Questions/);
+  assert.match(mobileNav, /Record/);
 
   assert.match(html, /cntxt-foot/);
   assert.match(html, /data-cntxt-year/);

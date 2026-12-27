@@ -54,6 +54,7 @@ for (const dir of new Set([staging, outDir])) {
   await cp(join(fromWeb, "api-friendly.js"), join(dirname(dir), "api-friendly.js"));
   await cp(join(fromWeb, "footer.js"), join(dirname(dir), "footer.js"));
   await cp(join(fromWeb, "shell.js"), join(dirname(dir), "shell.js"));
+  await cp(join(fromWeb, "nav.js"), join(dirname(dir), "nav.js"));
   await cp(join(fromWeb, "shared.css"), join(dirname(dir), "shared.css"));
 }
 
