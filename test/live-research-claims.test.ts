@@ -6,6 +6,45 @@ import { normalizeClaim } from "../pipeline/stages.js";
 import { createMicrophonePipeline } from "../web/mic/browser.js";
 import type { Claim, Topic } from "../pipeline/types.js";
 
+test("pickRelevantHits rejects Alma-Ata Protocol for Soviet Union dissolution claim", () => {
+  const claim = "The Soviet Union dissolved in December 1991.";
+  const hits = [
+    {
+      title: "Alma-Ata Protocol",
+      url: "https://en.wikipedia.org/wiki/Alma-Ata_Protocol",
+      content: "Signed in December 1991 as part of the dissolution of the Soviet Union.",
+    },
+    {
+      title: "Dissolution of the Soviet Union",
+      url: "https://en.wikipedia.org/wiki/Dissolution_of_the_Soviet_Union",
+      content: "The Soviet Union was formally dissolved on 26 December 1991.",
+    },
+  ];
+  const picked = pickRelevantHits(hits, claim);
+  assert.equal(picked.length, 1);
+  assert.match(picked[0]?.title ?? "", /Dissolution of the Soviet Union/i);
+});
+
+test("pickRelevantHits rejects Reform Party vice presidential selection for Ross Perot claim", () => {
+  const claim =
+    "Ross Perot ran as an independent candidate in the 1992 presidential election.";
+  const hits = [
+    {
+      title: "1996 Reform Party vice presidential candidate selection",
+      url: "https://en.wikipedia.org/wiki/1996_Reform_Party_vice_presidential_candidate_selection",
+      content: "Ross Perot founded the Reform Party after the 1992 election.",
+    },
+    {
+      title: "Ross Perot 1992 presidential campaign",
+      url: "https://en.wikipedia.org/wiki/Ross_Perot_1992_presidential_campaign",
+      content: "Perot ran as an independent candidate in 1992.",
+    },
+  ];
+  const picked = pickRelevantHits(hits, claim);
+  assert.equal(picked.length, 1);
+  assert.match(picked[0]?.title ?? "", /Ross Perot 1992/i);
+});
+
 test("pickRelevantHits matches Soviet Union dissolution against Wikipedia snippet", () => {
   const claim = "The Soviet Union dissolved in December 1991.";
   const hits = [

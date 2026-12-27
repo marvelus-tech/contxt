@@ -9,19 +9,35 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function pageHeadline(page) {
+  const fact = page.facts?.[0];
+  const fromSource = String(fact?.sourceTitle ?? "").trim();
+  if (fromSource) return fromSource;
+  const claim = String(page.currentClaim ?? "").trim();
+  if (claim) {
+    const sentence = claim.match(/^[^.!?]+[.!?]?/)?.[0]?.trim();
+    return sentence || claim;
+  }
+  return String(page.title ?? "Topic").trim() || "Topic";
+}
+
 function renderDeck(pages) {
   return pages
     .map((page, index) => {
       const facts = (page.facts ?? [])
         .slice(0, 5)
-        .map(
-          (fact) =>
-            `<li>${escapeHtml(fact.text)} <a href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a></li>`,
-        )
+        .map((fact) => {
+          const body = String(fact.text ?? "").trim();
+          const url = String(fact.sourceUrl ?? "").trim();
+          const link = /^https?:\/\//i.test(url)
+            ? ` <a href="${escapeHtml(url)}" rel="noopener noreferrer" target="_blank">Source</a>`
+            : "";
+          return `<li>${escapeHtml(body)}${link}</li>`;
+        })
         .join("");
       return `<section class="present-page" id="${escapeHtml(page.id)}">
   <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(page.title ?? "Topic")}</h1>
+  <h1>${escapeHtml(pageHeadline(page))}</h1>
   <p class="claim">${escapeHtml(page.currentClaim ?? "")}</p>
   <h2 class="eyebrow">Cited facts</h2>
   <ul>${facts || "<li>No cited facts on this topic.</li>"}</ul>

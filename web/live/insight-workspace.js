@@ -143,6 +143,28 @@ function truncate(text, max) {
   return `${t.slice(0, max - 1).trimEnd()}…`;
 }
 
+function firstSentence(text, max = HOOK_MAX) {
+  const t = cleanSpokenQuote(text);
+  if (!t) return "";
+  const match = t.match(/^[^.!?]+[.!?]+/);
+  const sentence = (match?.[0] ?? t).trim();
+  return sentence.length > max ? truncate(sentence, max) : sentence;
+}
+
+function factDisplayText(fact) {
+  const raw = String(fact?.text ?? "").trim();
+  if (!raw) return "";
+  return firstSentence(raw, 280);
+}
+
+function citationLabel(fact) {
+  const title = String(fact?.sourceTitle ?? "").trim();
+  if (title) return truncate(title, HEADLINE_MAX);
+  const sentence = firstSentence(fact?.text ?? "", HEADLINE_MAX);
+  if (sentence) return sentence;
+  return "Cited fact";
+}
+
 function formatClock(ms) {
   const total = Math.max(0, Math.floor(Number(ms) / 1000));
   const minutes = Math.floor(total / 60);
@@ -184,8 +206,8 @@ function primaryClaimText(page) {
 
 function insightHeadline(page, liveMode = false) {
   if (!page) return "Moment";
-  const fact = page.facts?.[0]?.text;
-  if (fact) return truncate(fact, HEADLINE_MAX);
+  const fact = page.facts?.[0];
+  if (fact) return citationLabel(fact);
   const claim = primaryClaimText(page);
   if (liveMode && claim) {
     const quote = truncate(claim, HEADLINE_MAX - 2);
@@ -396,7 +418,7 @@ export function createInsightWorkspace(refs, options = {}) {
           : "";
       const fact = page?.facts?.[0];
       const factLine = fact
-        ? `<p class="row-fact">${escapeHtml(truncate(fact.text, HEADLINE_MAX))}</p>`
+        ? `<p class="row-fact">${escapeHtml(factDisplayText(fact))}</p>`
         : "";
       const sourceLine =
         fact?.sourceUrl && live
@@ -434,18 +456,28 @@ export function createInsightWorkspace(refs, options = {}) {
     }
   }
 
+  function factCardMarkup(fact, i, animateAttrs) {
+    const sourceUrl = String(fact.sourceUrl ?? "").trim();
+    const sourceLink = /^https?:\/\//i.test(sourceUrl)
+      ? `<a class="fact-card__source" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(
+          sourceDomain(sourceUrl),
+        )}</a>`
+      : "";
+    return `<li class="fact-card"${animateAttrs}>
+        <div class="fact-card__head">
+          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
+        </div>
+        <p class="fact-card__text">${escapeHtml(factDisplayText(fact))}</p>
+        ${sourceLink}
+      </li>`;
+  }
+
   function slideFactsHtml(page, pageId, prevFactCount) {
     const factsList = page.facts ?? [];
     const facts = factsList.map((fact, i) => {
       const animateAttrs =
         live && i >= prevFactCount ? ` data-animate="enter" style="--stagger:${i - prevFactCount}"` : "";
-      return `<li class="fact-card"${animateAttrs}>
-        <div class="fact-card__head">
-          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
-        </div>
-        <p class="fact-card__text">${escapeHtml(fact.text)}</p>
-        <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
-      </li>`;
+      return factCardMarkup(fact, i, animateAttrs);
     });
     const skipped = live && Boolean(skippedClaimEventForPage(page));
     if (facts.length) {
@@ -468,8 +500,8 @@ export function createInsightWorkspace(refs, options = {}) {
     const lines = [];
     facts.forEach((fact, i) => {
       if (heroes.has(i)) return;
-      const text = truncate(fact.text ?? "", 140);
-      if (text) lines.push(`<li>${escapeHtml(text)}</li>`);
+      const text = factDisplayText(fact);
+      if (text) lines.push(`<li>${escapeHtml(truncate(text, 140))}</li>`);
     });
     if (!lines.length) return "";
     return `<ul class="topic-slide__support" aria-label="Supporting context">${lines.slice(0, 2).join("")}</ul>`;
@@ -513,14 +545,15 @@ export function createInsightWorkspace(refs, options = {}) {
       : formatClock(page.createdAtMs);
     const title = insightHeadline(page, live);
     const heroes = presentation.datapoints ?? [];
-    const insightText =
-      factsList[heroes[0]?.factIndex ?? 0]?.text ?? factsList[0]?.text ?? "";
+    const primaryFact = factsList[heroes[0]?.factIndex ?? 0] ?? factsList[0];
+    const insightText = primaryFact ? factDisplayText(primaryFact) : "";
     const insightBlock = insightText
-      ? `<p class="topic-slide__insight">${escapeHtml(truncate(insightText, 220))}</p>`
+      ? `<p class="topic-slide__insight">${escapeHtml(insightText)}</p>`
       : "";
     const source = primarySourceFact(page);
-    const sourceBlock = source?.sourceUrl
-      ? `<a class="topic-slide__source" href="${escapeHtml(source.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(sourceDomain(source.sourceUrl))}</a>`
+    const sourceHref = String(source?.sourceUrl ?? "").trim();
+    const sourceBlock = /^https?:\/\//i.test(sourceHref)
+      ? `<a class="topic-slide__source" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(sourceDomain(sourceHref))}</a>`
       : "";
     const legacyFacts = slideFactsHtml(page, page.id, prevFactCount);
     return `
@@ -747,21 +780,13 @@ export function createInsightWorkspace(refs, options = {}) {
     const prevFactCount = factCountsByPage.get(pageId) ?? 0;
     const factsList = page.facts ?? [];
     factCountsByPage.set(pageId, factsList.length);
-    const facts = factsList.map(
-      (fact, i) => {
-        const animateAttrs =
-          live && i >= prevFactCount
-            ? ` data-animate="enter" style="--stagger:${i - prevFactCount}"`
-            : "";
-        return `<li class="fact-card"${animateAttrs}>
-        <div class="fact-card__head">
-          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
-        </div>
-        <p class="fact-card__text">${escapeHtml(fact.text)}</p>
-        <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
-      </li>`;
-      },
-    );
+    const facts = factsList.map((fact, i) => {
+      const animateAttrs =
+        live && i >= prevFactCount
+          ? ` data-animate="enter" style="--stagger:${i - prevFactCount}"`
+          : "";
+      return factCardMarkup(fact, i, animateAttrs);
+    });
     const skipped = live && Boolean(skippedClaimEventForPage(page));
     detailEl.classList.toggle("insight-hero--skipped", skipped);
     const factsBlock = facts.length

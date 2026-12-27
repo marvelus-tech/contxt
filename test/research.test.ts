@@ -89,6 +89,21 @@ test("buildResearchQuery keeps claim text and adds topic title when useful", () 
   assert.match(buildResearchQuery(harborClaim, harborTopic), /harbor bond/i);
 });
 
+test("hitsToFacts stores Wikipedia sourceTitle on facts", () => {
+  const facts = hitsToFacts(
+    [
+      {
+        title: "Dissolution of the Soviet Union",
+        url: "https://en.wikipedia.org/wiki/Dissolution_of_the_Soviet_Union",
+        content: "The Soviet Union was formally dissolved on 26 December 1991.",
+      },
+    ],
+    1,
+  );
+  assert.equal(facts[0]?.sourceTitle, "Dissolution of the Soviet Union");
+  assert.doesNotMatch(facts[0]?.text ?? "", /, of 1992/);
+});
+
 test("hitsToFacts deduplicates URLs and caps count", () => {
   const hits: SearchHit[] = [
     { url: "https://example.com/a", content: "First", title: "A" },
