@@ -220,6 +220,9 @@
   <script type="module" src="../../footer.js"></script>
 
   <script type="module">
+    const { runAuthHandoff } = await import("./api-session.js");
+    await runAuthHandoff("./api-config.json", { signInPath: "../../app/index.html" });
+
     const params = new URLSearchParams(location.search);
     const name = params.get("name")?.trim();
     if (name) {

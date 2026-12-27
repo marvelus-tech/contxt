@@ -164,6 +164,7 @@ async function redirectAfterSignIn(
       location: dest,
       "set-cookie": cookie,
       "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
     },
   });
 }
@@ -437,19 +438,25 @@ export default {
     const rawCode = typeof body.code === "string" ? body.code.trim() : "";
     if (!rawCode) return respond({ error: "Invalid or expired code." }, 400);
     const codeHash = hashAuthExchangeCode(rawCode);
-    const row = await env.DB.prepare(
-      `SELECT code_hash, session_id, expires_at, used_at FROM auth_exchange_codes WHERE code_hash = ?`,
+    const claim = await env.DB.prepare(
+      `UPDATE auth_exchange_codes SET used_at = datetime('now')
+       WHERE code_hash = ? AND used_at IS NULL AND expires_at > datetime('now')`,
     )
       .bind(codeHash)
-      .first<{
-        code_hash: string;
-        session_id: string;
-        expires_at: string;
-        used_at: string | null;
-      }>();
-    if (!row || row.used_at || row.expires_at < new Date().toISOString()) {
+      .run();
+    const claimed =
+      typeof (claim as { meta?: { changes?: number } }).meta?.changes === "number"
+        ? (claim as { meta: { changes: number } }).meta.changes
+        : 0;
+    if (claimed !== 1) {
       return respond({ error: "Invalid or expired code." }, 400);
     }
+    const row = await env.DB.prepare(
+      `SELECT session_id FROM auth_exchange_codes WHERE code_hash = ?`,
+    )
+      .bind(codeHash)
+      .first<{ session_id: string }>();
+    if (!row) return respond({ error: "Invalid or expired code." }, 400);
     const sessionRow = await env.DB.prepare(
       `SELECT user_id, expires_at FROM server_sessions WHERE id = ? AND expires_at > datetime('now')`,
     )
@@ -458,11 +465,6 @@ export default {
     if (!sessionRow) {
       return respond({ error: "Invalid or expired code." }, 400);
     }
-    await env.DB.prepare(
-      `UPDATE auth_exchange_codes SET used_at = datetime('now') WHERE code_hash = ?`,
-    )
-      .bind(codeHash)
-      .run();
     const ttl = sessionTtlSec(env);
     const sessionToken = signSessionPayload(
       {

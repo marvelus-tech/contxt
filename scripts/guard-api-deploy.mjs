@@ -4,7 +4,8 @@
  *
  * Usage (from workers/api):
  *   node ../../scripts/guard-api-deploy.mjs
- *   npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
+ *   node ../../scripts/prepare-api-wrangler.mjs
+ *   npx wrangler deploy --config wrangler.merged.jsonc
  *
  * Production: copy wrangler.d1.jsonc.example to wrangler.d1.jsonc with the real id.
  */

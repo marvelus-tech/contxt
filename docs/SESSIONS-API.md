@@ -2,7 +2,7 @@
 
 Base URL: `https://contxt-api.<your-account>.workers.dev` (set on GitHub Pages as `apiBaseUrl` in `cntxt/app/api-config.json`).
 
-Browser calls from GitHub Pages use `Authorization: Bearer <sessionToken>` (stored in `sessionStorage` after sign-in). CORS allows `https://marvelus-tech.github.io` and the `authorization` header. After Google OAuth or magic-link verify, the API redirects to Pages with a one-time `cntxt_exchange` query param; the app exchanges it via `POST /auth/session/exchange` and strips the param from the URL.
+Browser calls from GitHub Pages use `Authorization: Bearer <sessionToken>` (stored in `localStorage` for the session lifetime). CORS allows `https://marvelus-tech.github.io` and the `authorization` header. After Google OAuth or magic-link verify, the API redirects to Pages with a one-time `cntxt_exchange` query param; the app exchanges it via `POST /auth/session/exchange` and strips the param from the URL.
 
 ## Health
 

@@ -6,6 +6,7 @@ import {
   bootstrapSessionFromUrl,
   clearStoredSessionToken,
   getStoredSessionToken,
+  watchSessionRevocation,
 } from "./api-session.js";
 
 export async function loadApiConfig() {
@@ -54,14 +55,53 @@ async function apiFetchUncached(base, path, init = {}) {
   return data;
 }
 
+const bootstrappedBases = new Set();
+
+async function ensureBootstrap(base, init = {}) {
+  const root = String(base ?? "").trim();
+  if (!root || bootstrappedBases.has(root)) return;
+  const handoff = await bootstrapSessionFromUrl(root, (exchangePath, exchangeInit) =>
+    apiFetchUncached(root, exchangePath, exchangeInit),
+  );
+  if (handoff.ok === false) {
+    throw new Error(handoff.error ?? "Sign-in could not be completed.");
+  }
+  bootstrappedBases.add(root);
+  if (!ensureBootstrap.revocationWired) {
+    ensureBootstrap.revocationWired = true;
+    watchSessionRevocation(root, () => {
+      for (const key of bootstrappedBases) bootstrappedBases.delete(key);
+    });
+  }
+}
+
 export async function apiFetch(base, path, init = {}) {
   const root = String(base ?? "").trim();
-  if (root) {
-    await bootstrapSessionFromUrl(root, (exchangePath, exchangeInit) =>
-      apiFetchUncached(root, exchangePath, exchangeInit),
-    );
-  }
+  if (root) await ensureBootstrap(root);
   return apiFetchUncached(base, path, init);
+}
+
+/**
+ * fetch() compatible client that attaches the session bearer for API calls.
+ * @param {string} apiBase
+ */
+export function createAuthenticatedFetch(apiBase) {
+  const base = String(apiBase ?? "").trim();
+  return async (input, init = {}) => {
+    if (!base) return fetch(input, init);
+    await ensureBootstrap(base);
+    let url = input;
+    if (typeof input === "string") {
+      if (input.startsWith("/")) url = apiUrl(base, input);
+      else if (input.startsWith(base)) url = input;
+    }
+    const headers = new Headers(init.headers);
+    const token = getStoredSessionToken(base);
+    if (token && !headers.has("authorization")) {
+      headers.set("authorization", `Bearer ${token}`);
+    }
+    return fetch(url, { ...init, headers, credentials: "omit" });
+  };
 }
 
 export function googleStartUrl(base, returnPath) {

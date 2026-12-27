@@ -117,12 +117,12 @@ async function exchange(code) {
   });
   const data = await res.json();
   if (data.sessionToken) {
-    sessionStorage.setItem("cntxt_session_bearer:" + API, data.sessionToken);
+    localStorage.setItem("cntxt_session_bearer:" + API, data.sessionToken);
   }
   return data;
 }
 async function meWithBearer() {
-  const token = sessionStorage.getItem("cntxt_session_bearer:" + API);
+  const token = localStorage.getItem("cntxt_session_bearer:" + API);
   return apiMe({ headers: { authorization: "Bearer " + token } });
 }
 window.__cntxtTest = {

@@ -9,9 +9,11 @@ From repo root:
 ```bash
 cd workers/api
 npx wrangler d1 create contxt-api
-# Copy the id into workers/api/wrangler.d1.jsonc (see below)
+# Copy the id into workers/api/wrangler.d1.jsonc (see below), then:
 
-npx wrangler d1 migrations apply contxt-api --remote
+node ../../scripts/guard-api-deploy.mjs
+node ../../scripts/prepare-api-wrangler.mjs
+npx wrangler d1 migrations apply contxt-api --remote --config wrangler.merged.jsonc
 
 npx wrangler r2 bucket create contxt-snapshots
 ```
@@ -20,12 +22,19 @@ npx wrangler r2 bucket create contxt-snapshots
 
 1. Copy `workers/api/wrangler.d1.jsonc.example` to `workers/api/wrangler.d1.jsonc` (gitignored).
 2. Set `database_id` to the value from `npx wrangler d1 list`.
-3. Deploy with **both** config files (guard script enforces a real id):
+3. Deploy with one merged config (Wrangler 4 accepts a single `--config`):
 
 ```bash
 cd workers/api
 node ../../scripts/guard-api-deploy.mjs
-npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
+node ../../scripts/prepare-api-wrangler.mjs
+npx wrangler deploy --config wrangler.merged.jsonc
+```
+
+Optional check before deploy:
+
+```bash
+node ../../scripts/verify-api-wrangler-dry-run.mjs
 ```
 
 Never put the production `database_id` in committed `wrangler.jsonc`; a mistaken deploy from a fresh clone must not rebind production to the template placeholder.
@@ -65,7 +74,8 @@ After migration **0003_auth_exchange_codes** is applied on remote D1:
 ```bash
 cd workers/api
 node ../../scripts/guard-api-deploy.mjs
-npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
+node ../../scripts/prepare-api-wrangler.mjs
+npx wrangler deploy --config wrangler.merged.jsonc
 ```
 
 ## Migrations
@@ -74,7 +84,8 @@ Apply on remote after pulling this change:
 
 ```bash
 cd workers/api
-npx wrangler d1 migrations apply contxt-api --remote
+node ../../scripts/prepare-api-wrangler.mjs
+npx wrangler d1 migrations apply contxt-api --remote --config wrangler.merged.jsonc
 ```
 
 New table: `auth_exchange_codes` (one-time handoff from API to GitHub Pages).

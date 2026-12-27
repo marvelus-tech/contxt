@@ -136,6 +136,13 @@ test("parseBearerSessionToken reads Authorization header", () => {
   assert.equal(parseBearerSessionToken(""), null);
 });
 
+test("hybrid live researcher does not use cross-site cookies", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const src = await readFile(resolve("pipeline/api/hybrid-researcher.ts"), "utf8");
+  assert.match(src, /credentials: "omit"/);
+});
+
 test("auth exchange code hash is stable", () => {
   assert.equal(hashAuthExchangeCode("raw"), hashAuthExchangeCode("raw"));
 });

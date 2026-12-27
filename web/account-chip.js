@@ -1,5 +1,6 @@
 import { apiFetch, clearStoredSessionToken } from "./app/api-client.js";
 import { resolveSignInPageUrl } from "./auth-gate.js";
+import { watchSessionRevocation } from "./app/api-session.js";
 
 async function loadConfig(apiConfigPath) {
   try {
@@ -25,6 +26,12 @@ export async function mountAccountChip({
   const config = await loadConfig(apiConfigPath);
   const apiBase = config.apiBaseUrl?.trim() ?? "";
   if (!apiBase) return false;
+
+  watchSessionRevocation(apiBase, () => {
+    const signIn = resolveSignInPageUrl(signInPath, location.href);
+    signIn.searchParams.set("return", `${location.pathname}${location.search}`);
+    location.replace(signIn.href);
+  });
 
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
   if (!me?.authenticated) return false;

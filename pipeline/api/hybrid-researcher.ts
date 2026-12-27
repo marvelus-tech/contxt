@@ -23,7 +23,7 @@ export class HybridLiveResearcher implements Researcher {
         this.trackRequest?.();
         const response = await this.fetchImpl(apiUrl(base, "/api/research"), {
           method: "POST",
-          credentials: "include",
+          credentials: "omit",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({
             text: claim.text,

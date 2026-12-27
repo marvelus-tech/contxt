@@ -1,4 +1,7 @@
 import { apiFetch, clearStoredSessionToken, loadApiConfig } from "./api-client.js";
+import { runAuthHandoff } from "./api-session.js";
+
+await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
 
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("session-list");

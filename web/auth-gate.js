@@ -1,4 +1,5 @@
 import { apiFetch } from "./app/api-client.js";
+import { runAuthHandoff } from "./app/api-session.js";
 
 /** Directory URL so app-relative assets resolve on static hosts (/cntxt/app/). */
 export function resolveSignInPageUrl(signInPath, locationHref) {
@@ -56,6 +57,9 @@ export async function ensureSignedIn({ apiConfigPath, signInPath, returnPath }) 
     showAuthBanner("Sign-in is not enabled on this site yet.");
     return false;
   }
+
+  const handoff = await runAuthHandoff(apiConfigPath, { signInPath });
+  if (!handoff.ok) return false;
 
   let me;
   try {

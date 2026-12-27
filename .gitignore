@@ -5,6 +5,7 @@ export/
 *.log
 .env
 workers/api/wrangler.d1.jsonc
+workers/api/wrangler.merged.jsonc
 .cache/
 samples/audio/*.wav
 __pycache__/

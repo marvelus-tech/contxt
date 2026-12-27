@@ -85,7 +85,14 @@ function pumpPcm(socket, queue) {
 function pipelineForUi(ui) {
   const researchApiBase =
     typeof ui.researchApiBase === "string" ? ui.researchApiBase.trim() : "";
-  return createMicrophonePipeline(fetch, researchApiBase ? { researchApiBase } : {});
+  const fetchImpl =
+    typeof ui.authenticatedFetch === "function"
+      ? ui.authenticatedFetch
+      : fetch;
+  return createMicrophonePipeline(
+    fetchImpl,
+    researchApiBase ? { researchApiBase } : {},
+  );
 }
 
 export function bindMicrophone(ui) {

@@ -1,6 +1,6 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
-import { loadApiConfig } from "./api-client.js";
+import { createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
@@ -446,6 +446,7 @@ function snapshotHasSavableContent(snap) {
 
 const micControl = bindMicrophone({
   researchApiBase: recordApiConfig.apiBaseUrl,
+  authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,
