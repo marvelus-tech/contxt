@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc && node scripts/bundle-mic.mjs && node scripts/bundle-agent.mjs",
     "mic:serve": "npm run build && node dist/harness/mic-server.js",
-    "test": "npm run build && node --test dist/test/*.test.js",
+    "test": "npm run build && node --test dist/test/*.test.js && node test/browser-fetch-playwright.mjs",
     "replay": "npm run build && node dist/harness/cli.js",
     "ci:replay": "npm run replay -- --fixture samples/demo.json --speed 1000",
     "transcribe": "npm run build && node dist/harness/transcribe.js",
@@ -42,6 +42,7 @@
     "@types/node": "^24.7.2",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
+    "playwright": "^1.57.0",
     "typescript": "^5.9.3",
     "wrangler": "^4.165.0"
   },

@@ -17,6 +17,7 @@ const outDir = process.env.PAGES_APP_DIR ? resolve(process.env.PAGES_APP_DIR) : 
 const fromApp = join(root, "web/app");
 const fromSession = join(root, "web/session");
 const fromLive = join(root, "web/live");
+const fromWeb = join(root, "web");
 
 const appFiles = [
   "index.html",
@@ -45,6 +46,7 @@ for (const dir of new Set([staging, outDir])) {
   }
   await cp(join(fromSession, "session.css"), join(dir, "session.css"));
   await cp(join(fromLive, "insight-workspace.js"), join(dir, "insight-workspace.js"));
+  await cp(join(fromWeb, "api-friendly.js"), join(dirname(dir), "api-friendly.js"));
 }
 
 console.log(`publish-app-assets → ${outDir}`);

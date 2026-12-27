@@ -1,4 +1,5 @@
 import {
+  bindFetch,
   browserListenProtocols,
   createMicrophonePipeline,
   deepgramBrowserListenUrl,
@@ -85,7 +86,8 @@ function pumpPcm(socket, queue) {
 function pipelineForUi(ui) {
   const researchApiBase =
     typeof ui.researchApiBase === "string" ? ui.researchApiBase.trim() : "";
-  return createMicrophonePipeline(fetch, researchApiBase ? { researchApiBase } : {});
+  const fetchImpl = bindFetch();
+  return createMicrophonePipeline(fetchImpl, researchApiBase ? { researchApiBase } : {});
 }
 
 export function bindMicrophone(ui) {
@@ -336,7 +338,6 @@ export function bindMicrophone(ui) {
     if (wasLive) {
       await flushCarry();
       setPhase("stopped");
-      ui.onPartial("");
     }
   }
 

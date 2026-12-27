@@ -2,6 +2,8 @@
  * Browser helper for contxt-api (credentials + JSON).
  */
 
+import { friendlyApiError } from "../api-friendly.js";
+
 export async function loadApiConfig() {
   try {
     const res = await fetch("./api-config.json", { cache: "no-store" });
@@ -25,11 +27,16 @@ export async function apiFetch(base, path, init = {}) {
   if (init.body && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
-  const res = await fetch(url, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch (err) {
+    throw new Error(friendlyApiError(err));
+  }
   const text = await res.text();
   let data;
   try {
@@ -38,8 +45,8 @@ export async function apiFetch(base, path, init = {}) {
     data = { raw: text };
   }
   if (!res.ok) {
-    const msg = data?.error ?? `Request failed (${res.status})`;
-    throw new Error(msg);
+    const msg = data?.error ?? friendlyApiError(null, res.status);
+    throw new Error(typeof msg === "string" ? msg : friendlyApiError(null, res.status));
   }
   return data;
 }
