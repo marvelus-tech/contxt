@@ -566,10 +566,8 @@ export function createInsightWorkspace(refs, options = {}) {
       return `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(presentation.heroImageUrl)}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async">${credit}</div>`;
     }
     const loading = status === "loading" || (live && !status && (page.facts?.length ?? 0) > 0);
-    const cls = loading
-      ? "topic-slide__visual topic-slide__visual--placeholder topic-slide__visual--loading"
-      : "topic-slide__visual topic-slide__visual--placeholder";
-    return `<div class="${cls}" aria-hidden="true"></div>`;
+    if (!loading) return "";
+    return `<div class="topic-slide__visual topic-slide__visual--placeholder topic-slide__visual--loading" aria-hidden="true"></div>`;
   }
 
   function buildPresentationSlideHtml(page, prevFactCount = 0) {
@@ -606,11 +604,14 @@ export function createInsightWorkspace(refs, options = {}) {
       showInsight || factsFallback
         ? `<div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${slideFactsHtml(page, page.id, prevFactCount)}</div>`
         : "";
+    const visual = visualBlockHtml(page, presentation);
     return `
-    <div class="topic-slide__visual-wrap">${visualBlockHtml(page, presentation)}</div>
+    ${visual ? `<div class="topic-slide__visual-wrap">${visual}</div>` : ""}
     <div class="topic-slide__body">
-      <p class="topic-slide__eyebrow">${eyebrow}</p>
-      <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
+      <div class="topic-slide__heading">
+        <p class="topic-slide__eyebrow">${eyebrow}</p>
+        <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
+      </div>
       ${showHeroStats ? heroStatHtml(heroes[0], false) : ""}
       ${showHeroStats ? heroStatHtml(heroes[1], true) : ""}
       ${insightBlock}
@@ -776,6 +777,9 @@ export function createInsightWorkspace(refs, options = {}) {
       ? "topic-slide__frame topic-slide__frame--present"
       : "topic-slide__frame";
     frame.innerHTML = buildSlideFrameHtml(page, isNew ? 0 : prevFactCount);
+    if (usePresent && !frame.querySelector(".topic-slide__visual")) {
+      frame.classList.add("topic-slide__frame--no-image");
+    }
     slide.replaceChildren(frame);
     if (isNew) {
       slide.dataset.animate = "enter";

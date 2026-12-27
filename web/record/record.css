@@ -267,8 +267,22 @@ body.record-live .record-body {
   box-shadow: 0 8px 26px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
-.record-layout.is-post-session .record-dock {
+.record-dock__transport-cluster--save {
   display: none;
+  margin-left: auto;
+}
+
+.record-layout.is-post-session .record-dock__transport-cluster--idle,
+.record-layout.is-post-session .record-dock__transport-cluster--live,
+.record-layout.is-post-session .record-spectrum,
+.record-layout.is-post-session .record-timer {
+  display: none;
+}
+
+.record-layout.is-post-session .record-dock__transport-cluster--save {
+  display: flex;
+  width: 100%;
+  justify-content: flex-end;
 }
 
 .record-layout {
@@ -766,8 +780,20 @@ body.record-live .record-coach {
   .topic-slide__frame--present .topic-slide__visual-wrap,
   .topic-slide__frame--present > .topic-slide__visual {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 1;
     width: 4.75rem;
+    align-self: start;
+  }
+  .topic-slide__frame--present.topic-slide__frame--no-image {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topic-slide__heading {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .topic-slide__frame--no-image .topic-slide__heading,
+  .topic-slide__frame--no-image .topic-slide__body {
+    grid-column: 1;
   }
   .topic-slide__visual,
   .topic-slide__img {
@@ -788,7 +814,12 @@ body.record-live .record-coach {
   .topic-slide__title {
     grid-column: 2;
   }
-  .topic-slide__title { font-size: 1.15rem; margin: 0.15rem 0 0; }
+  .topic-slide__title { font-size: 1.15rem; margin: 0.1rem 0 0; }
+  .topic-slide__source {
+    justify-self: start;
+    width: max-content;
+    max-width: 100%;
+  }
   .topic-slide__insight,
   .topic-slide__fact,
   .topic-slide__source,
@@ -924,8 +955,8 @@ body.record-live .record-coach {
   background: #fff;
 }
 
-.record-dock.is-post-session {
-  display: none;
+.record-dock.is-post-session .record-dock__bar {
+  justify-content: flex-end;
 }
 
 .record-dock__bar {
@@ -1032,7 +1063,8 @@ body.record-live .record-coach {
   margin-left: auto;
 }
 
-.record-dock__transport-cluster--live {
+.record-dock__transport-cluster--live,
+.record-dock__transport-cluster--save {
   display: none;
 }
 

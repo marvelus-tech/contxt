@@ -175,10 +175,13 @@ async function fetchWikiThumb(title, signal) {
 }
 
 export async function resolveTopicHeroImage(page, { signal } = {}) {
-  const primaryUrl = page?.facts?.[0]?.sourceUrl;
-  const title = wikipediaTitleFromUrl(primaryUrl);
-  if (!title) return null;
-  return fetchWikiThumb(title, signal);
+  for (const fact of page?.facts ?? []) {
+    const title = wikipediaTitleFromUrl(fact?.sourceUrl);
+    if (!title) continue;
+    const image = await fetchWikiThumb(title, signal);
+    if (image?.heroImageUrl) return image;
+  }
+  return null;
 }
 
 const inflight = new Map();

@@ -1,14 +1,8 @@
 import { mountAccountChip } from "../account-chip.js";
-import { ensureSignedIn } from "../auth-gate.js";
 import { loadPreloadedSession } from "./ingest.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 
-const sessionReturn = `${location.pathname}${location.search}`;
-await ensureSignedIn({
-  apiConfigPath: "../../app/api-config.json",
-  signInPath: "../../app/index.html",
-  returnPath: sessionReturn,
-});
+// Public demo: signed-out visitors can open it. Account chip is optional.
 await mountAccountChip({
   apiConfigPath: "../../app/api-config.json",
   signInPath: "../../app/index.html",
@@ -59,7 +53,21 @@ const btnCloseMoments = document.getElementById("btn-close-moments");
 const btnPrev = document.getElementById("btn-prev");
 const btnNext = document.getElementById("btn-next");
 
-const { session, pages, timeline, meta } = await loadPreloadedSession();
+let session;
+let pages;
+let timeline;
+let meta;
+try {
+  ({ session, pages, timeline, meta } = await loadPreloadedSession());
+} catch (err) {
+  const message = err instanceof Error ? err.message : "Could not load this demo.";
+  const banner = document.createElement("div");
+  banner.className = "status-banner is-bad";
+  banner.setAttribute("role", "alert");
+  banner.textContent = message;
+  document.body.prepend(banner);
+  throw err;
+}
 
 const pageById = new Map(pages.map((page) => [page.id, page]));
 const pageOrder = pages.map((p) => p.id);
@@ -199,10 +207,16 @@ function renderFeed() {
   const q = searchEl.value.trim().toLowerCase();
   feedEl.replaceChildren();
   feedNodes.length = 0;
+  const seenRows = new Set();
   for (const event of feedEvents) {
     if (!eventMatchesFilter(event)) continue;
     const page = event.refId ? pageById.get(event.refId) : null;
-    const hay = `${feedRowLabel(event, page)} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
+    const speaker = page?.currentSpeaker ?? event.speaker ?? "";
+    let label = feedRowLabel(event, page);
+    if (seenRows.has(label) && page?.currentClaim) label = page.currentClaim;
+    if (seenRows.has(label)) continue;
+    seenRows.add(label);
+    const hay = `${label} ${speaker}`.toLowerCase();
     if (q && !hay.includes(q)) continue;
 
     const li = document.createElement("li");
@@ -210,11 +224,10 @@ function renderFeed() {
     li.dataset.mediaMs = String(event.mediaMs ?? 0);
     li.dataset.refId = event.refId ?? "";
     const badge = TYPE_LABEL[event.type];
-    const speaker = page?.currentSpeaker ?? event.speaker ?? "";
     li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
       badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
     }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
-      feedRowLabel(event, page),
+      label,
     )}</span>`;
     li.tabIndex = 0;
     li.addEventListener("click", () => selectPage(event.refId, true));
@@ -233,18 +246,21 @@ function renderInsightHero(page) {
   const fact = page.facts?.[0];
   const image = page.presentation?.heroImageUrl
     ? `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(page.presentation.heroImageUrl)}" alt="" width="640" height="400"></div>`
-    : `<div class="topic-slide__visual topic-slide__visual--empty" aria-hidden="true"></div>`;
+    : "";
+  const frameClass = image ? "topic-slide__frame topic-slide__frame--present" : "topic-slide__frame topic-slide__frame--present topic-slide__frame--no-image";
   const source = fact?.sourceUrl
     ? `<a class="topic-slide__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourcePublication(fact.sourceUrl))}</a>`
     : "";
   const hook = spokenHook(page);
   detailEl.innerHTML = `
     <article class="topic-slide is-active">
-      <div class="topic-slide__frame topic-slide__frame--present">
+      <div class="${frameClass}">
         ${image}
         <div class="topic-slide__body">
-          <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-          <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
+          <div class="topic-slide__heading">
+            <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
+            <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
+          </div>
           ${fact && fact.text !== insightHeadline(page) ? `<p class="topic-slide__fact">${escapeHtml(fact.text)}</p>` : fact ? "" : `<p class="muted">No cited facts on this moment yet.</p>`}
           ${hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : ""}
           ${source}
@@ -331,6 +347,38 @@ function highlightByAudio(ms) {
 
 audio.addEventListener("timeupdate", () => highlightByAudio(audio.currentTime * 1000));
 audio.addEventListener("seeked", () => highlightByAudio(audio.currentTime * 1000));
+
+const playBtn = document.getElementById("btn-play");
+const seekEl = document.getElementById("player-seek");
+const timeEl = document.getElementById("player-time");
+
+function syncPlayer() {
+  if (!playBtn || !seekEl || !timeEl || !audio) return;
+  const known = Number(session?.ingest?.durationMs ?? 0) / 1000;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : known;
+  const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  playBtn.textContent = audio.paused ? "Play" : "Pause";
+  playBtn.setAttribute("aria-label", audio.paused ? "Play debate audio" : "Pause debate audio");
+  seekEl.max = String(Math.max(1, Math.round(duration * 10)));
+  seekEl.value = String(Math.round(current * 10));
+  timeEl.textContent = `${formatClock(current * 1000)} / ${formatClock(duration * 1000)}`;
+}
+
+playBtn?.addEventListener("click", () => {
+  if (!audio) return;
+  if (audio.paused) void audio.play();
+  else audio.pause();
+});
+seekEl?.addEventListener("input", () => {
+  if (!audio || !seekEl) return;
+  audio.currentTime = Number(seekEl.value) / 10;
+  syncPlayer();
+});
+audio?.addEventListener("play", syncPlayer);
+audio?.addEventListener("pause", syncPlayer);
+audio?.addEventListener("loadedmetadata", syncPlayer);
+audio?.addEventListener("timeupdate", syncPlayer);
+syncPlayer();
 
 document.addEventListener("keydown", (event) => {
   const target = event.target;

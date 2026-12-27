@@ -132,7 +132,7 @@ async function measure(page) {
       return { top: r.top, left: r.left, bottom: r.bottom, right: r.right };
     };
     const dock = document.querySelector(".record-dock");
-    const dockHidden = !dock || dock.classList.contains("is-post-session") || getComputedStyle(dock).display === "none";
+    const dockHidden = !dock || getComputedStyle(dock).display === "none";
     return {
       dockHidden,
       dock: dockHidden ? null : box(dock),
@@ -206,7 +206,8 @@ async function checkState(page, viewport, phase) {
 
   const snap = await measure(page);
   if (phase === "stopped") {
-    assert.ok(snap.dockHidden, `${label}: dock should hide after stop`);
+    assert.ok(snap.dock, `${label}: save bar missing after stop`);
+    assert.ok(snap.dock.bottom <= snap.viewport.height + 1, `${label}: save bar extends below the viewport`);
   } else {
     assert.ok(snap.dock, `${label}: dock missing`);
     assert.ok(snap.dock.bottom <= snap.viewport.height + 1, `${label}: dock extends below the viewport`);
@@ -236,7 +237,7 @@ async function checkState(page, viewport, phase) {
     await assertControlReachable(page, "#btn-record-stop", label);
   }
   if (phase === "stopped") {
-    await scrollClear(page, "#btn-save-account", label);
+    await assertControlReachable(page, "#btn-save-account", label);
   }
 }
 

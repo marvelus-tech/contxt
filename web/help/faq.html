@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Questions</title>
-  <meta name="description" content="FAQ for CNTXT: account sign-in, private sessions, live Record, Wikipedia research, optional share links, and the gated demo.">
+  <meta name="description" content="FAQ for CNTXT: account sign-in, private sessions, live Record, Wikipedia research, optional share links, and the public demo.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/help/faq.html">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
@@ -29,6 +29,7 @@
       </nav>
       <div class="cntxt-top__end">
         <a class="cntxt-link cntxt-link--cta" href="../record/">Record</a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
           <span class="nav-toggle__bars" aria-hidden="true"></span>
@@ -88,5 +89,13 @@
   </footer>
   <script type="module" src="../../footer.js"></script>
   <script type="module" src="../../faq/faq-mount.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "../../app/api-config.json",
+      signInPath: "../../app/index.html",
+      sessionsHref: "../../app/sessions.html",
+    });
+  </script>
 </body>
 </html>

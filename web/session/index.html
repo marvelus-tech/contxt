@@ -64,9 +64,15 @@
     </div>
 
     <div class="transport" id="transport" hidden>
-      <audio id="audio" controls preload="metadata" src="debate1992.opus">
+      <audio id="audio" preload="metadata" src="debate1992.opus">
         <p>Your browser does not support Opus audio.</p>
       </audio>
+      <div class="player" id="player">
+        <button type="button" class="player__play" id="btn-play" aria-label="Play debate audio">Play</button>
+        <label class="sr-only" for="player-seek">Seek debate audio</label>
+        <input class="player__seek" id="player-seek" type="range" min="0" max="1000" value="0" step="1">
+        <p class="player__time" id="player-time">0:00 / 0:00</p>
+      </div>
     </div>
 
     <section class="processing" id="processing" aria-labelledby="processing-heading" aria-live="polite">

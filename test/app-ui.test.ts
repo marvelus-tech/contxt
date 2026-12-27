@@ -87,7 +87,8 @@ test("gated surfaces preserve query string in return path", async () => {
   const record = await readApp("web/record/record.js");
   assert.match(record, /location\.pathname\}\$\{location\.search\}/);
   const session = await readApp("web/session/session.js");
-  assert.match(session, /location\.pathname\}\$\{location\.search\}/);
+  assert.doesNotMatch(session, /ensureSignedIn/);
+  assert.match(session, /mountAccountChip/);
   const hub = await readApp("web/sessions/index.html");
   assert.match(hub, /location\.pathname\}\$\{location\.search\}/);
 });
@@ -134,6 +135,7 @@ test("session player auth paths target cntxt app from baked slug folder", async 
   const sessionJs = await readApp("web/session/session.js");
   assert.match(sessionJs, /apiConfigPath: "\.\.\/\.\.\/app\/api-config\.json"/);
   assert.match(sessionJs, /signInPath: "\.\.\/\.\.\/app\/index\.html"/);
+  assert.doesNotMatch(sessionJs, /ensureSignedIn/);
   assert.doesNotMatch(sessionJs, /signInPath: "\.\.\/app\/index\.html"/);
 });
 
