@@ -152,5 +152,6 @@ test("research tokens drop mega-digit expansions for billion-scale statistics", 
   const facts = await researcher.research(claim, topic);
   assert.ok(facts.length >= 1);
   assert.doesNotMatch(querySeen, /300000000000/);
-  assert.match(querySeen.toLowerCase(), /billion|federal|budget|1992/);
+  assert.match(querySeen.toLowerCase(), /billion|federal|budget/);
+  assert.doesNotMatch(querySeen, /\b1992\b/);
 });

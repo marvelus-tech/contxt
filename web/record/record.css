@@ -14,7 +14,18 @@
 body.record-live {
   height: 100dvh;
   max-height: 100dvh;
+  min-height: 0;
   overflow: hidden;
+}
+
+body.record-live .record-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.record-live .record-body {
+  min-height: 0;
 }
 
 body.record-live .cntxt-top {
@@ -80,7 +91,8 @@ body.record-live .cntxt-main.record-layout {
 body.record-live .record-body {
   overflow: auto;
   overscroll-behavior: contain;
-  padding-bottom: 1.25rem;
+  padding-bottom: calc(var(--record-dock-h) + 1.5rem);
+  scroll-padding-bottom: calc(var(--record-dock-h) + 1.5rem);
 }
 
 .record-main {
@@ -1742,6 +1754,7 @@ body.record-live .record-coach {
 
 .record-layout.is-post-session .session-actions {
   margin-top: 0;
+  margin-bottom: 0.75rem;
 }
 
 .record-layout.is-post-session .session-actions__primary .btn-primary {

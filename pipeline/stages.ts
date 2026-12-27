@@ -65,6 +65,28 @@ function contentTokens(text: string): string[] {
 // The sentence segmenter splits after titles such as "Mr." when a capital follows.
 const TRAILING_ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs)\.$/i;
 
+const CLAUSE_VERB =
+  /\b(?:is|are|was|were|has|have|had|did|dissolved|ran|lost|won)\b/i;
+
+/** Split a merged utterance when speech recognition dropped the sentence break. */
+function splitMergedUtterance(text: string): string[] {
+  const parts: string[] = [];
+  const pattern = /(?<=\d)\s+(?=(?:The|A|An|[A-Z][\p{L}'-]+)\b)/gu;
+  let start = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    const left = text.slice(start, index).trim();
+    const right = text.slice(index).trim();
+    if (left && right && CLAUSE_VERB.test(left) && CLAUSE_VERB.test(right)) {
+      parts.push(/[.!?]["')\]]?$/.test(left) ? left : `${left}.`);
+      start = index;
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length ? parts : [text];
+}
+
 function joinAbbreviations(parts: string[]): string[] {
   const out: string[] = [];
   for (const part of parts.filter(Boolean)) {
@@ -107,7 +129,7 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       const combined = `${this.carry} ${segment.text}`.trim();
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim()),
-      );
+      ).flatMap((sentence) => splitMergedUtterance(sentence));
       const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
       this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
       this.carrySegment = this.carry ? segment : undefined;

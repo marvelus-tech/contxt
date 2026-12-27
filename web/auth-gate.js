@@ -1,5 +1,5 @@
 import { apiFetch } from "./app/api-client.js";
-import { runAuthHandoff } from "./app/api-session.js";
+import { getStoredSessionToken, runAuthHandoff } from "./app/api-session.js";
 
 /** Directory URL so app-relative assets resolve on static hosts (/cntxt/app/). */
 export function resolveSignInPageUrl(signInPath, locationHref) {
@@ -45,7 +45,7 @@ function showAuthBanner(message, { retry } = {}) {
 
 /**
  * Redirect unauthenticated users to sign-in once, with a return path the API accepts (/cntxt/...).
- * Network or server errors show a retryable banner instead of sending users to sign-in.
+ * Signed-out visitors go to sign-in. A saved session that cannot be checked shows a retryable banner.
  * @param {{ apiConfigPath: string; signInPath: string; returnPath: string }} opts
  * @returns {Promise<boolean>} true when signed in; otherwise redirects or shows an error and returns false
  */
@@ -65,6 +65,15 @@ export async function ensureSignedIn({ apiConfigPath, signInPath, returnPath }) 
   try {
     me = await apiFetch(apiBase, "/api/me");
   } catch (err) {
+    // No saved session means this visitor still needs to sign in.
+    if (!getStoredSessionToken(apiBase)) {
+      const signIn = resolveSignInPageUrl(signInPath, location.href);
+      const path = returnPath.startsWith("/") ? returnPath : `/${returnPath.replace(/^\//, "")}`;
+      signIn.searchParams.set("return", path);
+      location.replace(signIn.href);
+      await new Promise(() => {});
+      return false;
+    }
     const message =
       err instanceof Error
         ? err.message

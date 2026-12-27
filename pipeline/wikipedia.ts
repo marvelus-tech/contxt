@@ -404,10 +404,14 @@ function subjectTokens(subject: string): string[] {
     .filter((token) => token.length > 1);
 }
 
+function isBareNumberToken(token: string): boolean {
+  return /^\d+$/.test(token) || /^(?:19|20)\d{2}$/.test(token);
+}
+
 function remainingClaimTokens(claimText: string, subject: string): string[] {
   const subjectSet = new Set(subjectTokens(subject));
   return salienceTokensFromClaim(digitizeNumbers(claimText)).filter(
-    (token) => !subjectSet.has(token) && token.length > 2,
+    (token) => !subjectSet.has(token) && token.length > 2 && !isBareNumberToken(token),
   );
 }
 
@@ -504,8 +508,7 @@ function canonicalSenseIsStrong(
   if (remaining.length === 0) return true;
   const overlap = senseOverlap(page, claimText, subject);
   if (overlap >= 0.2) return true;
-  const yearFit = claimYearFitsArticle(claimText, pageHaystack(page));
-  if (yearFit === true) return true;
+  // A matching year alone is not enough to accept an article.
   // Main article intros often omit a year or secondary noun; keep them unless
   // the leftover claim tokens clearly describe a different sense.
   const distinctive = remaining.filter((token) => token.length > 4);
@@ -528,6 +531,10 @@ function pickBestPage(
     }
   }
   if (!best || bestScore < 12) return null;
+  const subjectHay = `${best.title} ${pageHaystack(best)}`;
+  if (subject && !titleCarriesSubject(best.title, subject) && !phraseInHaystack(subject, subjectHay)) {
+    return null;
+  }
   return best;
 }
 

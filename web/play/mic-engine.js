@@ -575,7 +575,7 @@ function grammaticalSubjectPhrase(claimText) {
   if (!base) return void 0;
   const verb = SUBJECT_VERB.exec(base);
   let nounPhrase = (verb ? base.slice(0, verb.index) : base).trim();
-  nounPhrase = nounPhrase.replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
+  nounPhrase = nounPhrase.replace(/^(?:in|on|by|during)\s+['\u2019]?\d{1,4}\s*,?\s+/i, "").replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
   return nounPhrase;
@@ -1186,7 +1186,7 @@ function scaleWordsFromText(text) {
 }
 function researchTokensFromText(text) {
   const tokens = matchTokens(text).filter(
-    (token) => !QUERY_STOP2.has(token) && !isMegaDigitToken(token)
+    (token) => !QUERY_STOP2.has(token) && !isMegaDigitToken(token) && !/^\d+$/.test(token) && !/^(?:19|20)\d{2}$/.test(token)
   );
   for (const scale of scaleWordsFromText(text)) {
     if (!tokens.includes(scale)) tokens.push(scale);
@@ -1688,10 +1688,13 @@ async function disambiguationLinks(title, fetchImpl) {
 function subjectTokens(subject) {
   return subject.toLowerCase().replace(/^the\s+/, "").split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 1);
 }
+function isBareNumberToken(token) {
+  return /^\d+$/.test(token) || /^(?:19|20)\d{2}$/.test(token);
+}
 function remainingClaimTokens(claimText, subject) {
   const subjectSet = new Set(subjectTokens(subject));
   return salienceTokensFromClaim(digitizeNumbers(claimText)).filter(
-    (token) => !subjectSet.has(token) && token.length > 2
+    (token) => !subjectSet.has(token) && token.length > 2 && !isBareNumberToken(token)
   );
 }
 function pageHaystack(page) {
@@ -1761,8 +1764,6 @@ function canonicalSenseIsStrong(page, claimText, subject) {
   if (remaining.length === 0) return true;
   const overlap = senseOverlap(page, claimText, subject);
   if (overlap >= 0.2) return true;
-  const yearFit = claimYearFitsArticle(claimText, pageHaystack(page));
-  if (yearFit === true) return true;
   const distinctive = remaining.filter((token) => token.length > 4);
   return distinctive.length === 0 || overlap > 0;
 }
@@ -1777,6 +1778,10 @@ function pickBestPage(pages, claimText, subject, canonicalTitle) {
     }
   }
   if (!best || bestScore < 12) return null;
+  const subjectHay = `${best.title} ${pageHaystack(best)}`;
+  if (subject && !titleCarriesSubject(best.title, subject) && !phraseInHaystack(subject, subjectHay)) {
+    return null;
+  }
   return best;
 }
 function citationFromExtract(extract, title, subject, claimText) {
@@ -2002,6 +2007,24 @@ function contentTokens(text) {
   return normalizeClaim(text).split(" ").filter((token) => token.length > 2 && !stopWords.has(token));
 }
 var TRAILING_ABBREVIATION2 = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs)\.$/i;
+var CLAUSE_VERB = /\b(?:is|are|was|were|has|have|had|did|dissolved|ran|lost|won)\b/i;
+function splitMergedUtterance(text) {
+  const parts = [];
+  const pattern = /(?<=\d)\s+(?=(?:The|A|An|[A-Z][\p{L}'-]+)\b)/gu;
+  let start = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    const left = text.slice(start, index).trim();
+    const right = text.slice(index).trim();
+    if (left && right && CLAUSE_VERB.test(left) && CLAUSE_VERB.test(right)) {
+      parts.push(/[.!?]["')\]]?$/.test(left) ? left : `${left}.`);
+      start = index;
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length ? parts : [text];
+}
 function joinAbbreviations(parts) {
   const out = [];
   for (const part of parts.filter(Boolean)) {
@@ -2033,7 +2056,7 @@ var HeuristicClaimExtractor = class {
       const combined = `${this.carry} ${segment.text}`.trim();
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim())
-      );
+      ).flatMap((sentence) => splitMergedUtterance(sentence));
       const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
       this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
       this.carrySegment = this.carry ? segment : void 0;
@@ -2397,7 +2420,7 @@ function scaleWordsFromText2(text) {
 }
 function researchTokensFromText2(text) {
   const tokens = matchTokens(text).filter(
-    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken2(token)
+    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken2(token) && !/^\d+$/.test(token) && !/^(?:19|20)\d{2}$/.test(token)
   );
   for (const scale of scaleWordsFromText2(text)) {
     if (!tokens.includes(scale)) tokens.push(scale);

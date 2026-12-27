@@ -646,8 +646,9 @@ export function createInsightWorkspace(refs, options = {}) {
 
   function clearDeckEmpty() {
     if (!detailEl) return;
-    const empty = detailEl.querySelector(".insight-deck__empty");
-    if (empty) empty.remove();
+    for (const node of detailEl.querySelectorAll(".insight-deck__empty, .insight-deck__partial")) {
+      node.remove();
+    }
   }
 
   function showDeckEmpty() {

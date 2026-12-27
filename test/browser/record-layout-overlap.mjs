@@ -154,7 +154,9 @@ async function scrollClear(page, selector, label) {
     if (scroller) {
       const er = el.getBoundingClientRect();
       const sr = scroller.getBoundingClientRect();
-      if (er.bottom > sr.bottom) scroller.scrollTop += er.bottom - sr.bottom + 8;
+      const dockBox = dock && getComputedStyle(dock).display !== "none" ? dock.getBoundingClientRect() : null;
+      const clearBottom = Math.min(sr.bottom, dockBox ? dockBox.top : sr.bottom);
+      if (er.bottom > clearBottom) scroller.scrollTop += er.bottom - clearBottom + 8;
       if (er.top < sr.top) scroller.scrollTop -= sr.top - er.top + 8;
     }
     const rect = el.getBoundingClientRect();
@@ -237,6 +239,8 @@ async function checkState(page, viewport, phase) {
     await assertControlReachable(page, "#btn-record-stop", label);
   }
   if (phase === "stopped") {
+    await scrollClear(page, "#session-actions", label);
+    await scrollClear(page, ".session-outcome__title", label);
     await assertControlReachable(page, "#btn-save-account", label);
   }
 }

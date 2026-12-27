@@ -619,6 +619,7 @@ const micControl = bindMicrophone({
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: false, recordPhase: "stopped" });
       syncTranscriptPanel();
+      sessionActions.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     if (capturingPhases.has(phase)) {
       sessionActions.hidden = true;

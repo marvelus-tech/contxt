@@ -584,10 +584,25 @@
   .transport { padding-top: 0.4rem; padding-bottom: 0.4rem; }
   .insight-stage { padding: 0.45rem 0.35rem 1.25rem; }
   .insight-stage__head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 0.4rem;
     margin-bottom: 0.45rem;
+  }
+  .insight-stage__head .carousel-nav {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .insight-stage__head .carousel-nav__btn {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
+  }
+  .insight-stage__head .browse-btn,
+  .insight-stage__head .btn-primary {
+    flex: 1 1 auto;
   }
   .insight-stage__head .browse-btn,
   .insight-stage__head .btn-primary {

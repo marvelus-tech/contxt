@@ -230,11 +230,11 @@ function renderFeed() {
       label,
     )}</span>`;
     li.tabIndex = 0;
-    li.addEventListener("click", () => selectPage(event.refId, true));
+    li.addEventListener("click", () => openMoment(event.refId, event.mediaMs ?? 0));
     li.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        selectPage(event.refId, true);
+        openMoment(event.refId, event.mediaMs ?? 0);
       }
     });
     feedEl.appendChild(li);
@@ -286,20 +286,58 @@ function updateCarouselChrome() {
   momentsPeek.textContent = `${pageOrder.length} moments · now at ${at}`;
 }
 
-function selectPage(pageId, seekAudio) {
-  if (!pageId || !pageById.has(pageId)) return;
+function pageIdForRef(refId, mediaMs) {
+  if (refId && pageById.has(refId)) return refId;
+  if (refId) {
+    const owner = pages.find((page) => (page.claimIds ?? []).includes(refId));
+    if (owner) return owner.id;
+  }
+  let chosen = null;
+  let chosenMs = -1;
+  for (const page of pages) {
+    const at = createdAt.get(page.id) ?? page.createdAtMs ?? -1;
+    if (at >= 0 && at <= mediaMs && at >= chosenMs) {
+      chosen = page.id;
+      chosenMs = at;
+    }
+  }
+  return chosen ?? pageOrder[0] ?? null;
+}
+
+function selectPage(pageId, seekAudio, mediaMs) {
+  const at = Number.isFinite(mediaMs) ? mediaMs : (createdAt.get(pageId) ?? 0);
+  const resolved = pageIdForRef(pageId, at);
+  if (!resolved || !pageById.has(resolved)) return;
+  pageId = resolved;
   selectedId = pageId;
   const page = pageById.get(pageId);
   renderInsightHero(page);
 
+  let hotNode = null;
   for (const node of feedNodes) {
-    node.classList.toggle("hot", node.dataset.refId === pageId);
+    const nodeAt = Number(node.dataset.mediaMs);
+    const nodePage = pageIdForRef(node.dataset.refId, nodeAt);
+    node.classList.remove("hot");
+    if (nodePage !== pageId) continue;
+    if (Number.isFinite(mediaMs) && nodeAt !== at) continue;
+    if (!hotNode || nodeAt >= Number(hotNode.dataset.mediaMs)) hotNode = node;
   }
+  if (!hotNode) {
+    for (const node of feedNodes) {
+      if (pageIdForRef(node.dataset.refId, Number(node.dataset.mediaMs)) === pageId) hotNode = node;
+    }
+  }
+  hotNode?.classList.add("hot");
   if (seekAudio && audio && createdAt.has(pageId)) {
     audio.currentTime = createdAt.get(pageId) / 1000;
   }
   history.replaceState(null, "", `#${pageId}`);
   updateCarouselChrome();
+}
+
+function openMoment(refId, mediaMs) {
+  selectPage(refId, false, mediaMs);
+  if (audio) audio.currentTime = mediaMs / 1000;
 }
 
 function moveTopic(delta) {
@@ -340,8 +378,9 @@ function highlightByAudio(ms) {
     if (at <= ms && (!hottest || at >= Number(hottest.dataset.mediaMs))) hottest = li;
   }
   for (const li of feedNodes) li.classList.toggle("hot", li === hottest);
-  if (hottest?.dataset.refId && hottest.dataset.refId !== selectedId) {
-    selectPage(hottest.dataset.refId, false);
+  const pageId = hottest ? pageIdForRef(hottest.dataset.refId, Number(hottest.dataset.mediaMs)) : null;
+  if (pageId && pageId !== selectedId) {
+    selectPage(pageId, false, Number(hottest.dataset.mediaMs));
   }
 }
 
@@ -372,6 +411,7 @@ playBtn?.addEventListener("click", () => {
 seekEl?.addEventListener("input", () => {
   if (!audio || !seekEl) return;
   audio.currentTime = Number(seekEl.value) / 10;
+  highlightByAudio(audio.currentTime * 1000);
   syncPlayer();
 });
 audio?.addEventListener("play", syncPlayer);
