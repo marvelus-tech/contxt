@@ -501,12 +501,7 @@
       .story { width: auto; margin-left: 0; }
       .nav-toggle { display: inline-flex; }
       .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
-      .landing-top:not(.is-revealed) {
-        transform: translateY(-110%);
-        opacity: 0;
-        pointer-events: none;
-      }
-      .landing-top.is-revealed {
+      .landing-top {
         transform: translateY(0);
         opacity: 1;
         pointer-events: auto;
@@ -514,7 +509,7 @@
       .hero-shell {
         min-height: 100svh;
         min-height: 100dvh;
-        padding: max(1.15rem, env(safe-area-inset-top)) 1.15rem 0;
+        padding: calc(var(--cntxt-top-h) + max(1.15rem, env(safe-area-inset-top))) 1.15rem 0;
       }
       .hero-inner {
         flex: 0 1 auto;
@@ -745,22 +740,7 @@
     const topBar = document.getElementById("landing-top")
     const toggle = document.getElementById("nav-toggle")
     const panel = document.getElementById("nav-panel")
-    const mobileMq = window.matchMedia("(max-width: 720px)")
-    const revealPx = () => (mobileMq.matches ? 88 : 60)
-    const syncHeader = () => {
-      if (!topBar) return
-      const reveal = mobileMq.matches ? window.scrollY > revealPx() : true
-      topBar.classList.toggle("is-revealed", reveal)
-      if (mobileMq.matches && !reveal && panel && !panel.hidden) {
-        toggle?.setAttribute("aria-expanded", "false")
-        const sr = toggle?.querySelector(".sr-only")
-        if (sr) sr.textContent = "Open menu"
-        panel.hidden = true
-        panel.classList.remove("is-open")
-      }
-    }
-    syncHeader()
-    window.addEventListener("scroll", syncHeader, { passive: true })
+    if (topBar) topBar.classList.add("is-revealed")
     if (toggle && panel) {
       const mqDesktop = window.matchMedia("(min-width: 721px)")
       const setOpen = (open) => {

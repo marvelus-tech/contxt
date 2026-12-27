@@ -5,16 +5,16 @@ import { loadPreloadedSession } from "./ingest.js";
 const sessionReturn = `${location.pathname}${location.search}`;
 if (
   !(await ensureSignedIn({
-    apiConfigPath: "../app/api-config.json",
-    signInPath: "../app/index.html",
+    apiConfigPath: "../../app/api-config.json",
+    signInPath: "../../app/index.html",
     returnPath: sessionReturn,
   }))
 ) {
   throw new Error("sign-in required");
 }
 await mountAccountChip({
-  apiConfigPath: "../app/api-config.json",
-  signInPath: "../app/index.html",
+  apiConfigPath: "../../app/api-config.json",
+  signInPath: "../../app/index.html",
 });
 
 const STAGES = [
@@ -263,7 +263,7 @@ function renderInsightHero(page) {
 function updateCarouselChrome() {
   const idx = pageOrder.indexOf(selectedId);
   if (idx < 0) {
-    carouselCount.textContent = "—";
+    carouselCount.textContent = "-";
     btnPrev.disabled = true;
     btnNext.disabled = true;
     return;

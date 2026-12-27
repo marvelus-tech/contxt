@@ -1093,14 +1093,27 @@
 }
 
 .record-coach {
-  margin: 0 var(--cntxt-gutter) 1rem;
-  max-width: var(--cntxt-content-max);
+  position: relative;
+  z-index: 12;
+  margin: 0 0 1rem;
+  padding: 0 var(--cntxt-gutter);
+  max-width: none;
+  box-sizing: border-box;
 }
 
 .record-coach__inner {
   padding: 0.85rem 1rem;
   border: 1px solid color-mix(in srgb, var(--record) 28%, var(--line));
-  background: color-mix(in srgb, var(--record) 8%, var(--card));
+  background: var(--card);
+  box-shadow: var(--depth-1);
+  max-width: var(--cntxt-content-max);
+}
+
+@media (max-width: 480px) {
+  .record-coach:not([hidden]) ~ .workspace.moments-open .moments-panel {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 
 .record-coach__title {

@@ -57,6 +57,8 @@ test("deck builder emits cntxt-top shell", async () => {
   const src = await readFile(resolve(repoRoot, "pipeline/stages.ts"), "utf8");
   assert.match(src, /cntxt-top/);
   assert.match(src, /← Workspace/);
+  assert.match(src, /favicon\.svg/);
+  assert.doesNotMatch(src, /Why it matters/);
 });
 
 test("share link migration and handlers", async () => {

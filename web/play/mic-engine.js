@@ -829,6 +829,15 @@ function formatClock(ms) {
   const seconds = String(total % 60).padStart(2, "0");
   return `${minutes}:${seconds}`;
 }
+function deckClaimRedundant(title, claim) {
+  const headline = title.trim();
+  const spoken = claim.trim();
+  if (!headline || !spoken) return false;
+  if (spoken === headline) return true;
+  const headlineStem = headline.replace(/…$/u, "").trimEnd();
+  if (spoken.startsWith(headlineStem)) return true;
+  return normalizeClaim(headlineStem) === normalizeClaim(spoken);
+}
 var HtmlPageBuilder = class {
   async build(input) {
     const facts = input.facts.filter(isCitedFact);
@@ -864,28 +873,29 @@ var HtmlPageBuilder = class {
   }
   render(pages, timeline) {
     const sections = pages.map(
-      (page, index) => `<section id="${escapeHtml(page.id)}" class="deck-page page">
+      (page, index) => {
+        const showClaim = !deckClaimRedundant(page.title, page.currentClaim);
+        return `<section id="${escapeHtml(page.id)}" class="deck-page page">
   <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(page.title)}</h1>
-  <p class="claim">${escapeHtml(page.currentClaim)}</p>${page.currentSpeaker ? `
+  <h1>${escapeHtml(page.title)}</h1>${showClaim ? `
+  <p class="claim">${escapeHtml(page.currentClaim)}</p>` : ""}${page.currentSpeaker ? `
   <p class="speaker">Said by ${escapeHtml(page.currentSpeaker)}</p>` : ""}${page.claims.length > 1 ? `
   <h2>Claims on this topic</h2>
   <ol class="claims">${page.claims.map(
-        (claim) => `<li><time>${formatClock(claim.startMs)}</time> ${claim.speaker ? `<strong>${escapeHtml(claim.speaker)}:</strong> ` : ""}${escapeHtml(claim.text)}</li>`
-      ).join("")}</ol>` : ""}
+          (claim) => `<li><time>${formatClock(claim.startMs)}</time> ${claim.speaker ? `<strong>${escapeHtml(claim.speaker)}:</strong> ` : ""}${escapeHtml(claim.text)}</li>`
+        ).join("")}</ol>` : ""}
   <h2>Cited facts</h2>
   <ul>${page.facts.slice(0, 5).map((fact) => {
-        const meta = [];
-        if (fact.publisher) meta.push(escapeHtml(fact.publisher));
-        if (fact.sourceTitle && !fact.publisher) meta.push(escapeHtml(fact.sourceTitle));
-        if (fact.rating) meta.push(`Rating: ${escapeHtml(fact.rating)}`);
-        const metaHtml = meta.length > 0 ? ` <span class="source-meta">(${meta.join(", ")})</span>` : "";
-        const label = fact.provider === "google-fact-check" ? "Fact check" : "Source";
-        return `<li>${escapeHtml(fact.text)}${metaHtml} <a href="${escapeHtml(fact.sourceUrl)}">${label}</a></li>`;
-      }).join("")}</ul>
-  <h2>Why it matters</h2>
-  <p>This topic was selected because it contains a concrete claim worth checking.</p>
-</section>`
+          const meta = [];
+          if (fact.publisher) meta.push(escapeHtml(fact.publisher));
+          if (fact.sourceTitle && !fact.publisher) meta.push(escapeHtml(fact.sourceTitle));
+          if (fact.rating) meta.push(`Rating: ${escapeHtml(fact.rating)}`);
+          const metaHtml = meta.length > 0 ? ` <span class="source-meta">(${meta.join(", ")})</span>` : "";
+          const label = fact.provider === "google-fact-check" ? "Fact check" : "Source";
+          return `<li>${escapeHtml(fact.text)}${metaHtml} <a href="${escapeHtml(fact.sourceUrl)}">${label}</a></li>`;
+        }).join("")}</ul>
+</section>`;
+      }
     ).join("\n");
     const markers = timeline.filter((event) => event.type.startsWith("page-")).map(
       (event) => `<li><time>${(event.mediaMs / 1e3).toFixed(1)}s</time> ${escapeHtml(event.detail)}${event.claim ? `<br><span class="said">${event.speaker ? `<strong>${escapeHtml(event.speaker)}:</strong> ` : ""}${escapeHtml(event.claim)}</span>` : ""}</li>`
@@ -893,6 +903,8 @@ var HtmlPageBuilder = class {
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CNTXT | Presentation deck</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
 <link rel="stylesheet" href="../../shared.css">
 <style>
   body.deck-shell { min-height: 100vh; font-size: 1.0625rem; line-height: 1.55; }
