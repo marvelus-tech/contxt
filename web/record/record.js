@@ -6,7 +6,7 @@ const recordReturn = `${location.pathname}${location.search}`;
 if (
   !(await ensureSignedIn({
     apiConfigPath: "./api-config.json",
-    signInPath: "../app/index.html",
+    signInPath: "../../app/index.html",
     returnPath: recordReturn,
   }))
 ) {
@@ -14,7 +14,7 @@ if (
 }
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
-  signInPath: "../app/index.html",
+  signInPath: "../../app/index.html",
 });
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";

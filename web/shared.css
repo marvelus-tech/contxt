@@ -343,6 +343,29 @@ details:focus-visible {
   color: var(--ink);
 }
 
+@media (max-width: 480px) {
+  .account-chip {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    max-width: min(11rem, 38vw);
+    font-size: 0.65rem;
+  }
+  .account-chip__prefix {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .account-chip__email {
+    max-width: 6.5rem;
+  }
+  .account-chip__signout {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -13,7 +13,7 @@
  *
  * Baked sessions assume Pages layout: sessions/<slug>/ with ../../shared.css on github.io.
  */
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -147,6 +147,14 @@ for (const file of uiNames) {
   try {
     await cp(src, join(sessionDir, file));
   } catch {
+  }
+}
+
+for (const stale of ["auth-gate.js", "account-chip.js"]) {
+  try {
+    await unlink(join(sessionDir, stale));
+  } catch {
+    /* only sessions/ should ship shared auth modules */
   }
 }
 

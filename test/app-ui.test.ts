@@ -110,3 +110,21 @@ test("sessions hub hides sign-in chrome when account chip mounts", async () => {
   assert.match(chip, /data-hide-when-signed-in/);
   assert.match(chip, /data-show-when-signed-in/);
 });
+
+test("session player auth paths target cntxt app from baked slug folder", async () => {
+  const sessionJs = await readApp("web/session/session.js");
+  assert.match(sessionJs, /apiConfigPath: "\.\.\/\.\.\/app\/api-config\.json"/);
+  assert.match(sessionJs, /signInPath: "\.\.\/\.\.\/app\/index\.html"/);
+  assert.doesNotMatch(sessionJs, /signInPath: "\.\.\/app\/index\.html"/);
+});
+
+test("record auth paths target cntxt app from sessions/record", async () => {
+  const recordJs = await readApp("web/record/record.js");
+  assert.match(recordJs, /signInPath: "\.\.\/\.\.\/app\/index\.html"/);
+  assert.doesNotMatch(recordJs, /signInPath: "\.\.\/app\/index\.html"/);
+});
+
+test("sessions hub footer sign-in hides when signed in", async () => {
+  const hub = await readApp("web/sessions/index.html");
+  assert.match(hub, /data-hide-when-signed-in><a href="\.\.\/app\/">Sign in<\/a>/);
+});

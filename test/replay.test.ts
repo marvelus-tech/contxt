@@ -150,6 +150,8 @@ test("fixture replay writes a cited three-topic deck and scorecard", async () =>
 
     const deck = await readFile(result.deckPath, "utf8");
     assert.match(deck, /Chronological timeline/);
+    assert.match(deck, /rel="icon" href="\.\.\/\.\.\/favicon\.svg"/);
+    assert.doesNotMatch(deck, /Why it matters/);
     assert.doesNotMatch(deck, /uncited note/);
     const factLists = [
       ...deck.matchAll(/<h2>Cited facts<\/h2>\s*<ul>(.*?)<\/ul>/gs),

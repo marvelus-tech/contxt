@@ -6,11 +6,12 @@
  *   node scripts/verify-published-modules.mjs --root export/pages-smoke/cntxt
  *   node scripts/verify-published-modules.mjs --root /path/to/cntxt --http-base http://127.0.0.1:4173/cntxt
  */
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import { constants } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 const IMPORT_RE =
   /(?:import\s+(?:[\s\S]*?)\s+from\s+|import\s*\(\s*)["']([^"']+)["']/g;
+const AUTH_PATH_RE = /(?:apiConfigPath|signInPath):\s*["']([^"']+)["']/g;
 
 function parseArgs(argv) {
   let root = "";
@@ -73,6 +74,64 @@ async function collectModuleGraph(cntxtRoot, entryFiles) {
   return { seen, missing };
 }
 
+function collectAuthPathsFromSource(text) {
+  const paths = [];
+  for (const match of text.matchAll(AUTH_PATH_RE)) {
+    if (match[1]) paths.push(match[1]);
+  }
+  return paths;
+}
+
+async function collectAuthPathsForHtml(cntxtRoot, htmlPath, moduleFiles, missingAuth) {
+  const html = await readFile(htmlPath, "utf8");
+  const pageDir = dirname(htmlPath);
+  const queue = [];
+
+  for (const spec of collectAuthPathsFromSource(html)) {
+    const target = resolve(pageDir, spec);
+    if (!(await exists(target))) missingAuth.push(`${htmlPath} → ${spec}`);
+  }
+
+  for (const match of html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)) {
+    const src = match[1];
+    if (!src || src.startsWith("http")) continue;
+    queue.push(resolve(pageDir, src));
+  }
+
+  const { seen } = await collectModuleGraph(cntxtRoot, queue);
+  for (const file of seen) {
+    if (!file.endsWith(".js")) continue;
+    const text = await readFile(file, "utf8");
+    for (const spec of collectAuthPathsFromSource(text)) {
+      const fromDir = dirname(file);
+      const target = resolve(fromDir, spec);
+      if (!(await exists(target))) missingAuth.push(`${file} → ${spec}`);
+    }
+  }
+}
+
+async function assertNoStaleAuthInBakedSessions(cntxtRoot) {
+  const sessionsDir = join(cntxtRoot, "sessions");
+  let entries;
+  try {
+    entries = await readdir(sessionsDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name === "record" || entry.name === "help") continue;
+    for (const stale of ["auth-gate.js", "account-chip.js"]) {
+      const path = join(sessionsDir, entry.name, stale);
+      if (await exists(path)) {
+        throw new Error(
+          `Stale ${stale} in baked session ${entry.name}/ (use sessions/${stale} instead)`,
+        );
+      }
+    }
+  }
+}
+
 const { root, httpBase } = parseArgs(process.argv);
 
 const entryCandidates = [
@@ -105,6 +164,27 @@ for (const file of seen) {
   }
 }
 
+const authHtmlCandidates = [
+  join(root, "sessions/index.html"),
+  join(root, "sessions/record/index.html"),
+  join(root, "sessions/1992-debate/index.html"),
+];
+
+const missingAuth = [];
+for (const htmlPath of authHtmlCandidates) {
+  if (await exists(htmlPath)) {
+    await collectAuthPathsForHtml(root, htmlPath, seen, missingAuth);
+  }
+}
+
+if (missingAuth.length) {
+  throw new Error(
+    `Auth path targets missing on disk:\n${missingAuth.join("\n")}`,
+  );
+}
+
+await assertNoStaleAuthInBakedSessions(root);
+
 if (httpBase) {
   const routes = [
     "/sessions/record/",
@@ -123,7 +203,7 @@ if (httpBase) {
     );
     for (const src of scripts) {
       if (src.startsWith("http")) continue;
-      const assetUrl = new URL(src, `${url}/`).href;
+      const assetUrl = new URL(src, url).href;
       const assetRes = await fetch(assetUrl);
       if (!assetRes.ok) {
         throw new Error(`HTTP ${assetRes.status} for module asset ${assetUrl}`);

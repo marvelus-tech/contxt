@@ -349,6 +349,17 @@ function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
+/** Skip repeating the same claim under a truncated deck headline. */
+function deckClaimRedundant(title: string, claim: string): boolean {
+  const headline = title.trim();
+  const spoken = claim.trim();
+  if (!headline || !spoken) return false;
+  if (spoken === headline) return true;
+  const headlineStem = headline.replace(/…$/u, "").trimEnd();
+  if (spoken.startsWith(headlineStem)) return true;
+  return normalizeClaim(headlineStem) === normalizeClaim(spoken);
+}
+
 export class HtmlPageBuilder implements PageBuilder {
   async build(input: BuildPageInput): Promise<BuildPageResult> {
     const facts = input.facts.filter(isCitedFact);
@@ -391,10 +402,15 @@ export class HtmlPageBuilder implements PageBuilder {
   render(pages: Page[], timeline: TimelineEvent[]): string {
     const sections = pages
       .map(
-        (page, index) => `<section id="${escapeHtml(page.id)}" class="deck-page page">
+        (page, index) => {
+          const showClaim = !deckClaimRedundant(page.title, page.currentClaim);
+          return `<section id="${escapeHtml(page.id)}" class="deck-page page">
   <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(page.title)}</h1>
-  <p class="claim">${escapeHtml(page.currentClaim)}</p>${
+  <h1>${escapeHtml(page.title)}</h1>${
+    showClaim
+      ? `\n  <p class="claim">${escapeHtml(page.currentClaim)}</p>`
+      : ""
+  }${
     page.currentSpeaker
       ? `\n  <p class="speaker">Said by ${escapeHtml(page.currentSpeaker)}</p>`
       : ""
@@ -428,9 +444,8 @@ export class HtmlPageBuilder implements PageBuilder {
       return `<li>${escapeHtml(fact.text)}${metaHtml} <a href="${escapeHtml(fact.sourceUrl)}">${label}</a></li>`;
     })
     .join("")}</ul>
-  <h2>Why it matters</h2>
-  <p>This topic was selected because it contains a concrete claim worth checking.</p>
-</section>`,
+</section>`;
+        },
       )
       .join("\n");
     const markers = timeline
@@ -452,6 +467,8 @@ export class HtmlPageBuilder implements PageBuilder {
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CNTXT | Presentation deck</title>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon.ico" sizes="32x32">
 <link rel="stylesheet" href="../../shared.css">
 <style>
   body.deck-shell { min-height: 100vh; font-size: 1.0625rem; line-height: 1.55; }
