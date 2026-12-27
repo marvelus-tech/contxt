@@ -1,78 +1,107 @@
-import { matchTokens } from "./claims.js";
-import { cleanWikipediaSnippet, pickBestCitationSentence } from "./snippets.js";
+import { digitizeNumbers } from "./numbers.js";
+import {
+  MIN_ARTICLE_MATCH_SCORE,
+  claimTokenOverlap,
+  scoreArticleForClaim,
+  salienceTokensFromClaim,
+} from "./article-match.js";
+import {
+  cleanWikipediaSnippet,
+  isMeaningfulFactText,
+  pickBestCitationSentence,
+} from "./snippets.js";
 import type { SearchHit, SearchProvider } from "./research.js";
 
 type FetchLike = typeof fetch;
 
-const queryTokenStop = new Set([
-  "wonder",
-  "wondering",
-  "interesting",
-  "really",
-  "very",
-  "just",
-  "maybe",
-  "like",
-  "think",
-  "know",
-  "said",
-  "located",
-  "where",
-  "they",
-  "them",
-  "their",
-  "there",
-  "states",
-  "united",
-]);
-
-function claimTokensForDisambiguation(claimText: string): string[] {
-  return matchTokens(claimText).filter((t) => t.length > 2 && !queryTokenStop.has(t));
+async function fetchArticleBlurbs(
+  titles: string[],
+  fetchImpl: FetchLike,
+): Promise<Map<string, { description: string; extract: string }>> {
+  const unique = [...new Set(titles.map((t) => t.trim()).filter(Boolean))];
+  const out = new Map<string, { description: string; extract: string }>();
+  if (unique.length === 0) return out;
+  const CHUNK = 15;
+  for (let i = 0; i < unique.length; i += CHUNK) {
+    const chunk = unique.slice(i, i + CHUNK);
+    const response = await wikiFetch(
+      wikiApiUrl({
+        action: "query",
+        prop: "description|extracts",
+        exintro: "1",
+        explaintext: "1",
+        redirects: "1",
+        titles: chunk.join("|"),
+      }),
+      fetchImpl,
+    );
+    if (!response.ok) continue;
+    const body = (await response.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          { title?: string; description?: string; extract?: string }
+        >;
+      };
+    };
+    for (const page of Object.values(body.query?.pages ?? {})) {
+      const title = page?.title?.trim();
+      if (!title) continue;
+      out.set(title.toLowerCase(), {
+        description: page.description?.trim() ?? "",
+        extract: page.extract?.trim() ?? "",
+      });
+    }
+  }
+  return out;
 }
 
-/** Spoken shorthand that should resolve to a specific article before search. */
-function titleLookupOverride(phrase: string, claimText: string): string | undefined {
-  const normalized = phrase.trim().toLowerCase();
-  const claim = claimText.toLowerCase();
-  if (
-    normalized === "george bush" &&
-    /\b(?:president|presidency)\b/.test(claim) &&
-    (/\b199[0-3]\b/.test(claim) || /\b1989\b/.test(claim) || /\b41st\b/.test(claim))
-  ) {
-    return "George H. W. Bush";
-  }
-  if (normalized === "apple" && /\b(?:iphone|ipad|macos|macintosh|released|company|stock)\b/.test(claim)) {
-    return "Apple Inc.";
-  }
-  if (normalized === "coffee" && /\bcaffeine\b/.test(claim)) {
-    return "Coffee";
-  }
-  if (normalized === "insulin" && /\b(?:diabetes|treat|treatment|blood sugar)\b/.test(claim)) {
-    return "Insulin";
-  }
-  if (normalized === "soviet union" && /\bdissolv/.test(claim)) {
-    return "Dissolution of the Soviet Union";
-  }
-  return undefined;
+async function searchTitlesForPhrase(
+  phrase: string,
+  claimText: string,
+  fetchImpl: FetchLike,
+  limit = 8,
+): Promise<string[]> {
+  const digitized = digitizeNumbers(claimText);
+  const tokens = salienceTokensFromClaim(digitized).slice(0, 6);
+  const query = [`"${phrase}"`, ...tokens].filter(Boolean).join(" ").slice(0, 280);
+  const response = await wikiFetch(
+    wikiApiUrl({
+      action: "query",
+      list: "search",
+      srsearch: query,
+      srlimit: String(limit),
+      srprop: "snippet",
+    }),
+    fetchImpl,
+  );
+  if (!response.ok) return [];
+  const body = (await response.json()) as {
+    query?: { search?: Array<{ title?: string }> };
+  };
+  return (body.query?.search ?? []).map((r) => r.title?.trim() ?? "").filter(Boolean);
 }
 
-function scoreDisambiguationTitle(title: string, claimText: string): number {
-  const lower = title.toLowerCase();
-  let score = 0;
-  for (const token of claimTokensForDisambiguation(claimText)) {
-    if (lower.includes(token)) score += 2;
-    if (token === "dissolved" && lower.includes("dissolution")) score += 8;
-    if (token === "independent" && /\b(?:campaign|election|candidacy)\b/.test(lower)) score += 5;
+async function pickBestCandidateTitle(
+  candidates: string[],
+  phrase: string,
+  claimText: string,
+  fetchImpl: FetchLike,
+): Promise<{ title: string; score: number } | null> {
+  const blurbs = await fetchArticleBlurbs(candidates, fetchImpl);
+  let bestTitle: string | null = null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const title of candidates) {
+    const blurb = blurbs.get(title.toLowerCase());
+    const body = `${blurb?.description ?? ""} ${blurb?.extract ?? ""}`.trim();
+    const score = scoreArticleForClaim(title, body, claimText, phrase);
+    if (score > bestScore) {
+      bestScore = score;
+      bestTitle = title;
+    }
   }
-  if (/\bpresiden/.test(claimText) && /\bpresiden/.test(lower)) score += 10;
-  if (/\b19[89]\d\b/.test(claimText) && lower.includes("h. w. bush")) score += 12;
-  if (/\b199[0-3]\b/.test(claimText) && lower.includes("george w. bush") && !lower.includes("h. w")) {
-    score -= 25;
-  }
-  if (/\b(?:film|uss|library|museum|disambiguation|help:|wikipedia:)\b/i.test(title)) score -= 30;
-  if (/\b(?:incident|vomiting|scandal|meme|hoax)\b/i.test(lower)) score -= 35;
-  if (lower.split(/\s+/).length <= 5) score += 2;
-  return score;
+  if (!bestTitle || bestScore < MIN_ARTICLE_MATCH_SCORE) return null;
+  return { title: bestTitle, score: bestScore };
 }
 
 const titleResolveCache = new Map<string, string | null>();
@@ -95,13 +124,7 @@ export async function resolveWikipediaTitle(
   const key = `${phrase.toLowerCase()}::${claimText.toLowerCase().slice(0, 120)}`;
   if (titleResolveCache.has(key)) return titleResolveCache.get(key) ?? null;
 
-  const override = titleLookupOverride(phrase, claimText);
-  if (override) {
-    titleResolveCache.set(key, override);
-    return override;
-  }
-
-  const lookup = await fetchImpl(
+  const lookup = await wikiFetch(
     wikiApiUrl({
       action: "query",
       titles: phrase.trim(),
@@ -109,6 +132,7 @@ export async function resolveWikipediaTitle(
       prop: "pageprops",
       ppprop: "disambiguation",
     }),
+    fetchImpl,
   );
   if (!lookup.ok) return null;
   const lookupBody = (await lookup.json()) as {
@@ -120,16 +144,25 @@ export async function resolveWikipediaTitle(
   const pages = lookupBody.query?.pages ?? {};
   const page = Object.values(pages)[0];
   if (!page?.title || page.missing !== undefined) {
-    titleResolveCache.set(key, null);
-    return null;
+    const fromSearch = await searchTitlesForPhrase(phrase.trim(), claimText, fetchImpl);
+    const picked = await pickBestCandidateTitle(fromSearch, phrase.trim(), claimText, fetchImpl);
+    titleResolveCache.set(key, picked?.title ?? null);
+    return picked?.title ?? null;
   }
   const canonical = page.title.trim();
   if (!page.pageprops?.disambiguation) {
-    titleResolveCache.set(key, canonical);
-    return canonical;
+    const blurbs = await fetchArticleBlurbs([canonical], fetchImpl);
+    const blurb = blurbs.get(canonical.toLowerCase());
+    const body = `${blurb?.description ?? ""} ${blurb?.extract ?? ""}`.trim();
+    const score = scoreArticleForClaim(canonical, body, claimText, phrase);
+    const overlap = body ? claimTokenOverlap(claimText, body) : 0;
+    if (score >= MIN_ARTICLE_MATCH_SCORE && (overlap >= 0.06 || body.length >= 100)) {
+      titleResolveCache.set(key, canonical);
+      return canonical;
+    }
   }
 
-  const linksRes = await fetchImpl(
+  const linksRes = await wikiFetch(
     wikiApiUrl({
       action: "query",
       titles: canonical,
@@ -137,26 +170,20 @@ export async function resolveWikipediaTitle(
       pllimit: "50",
       plnamespace: "0",
     }),
+    fetchImpl,
   );
-  if (!linksRes.ok) {
-    titleResolveCache.set(key, canonical);
-    return canonical;
+  let linkPage: { links?: Array<{ title: string }> } | undefined;
+  if (linksRes.ok) {
+    const linksBody = (await linksRes.json()) as {
+      query?: { pages?: Record<string, { links?: Array<{ title: string }> }> };
+    };
+    linkPage = Object.values(linksBody.query?.pages ?? {})[0];
   }
-  const linksBody = (await linksRes.json()) as {
-    query?: { pages?: Record<string, { links?: Array<{ title: string }> }> };
-  };
-  const linkPage = Object.values(linksBody.query?.pages ?? {})[0];
-  const candidates = (linkPage?.links ?? []).map((l) => l.title).filter(Boolean);
-  let best: string | null = null;
-  let bestScore = Number.NEGATIVE_INFINITY;
-  for (const candidate of candidates) {
-    const s = scoreDisambiguationTitle(candidate, claimText);
-    if (s > bestScore) {
-      bestScore = s;
-      best = candidate;
-    }
-  }
-  const resolved = best != null && bestScore > 2 ? best : null;
+  const fromLinks = (linkPage?.links ?? []).map((l) => l.title).filter(Boolean);
+  const fromSearch = await searchTitlesForPhrase(phrase.trim(), claimText, fetchImpl);
+  const candidates = [...new Set([...fromSearch, ...fromLinks])].slice(0, 24);
+  const picked = await pickBestCandidateTitle(candidates, phrase.trim(), claimText, fetchImpl);
+  const resolved = picked?.title ?? null;
   titleResolveCache.set(key, resolved);
   return resolved;
 }
@@ -200,6 +227,7 @@ export async function wikipediaHitFromTitle(
     ? pickBestCitationSentence(extract, hint) || cleanWikipediaSnippet(extract, hint)
     : "";
   const content = sentence || extract;
+  if (!content || !isMeaningfulFactText(content, page.title)) return null;
   return {
     title: page.title,
     url: wikipediaUrlForTitle(page.title),
@@ -371,12 +399,12 @@ export async function enrichHitsWithExtracts(
     const title = hit.title?.trim();
     if (!title) return hit;
     const extract = extractByTitle.get(title.toLowerCase());
-    if (!extract) return hit;
+    if (!extract || !isMeaningfulFactText(extract, title)) return hit;
     const hint = subjectHint ?? title;
     const sentence =
       pickBestCitationSentence(extract, hint, claimText) ||
       cleanWikipediaSnippet(extract, hint);
-    if (!sentence) return { ...hit, content: extract };
+    if (!sentence || !isMeaningfulFactText(sentence, title)) return hit;
     return { ...hit, content: sentence };
   });
 }
@@ -404,7 +432,7 @@ export class WikipediaSearchProvider implements SearchProvider {
     url.searchParams.set("action", "query");
     url.searchParams.set("list", "search");
     url.searchParams.set("srsearch", query.slice(0, 300));
-    url.searchParams.set("srlimit", String(Math.min(Math.max(maxResults, 1), 5)));
+    url.searchParams.set("srlimit", String(Math.min(Math.max(maxResults, 1), 20)));
     url.searchParams.set("srprop", "snippet");
     url.searchParams.set("format", "json");
     url.searchParams.set("origin", "*");

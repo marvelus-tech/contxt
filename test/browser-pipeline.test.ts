@@ -54,7 +54,20 @@ test("demo speech returns full fact sentences and Bush presidency source", async
     const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
     if (!url.includes("wikipedia.org")) return new Response("{}", { status: 404 });
     const parsed = new URL(url);
-    if (parsed.searchParams.get("prop") === "extracts") {
+    if (parsed.searchParams.get("titles") && !parsed.searchParams.get("list")) {
+      const titles = parsed.searchParams.get("titles") ?? "";
+      const title = titles.split("|")[0]!.replace(/_/g, " ");
+      const extract = extractForTitle(title) || "Reference article.";
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: { "1": { title, extract } },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (parsed.searchParams.get("prop")?.includes("extracts")) {
       const titles = parsed.searchParams.get("titles") ?? "";
       const pages: Record<string, { title: string; extract: string }> = {};
       for (const title of titles.split("|")) {

@@ -16,6 +16,15 @@ const claims = [
   "The Great Barrier Reef is in Australia.",
   "Insulin is used to treat diabetes.",
   "Barack Obama was president in 2012.",
+  "Michael Jordan played in the NBA.",
+  "Mercury is the closest planet to the Sun.",
+  "John Adams was the second president of the United States.",
+  "Mount Everest is the tallest mountain on Earth.",
+  "Python is a popular programming language.",
+  "The Amazon River flows through Brazil.",
+  "Claude Monet painted impressionist landscapes.",
+  "Florence is a city in Italy.",
+  "James Brown was known as the Godfather of Soul.",
 ];
 
 const topic = { id: "t", title: "", tokens: [], claimIds: [] };
