@@ -3,22 +3,37 @@
   --record-primary: #3b3fbf;
   --record-source: #0d7c7c;
   --record-card: #ffffff;
-  --record-dock-clearance: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-  --record-dock-clearance-live: calc(7.75rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance: 0px;
+  --record-dock-clearance-live: 0px;
+  --record-dock-h: 0px;
   background: var(--record-bg);
   color: var(--ink);
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.record-shell:has(.record-dock:not(.is-post-session)) {
+  --record-dock-h: 4.25rem;
+}
+
+.record-shell:has(.record-dock.is-capturing:not(.is-post-session)) {
+  --record-dock-h: 8.75rem;
 }
 
 .record-shell .cntxt-main.record-layout {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-bottom: var(--record-dock-clearance);
+  overflow: hidden;
+  padding-bottom: 0;
 }
 
 .record-layout.is-capturing {
-  padding-bottom: var(--record-dock-clearance-live) !important;
+  padding-bottom: 0 !important;
 }
 
 .record-shell .cntxt-top__nav .cntxt-link {
@@ -31,8 +46,11 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 0 var(--cntxt-gutter) 0.5rem;
   max-width: var(--cntxt-wide, 72rem);
   width: 100%;
@@ -40,23 +58,64 @@
   box-sizing: border-box;
 }
 
-@media (min-width: 900px) {
-  .record-body {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 1.25rem;
-  }
+.record-main {
+  order: 1;
+}
 
+.record-transcript-panel {
+  order: 2;
+}
+
+.record-dock {
+  order: 3;
+  flex-shrink: 0;
+}
+
+@media (max-width: 899px) {
   .record-main {
-    flex: 1 1 58%;
-    min-width: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .record-transcript-panel {
-    flex: 0 0 min(22rem, 38%);
-    max-height: calc(100vh - var(--cntxt-top-h) - var(--record-dock-clearance-live) - 5rem);
-    position: sticky;
-    top: calc(var(--cntxt-top-h) + 0.5rem);
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .record-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(22rem, 38%);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main transcript"
+      "dock dock";
+    align-items: stretch;
+    gap: 1.25rem;
+    max-height: calc(100dvh - var(--cntxt-top-h) - var(--record-dock-h) - 5rem);
+    overflow: hidden;
+  }
+
+  .record-main {
+    grid-area: main;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .record-transcript-panel {
+    grid-area: transcript;
+    min-height: 0;
+    max-height: none;
+    height: 100%;
+    position: relative;
+    top: auto;
+    overflow-y: auto;
+  }
+
+  .record-dock {
+    grid-area: dock;
   }
 }
 
@@ -326,7 +385,7 @@
 .record-layout .moments-panel {
   display: none;
   position: fixed;
-  inset: auto 0 var(--record-dock-clearance, calc(11.5rem + env(safe-area-inset-bottom, 0px))) 0;
+  inset: auto 0 calc(8rem + env(safe-area-inset-bottom, 0px)) 0;
   z-index: 15;
   max-height: min(48vh, 24rem);
   border-left: none;
@@ -346,19 +405,18 @@
 }
 
 @media (max-width: 899px) {
-  .record-layout.is-capturing .cntxt-main.record-layout {
-    padding-bottom: calc(var(--record-dock-clearance-live) + 1.25rem);
-  }
-
   .record-layout.is-capturing .record-transcript-panel {
     position: relative;
     z-index: 4;
     margin-bottom: 0.75rem;
+    max-height: 12rem;
+    overflow-y: auto;
   }
+}
 
-  .record-layout.is-capturing .record-dock {
-    z-index: 20;
-  }
+.record-layout.is-capturing .record-transcript-panel {
+  max-height: min(14rem, 38vh);
+  overflow-y: auto;
 }
 
 @media (min-width: 821px) {
@@ -672,12 +730,14 @@
 }
 
 .record-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: static;
+  flex: 0 0 auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
   z-index: 30;
   margin: 0;
+  width: 100%;
   padding: 0 var(--cntxt-gutter) calc(0.65rem + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
   border-top: 1px solid var(--line);

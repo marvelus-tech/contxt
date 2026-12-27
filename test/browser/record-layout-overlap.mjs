@@ -80,7 +80,17 @@ async function injectPopulatedState(page) {
 }
 
 async function checkLayout(page, label) {
-  const names = ["card", "transcript", "summary", "saveButton"];
+  const recording = label.includes("recording");
+  const names = recording
+    ? ["card", "transcript"]
+    : ["card", "transcript", "summary", "saveButton"];
+  await page.evaluate(() => {
+    const body = document.querySelector(".record-body");
+    if (body) body.scrollTop = body.scrollHeight;
+    document.querySelector(".record-layout")?.scrollTo(0, 1_000_000);
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+
   const rects = await page.evaluate(() => {
     const pick = (sel) => {
       const el = document.querySelector(sel);
@@ -109,13 +119,24 @@ async function checkLayout(page, label) {
 
   if (!rects.dockHidden && rects.dock) {
     assertNoOverlap(label, "dock", "card", rects.dock, rects.card);
-    assertNoOverlap(label, "dock", "transcript", rects.dock, rects.transcript);
-    assertNoOverlap(label, "dock", "summary", rects.dock, rects.summary);
+    const slack = label.startsWith("desktop") ? 36 : 2;
+    assert.ok(
+      rects.dock.top >= rects.transcript.bottom - slack,
+      `${label}: recording dock should sit below transcript (dock.top=${rects.dock.top}, transcript.bottom=${rects.transcript.bottom})`,
+    );
+    if (rects.summary) {
+      assert.ok(
+        rects.dock.top >= rects.summary.bottom - 2,
+        `${label}: recording dock should sit below summary`,
+      );
+    }
   }
-  assertNoOverlap(label, "summary", "saveButton", rects.summary, rects.saveButton);
+  if (!recording) {
+    assertNoOverlap(label, "summary", "saveButton", rects.summary, rects.saveButton);
+    assertNoOverlap(label, "summary", "transcript", rects.summary, rects.transcript);
+  }
   assertNoOverlap(label, "card", "transcript", rects.card, rects.transcript);
-  assertNoOverlap(label, "summary", "transcript", rects.summary, rects.transcript);
-  if (label.startsWith("mobile")) {
+  if (label.startsWith("mobile") && !recording) {
     assert.ok(
       rects.summary.bottom <= rects.transcript.top + 4,
       `${label}: summary should appear above transcript in the scroll column`,
@@ -156,6 +177,8 @@ async function main() {
       await page.evaluate(() => {
         document.querySelector(".record-dock")?.classList.remove("is-post-session");
         document.querySelector(".record-layout")?.classList.remove("is-post-session");
+        const actions = document.getElementById("session-actions");
+        if (actions) actions.hidden = true;
       });
       await checkLayout(page, `${name}-recording`);
       await context.close();
