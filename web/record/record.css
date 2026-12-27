@@ -1,10 +1,10 @@
 .record-shell {
-  --record-bg: #f1eee8;
-  --record-primary: #3b3fbf;
+  --record-bg: #f6f4ef;
+  --record-primary: #1d4ed8;
   --record-source: #0d7c7c;
   --record-card: #ffffff;
-  --record-dock-clearance: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-  --record-dock-clearance-live: calc(7.75rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance-live: calc(10.5rem + env(safe-area-inset-bottom, 0px));
   background: var(--record-bg);
   color: var(--ink);
 }
@@ -42,9 +42,31 @@
 
 @media (min-width: 900px) {
   .record-body {
-    flex-direction: row;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.7fr);
+    align-items: start;
     gap: 1.25rem;
+  }
+
+  .record-layout.is-post-session .record-body {
+    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.7fr);
+  }
+
+  .record-layout.is-post-session .record-main {
+    display: contents;
+  }
+
+  .record-layout.is-post-session .workspace {
+    grid-column: 1;
+  }
+
+  .record-layout.is-post-session .record-transcript-panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .record-layout.is-post-session .session-actions {
+    grid-column: 1 / -1;
   }
 
   .record-main {
@@ -153,6 +175,17 @@
   box-sizing: border-box;
 }
 
+.record-layout .workspace {
+  min-height: 0;
+}
+
+@media (max-width: 720px) {
+  .record-shell {
+    --record-dock-clearance: calc(12.5rem + env(safe-area-inset-bottom, 0px));
+    --record-dock-clearance-live: calc(13.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .record-shell .cntxt-main {
   flex: 1;
   display: flex;
@@ -222,13 +255,20 @@
 }
 
 .record-layout .insight-stage {
-  padding-top: 0.15rem;
-  min-height: 0;
-  padding-bottom: 1rem;
+  position: relative;
+  padding: 1rem 1rem 1.25rem;
+  min-height: 18rem;
+  padding-bottom: 1.25rem;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   max-width: none;
+  border-radius: 24px;
+  background-color: transparent;
+  background-image: radial-gradient(rgba(22, 21, 19, 0.13) 1px, transparent 1px);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%);
 }
 
 .deck-nav {
@@ -282,10 +322,10 @@
 
 .deck-nav__count {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.72rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   min-width: 5.5rem;
   text-align: center;
@@ -389,10 +429,10 @@
   align-items: center;
   gap: 0.35rem 0.5rem;
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.72rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
 }
 
@@ -472,17 +512,17 @@
 }
 
 .topic-slide__frame {
-  border: 1px solid rgba(27, 26, 23, 0.05);
+  border: 0;
   background: var(--surface);
   padding: 0;
-  box-shadow: var(--depth-2);
+  box-shadow: var(--depth-3);
   min-height: 8rem;
   border-radius: 20px;
   overflow: hidden;
 }
 
 .topic-slide.is-active .topic-slide__frame {
-  box-shadow: var(--depth-2);
+  box-shadow: var(--depth-3);
 }
 
 .topic-slide.is-building .topic-slide__frame {
@@ -530,14 +570,14 @@
 
 .topic-slide__visual {
   position: relative;
-  width: 100%;
+  width: calc(100% - 1.1rem);
+  margin: 0.55rem;
+  padding: 0.3rem;
   max-height: min(40vh, 12.5rem);
   overflow: hidden;
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--ink) 6%, var(--paper)),
-    color-mix(in srgb, var(--record) 12%, var(--paper))
-  );
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(22, 21, 19, 0.06);
 }
 
 .topic-slide__visual--placeholder {
@@ -566,6 +606,7 @@
   height: 100%;
   max-height: min(40vh, 12.5rem);
   object-fit: cover;
+  border-radius: 11px;
 }
 
 .topic-slide__credit {
@@ -584,8 +625,8 @@
   font-size: 0.78rem;
   color: var(--muted);
   margin: 0 0 0.25rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .topic-slide__hero-stat {
@@ -609,7 +650,7 @@
   font-size: 0.42em;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
   vertical-align: middle;
 }
 
@@ -757,7 +798,7 @@
   align-items: center;
   gap: 0.4rem;
   min-width: 5.5rem;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1173,9 +1214,9 @@
   display: inline-block;
   margin-top: 0.2rem;
   font-size: 0.72rem;
-  font-family: var(--mono);
+  font-family: var(--sans);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--ink);
 }
 
@@ -1184,12 +1225,7 @@
 }
 
 .record-layout .insight-stage::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0 0 40%;
-  background: radial-gradient(ellipse 80% 55% at 50% 100%, color-mix(in srgb, var(--ink) 5%, transparent), transparent 70%);
-  z-index: 0;
+  content: none;
 }
 
 .record-layout .insight-deck {
@@ -1320,10 +1356,10 @@
 }
 
 .research-pill {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   margin: 0;
   font-weight: 500;
@@ -1351,8 +1387,9 @@
 }
 
 .partial-line {
-  margin: 0.35rem auto 0;
+  margin: 0.15rem auto 0.55rem;
   max-width: var(--cntxt-content-max);
+  padding-inline: var(--cntxt-gutter);
   font-size: 0.86rem;
   color: var(--muted);
 }
@@ -1497,10 +1534,10 @@
 }
 
 .session-outcome__label {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.65rem;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   font-weight: 650;
 }
@@ -1537,7 +1574,7 @@
 }
 
 .session-save {
-  flex: 1 1 14rem;
+  flex: 0 1 auto;
   font-size: 0.9rem;
   color: var(--muted);
 }
@@ -1548,6 +1585,9 @@
   cursor: pointer;
 }
 
+.session-save:not([open]) .session-save__body {
+  display: none;
+}
 .session-save__body {
   margin-top: 0.65rem;
 }

@@ -22,10 +22,10 @@
 
 .session-head h1,
 .page-title {
-  font-family: var(--display);
-  font-size: clamp(1.7rem, 3.4vw, 2.35rem);
+  font-family: var(--sans);
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
   line-height: 1.15;
   max-width: none;
 }
@@ -87,19 +87,19 @@
 }
 
 .processing-head h2 {
-  font-family: var(--mono);
-  font-size: 0.72rem;
+  font-family: var(--sans);
+  font-size: 0.88rem;
   font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 
 .text-btn {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  letter-spacing: 0;
+  text-transform: none;
   border: none;
   background: none;
   color: var(--muted);
@@ -154,9 +154,12 @@
 }
 
 .insight-stage {
-  padding: 1rem 0 2.5rem;
+  padding: 1rem 1rem 2.5rem;
   min-width: 0;
-  max-width: min(52rem, 100%);
+  max-width: none;
+  border-radius: 24px;
+  background-image: radial-gradient(rgba(22, 21, 19, 0.12) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .insight-stage__head {
@@ -221,10 +224,10 @@
 }
 
 .insight-hero .speaker {
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--muted);
   font-weight: 600;
   margin: 0 0 0.75rem;
@@ -258,7 +261,7 @@
 }
 
 .fact-card__index {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.65rem;
   font-weight: 650;
   letter-spacing: 0.08em;
@@ -315,10 +318,10 @@
 }
 
 .transcript-disclosure summary {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   cursor: pointer;
 }
@@ -333,10 +336,10 @@
   align-items: center;
   justify-content: center;
   margin-top: 1.15rem;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  letter-spacing: 0;
+  text-transform: none;
   text-decoration: none;
   width: 100%;
   max-width: 20rem;
@@ -368,12 +371,12 @@
 }
 
 .moments-panel__head h2 {
-  font-family: var(--mono);
-  font-size: 0.72rem;
+  font-family: var(--sans);
+  font-size: 0.95rem;
   font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--ink);
 }
 
 .moments-panel__close {
@@ -381,7 +384,7 @@
 }
 
 .moments-peek {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.65rem;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -397,10 +400,10 @@
 }
 
 .refine summary {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
   cursor: pointer;
 }
@@ -414,10 +417,10 @@
 
 .chip {
   font: inherit;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.65rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: transparent;
@@ -465,7 +468,7 @@
 
 .moments-row time {
   grid-area: time;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.68rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -473,19 +476,19 @@
 
 .moments-row .badge {
   grid-area: badge;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.58rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
 }
 
 .moments-row .row-speaker {
   grid-area: speaker;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.58rem;
   color: var(--muted);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
 }
 
@@ -505,7 +508,7 @@
 }
 
 .debug-strip {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 0.65rem;
   color: var(--muted);
 }

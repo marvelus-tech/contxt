@@ -6,7 +6,7 @@
   <title>CNTXT | My sessions</title>
   <meta name="description" content="Your private CNTXT sessions saved from live Record. Browse, rename, and open read-only insight workspaces.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/sessions.html">
-  <meta name="theme-color" content="#f1eee8">
+  <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
@@ -56,8 +56,20 @@
       </div>
       <a class="btn-primary" href="../sessions/record/">Record a new session</a>
     </div>
+    <div class="sessions-toolbar">
+      <div class="view-switch" role="group" aria-label="Session view">
+        <button type="button" class="view-switch__btn is-on" data-view="cards" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Cards
+        </button>
+        <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          List
+        </button>
+      </div>
+    </div>
     <div id="status" class="status-banner" role="status" hidden></div>
-    <ul id="session-list" class="session-list" aria-label="Your sessions"></ul>
+    <ul id="session-list" class="session-list is-cards" aria-label="Your sessions"></ul>
     <section class="account-tools surface-card" aria-labelledby="account-tools-heading">
       <h2 id="account-tools-heading">Account</h2>
       <p class="muted">Export a copy of your data, or permanently delete this account.</p>

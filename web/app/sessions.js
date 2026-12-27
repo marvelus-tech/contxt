@@ -57,6 +57,15 @@ if (!apiBase) {
     for (const s of sessions) {
       const li = document.createElement("li");
       li.className = "session-card";
+      const preview = document.createElement("div");
+      preview.className = "session-card__preview";
+      preview.setAttribute("aria-hidden", "true");
+      preview.innerHTML =
+        '<span class="session-card__sheet session-card__sheet--back"></span><span class="session-card__sheet"></span>';
+      const mark = document.createElement("span");
+      mark.className = "session-card__mark";
+      mark.textContent = "Saved session";
+      preview.appendChild(mark);
       const open = document.createElement("a");
       open.href = `session.html?id=${encodeURIComponent(s.id)}`;
       open.textContent = s.title;
@@ -107,10 +116,23 @@ if (!apiBase) {
         }
       });
       actions.append(rename, share, del);
-      li.append(open, meta, actions);
+      li.append(preview, open, meta, actions);
       listEl.appendChild(li);
     }
   }
+}
+
+for (const btn of document.querySelectorAll(".view-switch__btn")) {
+  btn.addEventListener("click", () => {
+    const view = btn.getAttribute("data-view") === "list" ? "list" : "cards";
+    listEl.classList.toggle("is-cards", view === "cards");
+    listEl.classList.toggle("is-list", view === "list");
+    for (const other of document.querySelectorAll(".view-switch__btn")) {
+      const on = other === btn;
+      other.classList.toggle("is-on", on);
+      other.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  });
 }
 
 document.getElementById("btn-logout")?.addEventListener("click", async () => {

@@ -1260,10 +1260,10 @@ var HtmlPageBuilder = class {
     margin: 0 auto;
     box-sizing: border-box;
   }
-  .deck-page h1 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; margin: 0.35rem 0 0.75rem; }
-  .deck-page h2 { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 1.35rem 0 0.5rem; font-weight: 650; }
-  .deck-page .claim { font-size: clamp(1.15rem, 2.5vw, 1.45rem); max-width: 40rem; line-height: 1.4; }
-  .deck-page .eyebrow { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .deck-page h1 { font-family: var(--display); font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 500; letter-spacing: -0.03em; margin: 0.45rem 0 0.75rem; }
+  .deck-page h2 { font-size: 0.82rem; letter-spacing: 0.02em; text-transform: none; color: var(--accent); margin: 1.35rem 0 0.5rem; font-weight: 700; }
+  .deck-page .claim { font-size: clamp(1.15rem, 2.5vw, 1.45rem); max-width: 42rem; line-height: 1.45; }
+  .deck-page .eyebrow { display: inline-flex; font-size: 0.78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0.2rem 0.65rem; }
   .deck-page .speaker { color: var(--muted); font-weight: 600; margin-top: 0.35rem; }
   .deck-page ul, .deck-page ol { padding-left: 1.15rem; margin: 0.35rem 0; }
   .deck-page li { margin: 0.45rem 0; }
@@ -1279,14 +1279,15 @@ var HtmlPageBuilder = class {
     background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(8px);
   }
-  .deck-nav button { font: inherit; font-weight: 650; min-height: 2.75rem; padding: 0.55rem 1.1rem; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
-  .deck-nav button:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .deck-back { font-size: 0.72rem; }
+  .deck-nav { justify-content: space-between; max-width: var(--cntxt-content-max); margin: 0 auto; left: 0; right: 0; }
+  .deck-nav button { font: inherit; font-weight: 650; min-height: 2.75rem; min-width: 2.75rem; width: 2.75rem; padding: 0; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 12px; cursor: pointer; box-shadow: var(--depth-1); }
+  .deck-nav button:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .deck-back { font-size: 0.9rem; }
 </style></head>
 <body class="cntxt-shell deck-shell">
 <header class="cntxt-top">
   <div class="cntxt-top__inner">
-    <a class="cntxt-brand" href="../../">CNTXT</a>
+    <a class="cntxt-brand" href="../../"><img class="cntxt-brand__mark" src="../../favicon.svg" alt="">CNTXT</a>
     <nav aria-label="Deck">
       <ul class="cntxt-top__nav">
         <li><a class="cntxt-link deck-back" href="index.html">\u2190 Workspace</a></li>
@@ -1296,7 +1297,7 @@ var HtmlPageBuilder = class {
 </header>
 <main class="cntxt-main deck-main">${sections || '<section class="deck-page page"><h1>No topics yet</h1></section>'}
 <section class="deck-timeline timeline" aria-labelledby="timeline-heading"><h1 id="timeline-heading">Chronological timeline</h1><ol>${markers}</ol></section></main>
-<nav class="deck-nav" aria-label="Slide navigation"><button type="button" id="deck-prev">Previous</button><button type="button" id="deck-next">Next</button></nav>
+<nav class="deck-nav" aria-label="Slide navigation"><button type="button" class="icon-btn" id="deck-prev" aria-label="Previous insight" title="Previous insight">\u2039</button><button type="button" class="icon-btn" id="deck-next" aria-label="Next insight" title="Next insight">\u203A</button></nav>
 <script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function activeIndex(){const probe=window.scrollY+window.innerHeight*0.38;let idx=0,dist=Infinity;pages.forEach((el,i)=>{const d=Math.abs(el.offsetTop-probe);if(d<dist){dist=d;idx=i;}});return idx;}function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;pages[current]?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});}document.getElementById("deck-prev")?.addEventListener("click",()=>move(-1));document.getElementById("deck-next")?.addEventListener("click",()=>move(1));document.addEventListener("keydown",(e)=>{if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();move(1);}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();move(-1);}});window.addEventListener("scroll",()=>{current=activeIndex();},{passive:true});const rawHash=location.hash.slice(1);if(rawHash){const id=decodeURIComponent(rawHash);const target=document.getElementById(id);if(target&&pages.includes(target)){current=pages.indexOf(target);requestAnimationFrame(()=>target.scrollIntoView({behavior:"auto",block:"start"}));}}<\/script>
 </body></html>`;
   }

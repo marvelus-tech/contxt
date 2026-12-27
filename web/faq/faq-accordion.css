@@ -10,7 +10,7 @@
 
 .faq-section > h1,
 .faq-section > h2 {
-  font-family: var(--display);
+  font-family: var(--sans);
   font-size: clamp(1.85rem, 4vw, 2.4rem);
   font-weight: 500;
   letter-spacing: -0.03em;

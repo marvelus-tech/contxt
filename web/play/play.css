@@ -181,7 +181,7 @@ audio:focus-visible {
   font-weight: 650;
   max-width: 40rem;
 }
-.heard-heading { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.heard-heading { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: none; color: var(--muted); }
 .transcript:empty { display: none; }
 .heard-heading:has(+ .transcript:empty) { display: none; }
 .transcript {
@@ -298,7 +298,7 @@ audio:focus-visible {
 }
 .feed .stage {
   font-size: 0.72rem;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
 }
 
