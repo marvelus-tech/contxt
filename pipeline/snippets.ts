@@ -58,29 +58,62 @@ export function isSnippetFragment(sentence: string): boolean {
   return false;
 }
 
-export function firstCompleteSentence(text: string): string {
+const DANGLING_PRONOUN = /^(?:He|She|They|It|This|That|These|Those|His|Her|Their)\b/;
+
+function sentenceEndsComplete(sentence: string): boolean {
+  return /[.!?]["')\]]?$/u.test(sentence.trim());
+}
+
+function hintTokens(hint: string | undefined): string[] {
+  if (!hint) return [];
+  return hint
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((t) => t.length > 3);
+}
+
+/** Best single sentence for citation UI; skips pronoun-led and truncated lines. */
+export function pickBestCitationSentence(text: string, subjectHint?: string): string {
   const normalized = normalizeSnippetInput(text);
   if (!normalized) return "";
+  const hints = hintTokens(subjectHint);
   const sentences = splitSentences(normalized);
+  let best = "";
+  let bestScore = -1;
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence || isSnippetFragment(sentence)) continue;
+    if (DANGLING_PRONOUN.test(sentence)) continue;
+    if (!sentenceEndsComplete(sentence)) continue;
+    const lower = sentence.toLowerCase();
+    let score = Math.min(sentence.length, 220);
+    for (const token of hints) {
+      if (lower.includes(token)) score += 40;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = sentence;
+    }
+  }
+  if (best) return best;
   for (const sentence of sentences) {
-    if (!isSnippetFragment(sentence)) return sentence.trim();
+    if (!isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())) {
+      return sentence.trim();
+    }
   }
   return sentences[0]?.trim() ?? normalized;
 }
 
+export function firstCompleteSentence(text: string): string {
+  return pickBestCitationSentence(text);
+}
+
 /** Pick one or more sentences from Wikipedia search snippet text. */
-export function cleanWikipediaSnippet(content: string): string {
+export function cleanWikipediaSnippet(content: string, subjectHint?: string): string {
   const normalized = normalizeSnippetInput(content);
   if (!normalized) return "";
-  const sentences = splitSentences(normalized);
-  let chosen = "";
-  for (const sentence of sentences) {
-    if (isSnippetFragment(sentence) && !chosen) continue;
-    chosen = chosen ? `${chosen} ${sentence}` : sentence;
-    if (!isSnippetFragment(chosen) && chosen.length >= 48) break;
-    if (!isSnippetFragment(chosen) && /[.!?]["')\]]?$/u.test(chosen.trim())) break;
-  }
-  if (chosen && !isSnippetFragment(chosen)) return chosen.trim();
-  const fallback = firstCompleteSentence(normalized);
-  return fallback;
+  const best = pickBestCitationSentence(normalized, subjectHint);
+  if (best) return best;
+  return normalized;
 }

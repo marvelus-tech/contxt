@@ -570,10 +570,28 @@ function tangentialPolicyRejectsHit(claimText, hitTitle, entities) {
   if (nameParts.some((part) => title.includes(part))) return false;
   return true;
 }
+function surnameOnlyInstitutionRejectsHit(claimText, hitTitle, entities) {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  const title = hitTitle.toLowerCase();
+  if (/\b(?:school|university|college|library|museum|airport|highway|act)\b/.test(title)) {
+    const primary = people[0];
+    const parts = primary.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((p) => p.length > 2);
+    const first = parts[0];
+    const last = parts.at(-1);
+    if (last && title.includes(last) && first && !title.includes(first)) return true;
+  }
+  return false;
+}
+function subjectEntitiesForMatch(claimText, entities) {
+  const people = personEntityPhrases(entities);
+  if (people.length > 0 && /\b(?:president|presidency|governor|senator|candidate|independent|election)\b/i.test(claimText)) {
+    return people;
+  }
+  return entities.filter((e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e));
+}
 function hitTitleMatchesSubject(hit, claimText, entities) {
-  const multi = entities.filter(
-    (e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e)
-  );
+  const multi = subjectEntitiesForMatch(claimText, entities);
   if (multi.length === 0) return true;
   const title = hit.title ?? "";
   if (/^list of\b/i.test(title) && !/\blist of\b/i.test(claimText)) return false;
@@ -585,11 +603,9 @@ function hitTitleMatchesSubject(hit, claimText, entities) {
     return true;
   }
   const last = primaryParts.at(-1);
-  if (last && last.length > 3 && titleNorm.includes(last)) {
-    const first = primaryParts[0];
-    if (first && (titleNorm.includes(first) || titleNorm.includes(`${last} 1992`))) {
-      return true;
-    }
+  const first = primaryParts[0];
+  if (last && first && titleNorm.includes(last) && titleNorm.includes(first)) {
+    return true;
   }
   return false;
 }
@@ -635,6 +651,7 @@ function scoreHitRelevance(hit, claimText, discourse) {
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (surnameOnlyInstitutionRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   const hitTitle = hit.title ?? "";
   const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);
   if (strictEntities.length > 0) {
@@ -744,29 +761,50 @@ function isSnippetFragment(sentence) {
   if (body.length < 12 && !/[.!?]["')\]]?$/u.test(t)) return true;
   return false;
 }
-function firstCompleteSentence(text) {
+var DANGLING_PRONOUN = /^(?:He|She|They|It|This|That|These|Those|His|Her|Their)\b/;
+function sentenceEndsComplete(sentence) {
+  return /[.!?]["')\]]?$/u.test(sentence.trim());
+}
+function hintTokens(hint) {
+  if (!hint) return [];
+  return hint.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((t) => t.length > 3);
+}
+function pickBestCitationSentence(text, subjectHint) {
   const normalized = normalizeSnippetInput(text);
   if (!normalized) return "";
+  const hints = hintTokens(subjectHint);
   const sentences = splitSentences(normalized);
+  let best = "";
+  let bestScore = -1;
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (!sentence || isSnippetFragment(sentence)) continue;
+    if (DANGLING_PRONOUN.test(sentence)) continue;
+    if (!sentenceEndsComplete(sentence)) continue;
+    const lower = sentence.toLowerCase();
+    let score = Math.min(sentence.length, 220);
+    for (const token of hints) {
+      if (lower.includes(token)) score += 40;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = sentence;
+    }
+  }
+  if (best) return best;
   for (const sentence of sentences) {
-    if (!isSnippetFragment(sentence)) return sentence.trim();
+    if (!isSnippetFragment(sentence) && sentenceEndsComplete(sentence.trim())) {
+      return sentence.trim();
+    }
   }
   return sentences[0]?.trim() ?? normalized;
 }
-function cleanWikipediaSnippet(content) {
+function cleanWikipediaSnippet(content, subjectHint) {
   const normalized = normalizeSnippetInput(content);
   if (!normalized) return "";
-  const sentences = splitSentences(normalized);
-  let chosen = "";
-  for (const sentence of sentences) {
-    if (isSnippetFragment(sentence) && !chosen) continue;
-    chosen = chosen ? `${chosen} ${sentence}` : sentence;
-    if (!isSnippetFragment(chosen) && chosen.length >= 48) break;
-    if (!isSnippetFragment(chosen) && /[.!?]["')\]]?$/u.test(chosen.trim())) break;
-  }
-  if (chosen && !isSnippetFragment(chosen)) return chosen.trim();
-  const fallback = firstCompleteSentence(normalized);
-  return fallback;
+  const best = pickBestCitationSentence(normalized, subjectHint);
+  if (best) return best;
+  return normalized;
 }
 
 // pipeline/stages.ts
@@ -1223,9 +1261,13 @@ function buildIntentQuery(claim, topic, context) {
   if (meaningfulTokenCount(claimTokens) < 1) return null;
   const entities = extractEntityPhrases(base);
   const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  const isGenericGeo = (phrase) => {
+    const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
+    return norm === "united states" || norm === "u.s." || norm === "u.s" || norm === "united kingdom";
+  };
   const primaryEntity = strippedEntities.find(
-    (p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p) && /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) && /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p)
-  ) ?? strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p)) ?? strippedEntities.find((p) => p.split(/\s+/).length >= 2) ?? entities.find((p) => /^Lake\s/i.test(p)) ?? strippedEntities[0] ?? entities[0];
+    (p) => p.split(/\s+/).length >= 2 && !isGenericGeo(p) && /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) && /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p)
+  ) ?? strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeo(p)) ?? entities.find((p) => /^Lake\s/i.test(p)) ?? strippedEntities[0] ?? entities[0];
   let disambiguation = "";
   if (primaryEntity && /\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
     disambiguation = '"George H. W. Bush"';
@@ -1252,7 +1294,7 @@ function buildIntentQuery(claim, topic, context) {
 }
 function factTextFromHit(hit) {
   const title = (hit.title ?? "").trim();
-  let content = cleanWikipediaSnippet((hit.content ?? "").trim());
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim(), hit.title ?? "");
   if (content && isSnippetFragment(content)) content = "";
   let primary = content || title || hit.url;
   if (content && title) {

@@ -1,16 +1,155 @@
 .record-shell {
-  --record-dock-clearance: calc(11.5rem + env(safe-area-inset-bottom, 0px));
+  --record-bg: #f1eee8;
+  --record-primary: #3b3fbf;
+  --record-source: #0d7c7c;
+  --record-card: #ffffff;
+  --record-dock-clearance: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance-live: calc(7.75rem + env(safe-area-inset-bottom, 0px));
+  background: var(--record-bg);
+  color: var(--ink);
+}
+
+.record-shell .cntxt-main.record-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--record-dock-clearance);
+}
+
+.record-layout.is-capturing {
+  padding-bottom: var(--record-dock-clearance-live) !important;
+}
+
+.record-shell .cntxt-top__nav .cntxt-link {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 0.875rem;
+}
+
+.record-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--cntxt-gutter) 0.5rem;
+  max-width: var(--cntxt-wide, 72rem);
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+@media (min-width: 900px) {
+  .record-body {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+
+  .record-main {
+    flex: 1 1 58%;
+    min-width: 0;
+  }
+
+  .record-transcript-panel {
+    flex: 0 0 min(22rem, 38%);
+    max-height: calc(100vh - var(--cntxt-top-h) - var(--record-dock-clearance-live) - 5rem);
+    position: sticky;
+    top: calc(var(--cntxt-top-h) + 0.5rem);
+  }
+}
+
+.record-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.record-transcript-panel {
+  background: var(--record-card);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, var(--line));
+  border-radius: 0.35rem;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 7%, transparent);
+  padding: 1rem 1.05rem 1.1rem;
+  box-sizing: border-box;
+}
+
+.record-transcript-panel__title {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  margin: 0 0 0.65rem;
+  color: var(--ink);
+}
+
+.record-transcript-panel__empty {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.record-transcript-panel.has-lines .record-transcript-panel__empty {
+  display: none;
+}
+
+.record-transcript {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  max-height: none;
+  overflow: visible;
+}
+
+.record-transcript li {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  background: color-mix(in srgb, var(--record-bg) 55%, var(--record-card));
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.record-shell .btn-primary {
+  background: var(--record-primary);
+  border-color: var(--record-primary);
+  color: #fff;
+}
+
+.record-shell .btn-primary:hover,
+.record-shell .btn-primary:focus-visible {
+  background: color-mix(in srgb, var(--record-primary) 88%, #000);
+  border-color: color-mix(in srgb, var(--record-primary) 88%, #000);
+}
+
+.record-shell .topic-slide__source,
+.record-shell .fact-card__source {
+  color: var(--record-source);
+  border-bottom-color: color-mix(in srgb, var(--record-source) 45%, transparent);
+}
+
+.record-shell .topic-slide__frame {
+  background: var(--record-card);
+  border-color: color-mix(in srgb, var(--ink) 10%, var(--line));
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .record-layout.is-post-session {
-  --record-dock-clearance: calc(7.25rem + env(safe-area-inset-bottom, 0px));
+  --record-dock-clearance: 0px;
 }
 
 .record-layout {
   width: 100%;
-  max-width: var(--cntxt-wide, 72rem);
-  margin: 0 auto;
-  padding: 0 var(--cntxt-gutter) var(--record-dock-clearance);
+  max-width: none;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -447,7 +586,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
+  z-index: 30;
+  margin: 0;
   padding: 0 var(--cntxt-gutter) calc(0.65rem + env(safe-area-inset-bottom, 0px));
   background: var(--paper);
   border-top: 1px solid var(--line);
@@ -475,6 +615,28 @@
 }
 
 .record-dock:not(.is-capturing) .record-dock__viz {
+  display: none;
+}
+
+.record-dock.is-post-session {
+  display: none;
+}
+
+.record-dock__transport {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+.record-dock .record-control-wrap__label {
+  display: none;
+}
+
+.record-dock .record-control-wrap--labeled {
+  margin-left: auto;
+}
+
+.record-dock.is-capturing .record-control-wrap__label {
   display: none;
 }
 
@@ -1249,13 +1411,11 @@
 }
 
 .record-layout.is-post-session .session-actions {
-  margin-top: 0.75rem;
-  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  margin-top: 0;
 }
 
-.record-layout.is-post-session .transcript-compact,
-.record-dock.is-post-session .transcript-compact {
-  max-height: none;
+.record-layout.is-post-session .session-actions__primary .btn-primary {
+  order: -1;
 }
 
 .session-actions__primary {

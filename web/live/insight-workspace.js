@@ -1,6 +1,6 @@
 /** Insight carousel, moments sheet, and hero. Shared by live record and baked sessions. */
 
-import { firstCompleteSentence, isSnippetFragment } from "./snippet-text.js";
+import { isSnippetFragment, pickBestCitationSentence } from "./snippet-text.js";
 
 const FEED_TYPES = new Set([
   "page-created",
@@ -148,7 +148,7 @@ function truncate(text, max) {
 function firstSentence(text, max = HOOK_MAX) {
   const t = cleanSpokenQuote(text);
   if (!t) return "";
-  let sentence = firstCompleteSentence(t);
+  let sentence = pickBestCitationSentence(t);
   if (isSnippetFragment(sentence)) sentence = t;
   return sentence.length > max ? truncate(sentence, max) : sentence;
 }
@@ -156,7 +156,8 @@ function firstSentence(text, max = HOOK_MAX) {
 function factDisplayText(fact) {
   const raw = String(fact?.text ?? "").trim();
   if (!raw) return "";
-  let sentence = firstCompleteSentence(raw);
+  const hint = fact?.sourceTitle ?? "";
+  let sentence = pickBestCitationSentence(raw, hint);
   if (isSnippetFragment(sentence)) {
     const title = String(fact?.sourceTitle ?? "").trim();
     sentence = title || raw;
@@ -286,6 +287,7 @@ export function createInsightWorkspace(refs, options = {}) {
     (options.presentation === true ||
       refs.detailEl?.dataset.presentation === "v1" ||
       document.querySelector("#topic-detail")?.dataset.presentation === "v1");
+  const showHeroStats = options.showHeroStats !== false;
 
   const workspaceEl = refs.workspaceEl;
   const feedEl = refs.feedEl;
@@ -316,6 +318,7 @@ export function createInsightWorkspace(refs, options = {}) {
   let lastSnapshot = null;
   let livePartialText = "";
   let sessionIsLive = live;
+  let recordPhase = "idle";
   let lastHeroPageId = null;
   const factCountsByPage = new Map();
   const seenFeedKeys = new Set();
@@ -505,14 +508,15 @@ export function createInsightWorkspace(refs, options = {}) {
     return facts[0] ?? null;
   }
 
-  function supportingLinesHtml(page, presentation) {
+  function supportingLinesHtml(page, presentation, primaryFactIndex = 0) {
     const facts = page?.facts ?? [];
     const heroes = new Set((presentation?.datapoints ?? []).map((d) => d.factIndex));
     const lines = [];
     facts.forEach((fact, i) => {
+      if (i === primaryFactIndex) return;
       if (heroes.has(i)) return;
       const text = factDisplayText(fact);
-      if (text) lines.push(`<li>${escapeHtml(truncate(text, 140))}</li>`);
+      if (text) lines.push(`<li>${escapeHtml(text)}</li>`);
     });
     if (!lines.length) return "";
     return `<ul class="topic-slide__support" aria-label="Supporting context">${lines.slice(0, 2).join("")}</ul>`;
@@ -556,7 +560,8 @@ export function createInsightWorkspace(refs, options = {}) {
       : formatClock(page.createdAtMs);
     const title = insightHeadline(page, live, true);
     const heroes = presentation.datapoints ?? [];
-    const primaryFact = factsList[heroes[0]?.factIndex ?? 0] ?? factsList[0];
+    const primaryIdx = heroes[0]?.factIndex ?? 0;
+    const primaryFact = factsList[primaryIdx] ?? factsList[0];
     const insightText = primaryFact ? factDisplayText(primaryFact) : "";
     const titleNorm = normalizeForCompare(title);
     const insightNorm = normalizeForCompare(insightText);
@@ -578,10 +583,10 @@ export function createInsightWorkspace(refs, options = {}) {
     <div class="topic-slide__body">
       <p class="topic-slide__eyebrow">${eyebrow}</p>
       <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
-      ${heroStatHtml(heroes[0], false)}
-      ${heroStatHtml(heroes[1], true)}
+      ${showHeroStats ? heroStatHtml(heroes[0], false) : ""}
+      ${showHeroStats ? heroStatHtml(heroes[1], true) : ""}
       ${insightBlock}
-      ${supportingLinesHtml(page, presentation)}
+      ${supportingLinesHtml(page, presentation, primaryIdx)}
       ${sourceBlock}
     </div>
     <div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${legacyFacts}</div>
@@ -637,8 +642,10 @@ export function createInsightWorkspace(refs, options = {}) {
     const skippedCount = feedEvents.filter((e) => FEED_SKIP_TYPES.has(e.type)).length;
 
     if (sessionMeta) {
-      if (!sessionIsLive) {
-        sessionMeta.textContent = "Mic idle · tap Record when you are ready";
+      if (recordPhase === "stopped") {
+        sessionMeta.textContent = "Session complete · save your insights or record again";
+      } else if (!sessionIsLive) {
+        sessionMeta.textContent = "Tap Record when you are ready to speak";
       } else {
         switch (status.state) {
           case "hearing":
@@ -710,6 +717,7 @@ export function createInsightWorkspace(refs, options = {}) {
   function updateLiveContext(ctx = {}) {
     if (typeof ctx.partialText === "string") livePartialText = ctx.partialText;
     if (typeof ctx.isLive === "boolean") sessionIsLive = ctx.isLive;
+    if (typeof ctx.recordPhase === "string") recordPhase = ctx.recordPhase;
     refreshLiveChrome();
   }
 

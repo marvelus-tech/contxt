@@ -130,10 +130,40 @@ function tangentialPolicyRejectsHit(
 }
 
 /** Wikipedia hits must be about the spoken subject, not a year or tangential protocol. */
+function surnameOnlyInstitutionRejectsHit(
+  claimText: string,
+  hitTitle: string,
+  entities: string[],
+): boolean {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  const title = hitTitle.toLowerCase();
+  if (/\b(?:school|university|college|library|museum|airport|highway|act)\b/.test(title)) {
+    const primary = people[0]!;
+    const parts = primary
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((p) => p.length > 2);
+    const first = parts[0];
+    const last = parts.at(-1);
+    if (last && title.includes(last) && first && !title.includes(first)) return true;
+  }
+  return false;
+}
+
+function subjectEntitiesForMatch(claimText: string, entities: string[]): string[] {
+  const people = personEntityPhrases(entities);
+  if (
+    people.length > 0 &&
+    /\b(?:president|presidency|governor|senator|candidate|independent|election)\b/i.test(claimText)
+  ) {
+    return people;
+  }
+  return entities.filter((e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e));
+}
+
 function hitTitleMatchesSubject(hit: SearchHit, claimText: string, entities: string[]): boolean {
-  const multi = entities.filter(
-    (e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e),
-  );
+  const multi = subjectEntitiesForMatch(claimText, entities);
   if (multi.length === 0) return true;
 
   const title = hit.title ?? "";
@@ -151,11 +181,9 @@ function hitTitleMatchesSubject(hit: SearchHit, claimText: string, entities: str
   }
 
   const last = primaryParts.at(-1);
-  if (last && last.length > 3 && titleNorm.includes(last)) {
-    const first = primaryParts[0];
-    if (first && (titleNorm.includes(first) || titleNorm.includes(`${last} 1992`))) {
-      return true;
-    }
+  const first = primaryParts[0];
+  if (last && first && titleNorm.includes(last) && titleNorm.includes(first)) {
+    return true;
   }
 
   return false;
@@ -216,6 +244,7 @@ export function scoreHitRelevance(
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
   if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
   if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (surnameOnlyInstitutionRejectsHit(claimText, hit.title ?? "", entities)) return 0;
 
   const hitTitle = hit.title ?? "";
   const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);

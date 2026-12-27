@@ -4,6 +4,7 @@ import {
   cleanWikipediaSnippet,
   firstCompleteSentence,
   isSnippetFragment,
+  pickBestCitationSentence,
 } from "../pipeline/snippets.js";
 import { hitsToFacts } from "../pipeline/research.js";
 import { pickRelevantHits } from "../pipeline/relevance.js";
@@ -50,10 +51,23 @@ test("firstCompleteSentence handles quoted speech inside snippet", () => {
   assert.match(first, /1992 campaign/i);
 });
 
+test("pickBestCitationSentence skips pronoun-led Wikipedia fragments", () => {
+  const raw =
+    "... Ross Perot announced a campaign. He ran an independent campaign in 1992 as the nominee.";
+  const picked = pickBestCitationSentence(raw, "Ross Perot");
+  assert.match(picked, /Ross Perot announced/i);
+  assert.doesNotMatch(picked, /^He ran/);
+});
+
 test("pickRelevantHits rejects Hong Kong Policy Act for George Bush presidency claim", () => {
   const claim =
     "George Bush was the president of The United States in 1992.";
   const hits = [
+    {
+      title: "Bush School of Government and Public Service",
+      url: "https://en.wikipedia.org/wiki/Bush_School_of_Government_and_Public_Service",
+      content: "Graduate school at Texas A&M named for George H. W. Bush.",
+    },
     {
       title: "United States–Hong Kong Policy Act",
       url: "https://en.wikipedia.org/wiki/United_States%E2%80%93Hong_Kong_Policy_Act",

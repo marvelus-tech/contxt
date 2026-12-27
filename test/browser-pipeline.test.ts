@@ -57,7 +57,7 @@ test("demo speech returns full fact sentences and Bush presidency source", async
       hit = {
         title: "Ross Perot",
         snippet:
-          "... Ross Perot announced an independent campaign for the 1992 United States presidential election.",
+          "... Ross Perot announced an independent campaign for the 1992 United States presidential election. He ran as an independent candidate.",
       };
     } else if (query.includes("bush") || query.includes("george")) {
       hit = {

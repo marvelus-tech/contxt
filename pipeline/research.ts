@@ -108,16 +108,19 @@ export function buildIntentQuery(
   if (meaningfulTokenCount(claimTokens) < 1) return null;
   const entities = extractEntityPhrases(base);
   const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  const isGenericGeo = (phrase: string) => {
+    const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
+    return norm === "united states" || norm === "u.s." || norm === "u.s" || norm === "united kingdom";
+  };
   const primaryEntity =
     strippedEntities.find(
       (p) =>
         p.split(/\s+/).length >= 2 &&
-        !/^United States$/i.test(p) &&
+        !isGenericGeo(p) &&
         /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
         /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
     ) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p)) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2) ??
+    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !isGenericGeo(p)) ??
     entities.find((p) => /^Lake\s/i.test(p)) ??
     strippedEntities[0] ??
     entities[0];
@@ -153,7 +156,7 @@ export function buildResearchQuery(claim: Claim, topic: Topic, context?: Researc
 
 function factTextFromHit(hit: SearchHit): string {
   const title = (hit.title ?? "").trim();
-  let content = cleanWikipediaSnippet((hit.content ?? "").trim());
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim(), hit.title ?? "");
   if (content && isSnippetFragment(content)) content = "";
   let primary = content || title || hit.url;
   if (content && title) {
