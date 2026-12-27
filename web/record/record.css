@@ -33,8 +33,8 @@
   gap: 1rem;
   flex: 1;
   min-height: 0;
-  padding: 0 var(--cntxt-gutter) 0.5rem;
-  max-width: var(--cntxt-wide, 72rem);
+  padding: 0.35rem var(--cntxt-gutter) 0.75rem;
+  max-width: var(--cntxt-content-max);
   width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -69,10 +69,10 @@
 
 .record-transcript-panel {
   background: var(--record-card);
-  border: 1px solid color-mix(in srgb, var(--ink) 8%, var(--line));
-  border-radius: 0.35rem;
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--ink) 7%, transparent);
-  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid rgba(27, 26, 23, 0.05);
+  border-radius: 20px;
+  box-shadow: var(--depth-2);
+  padding: 1.05rem 1.1rem 1.15rem;
   box-sizing: border-box;
 }
 
@@ -159,11 +159,13 @@
   flex-direction: column;
 }
 
-.record-layout .session-head--slim {
-  max-width: none;
-  padding: 0.5rem 0 0.35rem;
-  margin-bottom: 0;
+.record-layout .session-head--slim,
+.record-layout .page-head {
+  max-width: var(--cntxt-content-max);
+  padding: 1.15rem var(--cntxt-gutter) 0.35rem;
+  margin: 0 auto;
   border-bottom: none;
+  width: 100%;
 }
 
 .record-layout .session-head .session-meta {
@@ -232,11 +234,11 @@
 .deck-nav {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.75rem;
-  margin: 0.35rem auto 0.85rem;
-  padding: 0  var(--cntxt-gutter);
-  max-width: 40rem;
+  margin: 0.15rem 0 0.85rem;
+  padding: 0;
+  max-width: none;
   width: 100%;
 }
 
@@ -410,7 +412,7 @@
   gap: 0;
   overflow-x: hidden;
   overflow-y: visible;
-  padding: 0.35rem var(--cntxt-gutter) 1.5rem;
+  padding: 0.15rem 0 1rem;
   margin: 0;
   width: 100%;
   box-sizing: border-box;
@@ -428,8 +430,8 @@
 .record-layout .topic-slide {
   flex: none;
   width: 100%;
-  max-width: 40rem;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   display: none;
   transform: none;
   opacity: 1;
@@ -470,12 +472,13 @@
 }
 
 .topic-slide__frame {
-  border: 1px solid var(--line);
-  background: var(--glass);
-  backdrop-filter: blur(10px);
-  padding: 1.15rem 1.2rem 1.25rem;
-  box-shadow: var(--depth-1);
+  border: 1px solid rgba(27, 26, 23, 0.05);
+  background: var(--surface);
+  padding: 0;
+  box-shadow: var(--depth-2);
   min-height: 8rem;
+  border-radius: 20px;
+  overflow: hidden;
 }
 
 .topic-slide.is-active .topic-slide__frame {
@@ -678,10 +681,11 @@
   bottom: 0;
   z-index: 30;
   margin: 0;
-  padding: 0 var(--cntxt-gutter) calc(0.65rem + env(safe-area-inset-bottom, 0px));
-  background: var(--paper);
+  padding: 0.55rem var(--cntxt-gutter) calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--raised) 90%, transparent);
+  backdrop-filter: blur(16px);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -6px 28px color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.28);
 }
 
 .record-dock--instrument {
@@ -1390,15 +1394,17 @@
 
 .session-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.75rem 1.25rem;
-  margin: 1.25rem 0 2rem;
-  padding: 1rem 1rem 1.05rem;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--card) 88%, var(--paper));
-  max-width: var(--cntxt-content-max);
+  margin: 0.35rem 0 1.25rem;
+  padding: 1.15rem 1.2rem 1.2rem;
+  border: 1px solid rgba(27, 26, 23, 0.05);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--depth-2);
+  max-width: none;
+  width: 100%;
   position: relative;
   z-index: 2;
 }
@@ -1406,18 +1412,23 @@
 .record-coach {
   position: relative;
   z-index: 12;
-  margin: 0 0 1rem;
+  margin: 0.75rem 0 0;
   padding: 0 var(--cntxt-gutter);
-  max-width: none;
+  max-width: var(--cntxt-content-max);
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
   box-sizing: border-box;
 }
 
 .record-coach__inner {
-  padding: 0.85rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--record) 28%, var(--line));
+  padding: 0.95rem 1.05rem;
+  border: 1px solid color-mix(in srgb, var(--record) 18%, var(--line));
   background: color-mix(in srgb, var(--paper) 94%, white);
-  box-shadow: var(--depth-1);
+  box-shadow: var(--depth-2);
   max-width: var(--cntxt-content-max);
+  margin: 0 auto;
+  border-radius: 16px;
   isolation: isolate;
 }
 

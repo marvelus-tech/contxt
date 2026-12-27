@@ -11,6 +11,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "../../app/api-config.json",
   signInPath: "../../app/index.html",
+  sessionsHref: "../../app/sessions.html",
 });
 
 const STAGES = [
@@ -222,7 +223,7 @@ function renderInsightHero(page) {
           <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
         </div>
         <p class="fact-card__text">${escapeHtml(fact.text)}</p>
-        <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
+        <a class="fact-card__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
       </li>`,
   );
   const factsBlock = facts.length
@@ -259,12 +260,12 @@ function renderInsightHero(page) {
 function updateCarouselChrome() {
   const idx = pageOrder.indexOf(selectedId);
   if (idx < 0) {
-    carouselCount.textContent = "-";
+    carouselCount.textContent = "0 of 0";
     btnPrev.disabled = true;
     btnNext.disabled = true;
     return;
   }
-  carouselCount.textContent = `${idx + 1} of ${pageOrder.length}`;
+  carouselCount.textContent = `Insight ${idx + 1} of ${pageOrder.length}`;
   btnPrev.disabled = idx <= 0;
   btnNext.disabled = idx >= pageOrder.length - 1;
   const page = pageById.get(selectedId);

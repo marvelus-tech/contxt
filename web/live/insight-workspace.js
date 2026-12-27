@@ -477,7 +477,7 @@ export function createInsightWorkspace(refs, options = {}) {
   function factCardMarkup(fact, i, animateAttrs) {
     const sourceUrl = String(fact.sourceUrl ?? "").trim();
     const sourceLink = /^https?:\/\//i.test(sourceUrl)
-      ? `<a class="fact-card__source" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(
+      ? `<a class="fact-card__source source-chip" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
           sourceDomain(sourceUrl),
         )}</a>`
       : "";
@@ -583,7 +583,7 @@ export function createInsightWorkspace(refs, options = {}) {
     const source = primarySourceFact(page);
     const sourceHref = String(source?.sourceUrl ?? "").trim();
     const sourceBlock = /^https?:\/\//i.test(sourceHref)
-      ? `<a class="topic-slide__source" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">Source · ${escapeHtml(sourceDomain(sourceHref))}</a>`
+      ? `<a class="topic-slide__source source-chip" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourceDomain(sourceHref))}</a>`
       : "";
     const legacyFacts =
       showInsight || factsFallback
@@ -885,12 +885,12 @@ export function createInsightWorkspace(refs, options = {}) {
     if (deckNav) deckNav.hidden = !showNav;
     const idx = pageOrder.indexOf(selectedId);
     if (idx < 0) {
-      if (carouselCount) carouselCount.textContent = "—";
+      if (carouselCount) carouselCount.textContent = "0 of 0";
       if (btnPrev) btnPrev.disabled = true;
       if (btnNext) btnNext.disabled = true;
       return;
     }
-    if (carouselCount) carouselCount.textContent = `${idx + 1} of ${pageOrder.length}`;
+    if (carouselCount) carouselCount.textContent = `Insight ${idx + 1} of ${pageOrder.length}`;
     if (btnPrev) btnPrev.disabled = idx <= 0;
     if (btnNext) btnNext.disabled = idx >= pageOrder.length - 1;
     const page = pageById.get(selectedId);

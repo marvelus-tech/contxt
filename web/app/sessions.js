@@ -50,11 +50,13 @@ if (!apiBase) {
     const sessions = data.sessions ?? [];
     if (!sessions.length) {
       const li = document.createElement("li");
+      li.className = "empty-state";
       li.textContent = "No saved sessions yet. Record one and choose Save to my account.";
       listEl.appendChild(li);
     }
     for (const s of sessions) {
       const li = document.createElement("li");
+      li.className = "session-card";
       const open = document.createElement("a");
       open.href = `session.html?id=${encodeURIComponent(s.id)}`;
       open.textContent = s.title;
@@ -78,7 +80,7 @@ if (!apiBase) {
       });
       const del = document.createElement("button");
       del.type = "button";
-      del.className = "btn-secondary";
+      del.className = "btn-danger";
       del.textContent = "Delete";
       del.addEventListener("click", async () => {
         if (!confirm("Delete this session from your account?")) return;
@@ -87,7 +89,7 @@ if (!apiBase) {
       });
       const share = document.createElement("button");
       share.type = "button";
-      share.className = "btn-secondary";
+      share.className = "btn-tonal";
       share.textContent = "Copy share link";
       share.addEventListener("click", async () => {
         try {

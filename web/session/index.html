@@ -10,7 +10,7 @@
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/1992-debate/">
   <meta property="og:title" content="CNTXT | 1992 debate session">
   <meta property="og:description" content="Cited topics from the 1992 debate, browsable like a presentation.">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f1eee8">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../../shared.css">
@@ -20,20 +20,43 @@
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../../">CNTXT</a>
-      <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
-      <nav aria-label="Session">
+      <a class="cntxt-brand" href="../../">
+        <img class="cntxt-brand__mark" src="../../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Session">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
-          <li><a class="cntxt-link cntxt-link--cta" href="deck.html">Present</a></li>
+          <li><a class="cntxt-link" href="./" aria-current="page">Demo</a></li>
+          <li><a class="cntxt-link" href="../help/faq.html">Questions</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="deck.html">Present</a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../">Sessions</a>
+        <a href="./" aria-current="page">Demo</a>
+        <a href="deck.html">Present</a>
+        <a href="../help/faq.html">Questions</a>
       </nav>
     </div>
   </header>
 
-  <main class="cntxt-main session-layout">
-    <div class="session-head">
-      <h1 id="session-title">Loading session…</h1>
+  <main class="cntxt-main session-layout saved-layout">
+    <div class="session-head page-head">
+      <p class="page-kicker">
+        <a class="back-link" href="../">Sessions</a>
+        <span class="meta-chip">Public demo</span>
+      </p>
+      <h1 id="session-title" class="page-title">Loading session…</h1>
       <p class="session-meta" id="session-meta"></p>
       <p class="debug-strip" id="debug-strip" hidden></p>
     </div>
@@ -47,7 +70,7 @@
     <section class="processing" id="processing" aria-labelledby="processing-heading" aria-live="polite">
       <div class="processing-head">
         <h2 id="processing-heading">Preparing session</h2>
-        <button type="button" class="text-btn" id="btn-skip">Skip</button>
+        <button type="button" class="btn-ghost" id="btn-skip">Skip</button>
       </div>
       <ol class="steps" id="steps"></ol>
       <p class="process-status" id="process-status">Loading…</p>
@@ -58,11 +81,15 @@
         <div class="insight-stage__head">
           <h2 id="insight-heading" class="sr-only">Current insight</h2>
           <nav class="carousel-nav" aria-label="Browse moments">
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next insight" title="Next insight">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
           </nav>
-          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
+          <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
             Browse moments
           </button>
         </div>
@@ -74,7 +101,7 @@
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
           <h2 id="moments-heading">Moments</h2>
-          <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
+          <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
@@ -95,7 +122,7 @@
     </div>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">
@@ -113,7 +140,7 @@
         </nav>
       </div>
       <div class="cntxt-foot__legal">
-        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved.</p>
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="../../app/privacy.html">Privacy</a> · <a href="../../app/terms.html">Terms</a></p>
         <p class="cntxt-foot__note" id="foot-note">Demo uses a public-domain 1992 debate clip.</p>
       </div>
     </div>

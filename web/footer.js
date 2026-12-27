@@ -5,6 +5,7 @@ for (const el of document.querySelectorAll("[data-cntxt-year]")) {
 }
 
 import { initCntxtAgent } from "./agent/cntxt-agent.js";
+import "./shell.js";
 
 try {
   initCntxtAgent();

@@ -13,7 +13,7 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT">
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
-  <meta name="theme-color" content="#f4f3f0">
+  <meta name="theme-color" content="#f1eee8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="shared.css">
@@ -23,172 +23,15 @@
       --slide-blur-far: 6px;
       --cntxt-gutter: clamp(1.15rem, 6vw, 2rem);
     }
-
-    /* Light paper hero: typographic stack + context preview + spectrum floor */
-    * { box-sizing: border-box; }
-    html {
-      color-scheme: light;
-      overflow-x: clip;
-      scroll-padding-top: var(--cntxt-top-h);
-    }
-    body {
-      margin: 0;
-      overflow-x: clip;
-      background: var(--paper);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 1.0625rem;
-      line-height: 1.5;
-      text-rendering: optimizeLegibility;
-    }
-    ::selection { background: #ead9b0; color: var(--ink); }
-    :focus-visible {
-      outline: 2px solid var(--ink);
-      outline-offset: 3px;
-    }
-    a { color: var(--ink); }
-    a:hover { color: #3a342c; }
-
-    .skip {
-      position: absolute;
-      left: 1rem;
-      top: -4rem;
-      z-index: 5;
-      background: var(--ink);
-      color: var(--paper);
-      padding: 0.6rem 0.85rem;
-      text-decoration: none;
-      font-weight: 650;
-    }
-    .skip:focus { top: 1rem; }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-  .landing-top {
-    position: fixed;
-    left: 0;
-    right: 0;
-    top: 0;
-    z-index: 25;
-    transform: translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--paper) 94%, transparent);
-    backdrop-filter: blur(8px);
-    transition:
-      transform 0.35s ease-out,
-      opacity 0.35s ease-out,
-      border-color 0.25s ease,
-      background 0.25s ease,
-      backdrop-filter 0.25s ease;
-  }
-  .landing-top .cntxt-brand,
-  .landing-top .cntxt-link,
-  .landing-top .nav-toggle {
-    color: var(--ink);
-    border-color: var(--line);
-  }
-  .landing-top .nav-toggle {
-    background: var(--paper);
-  }
-  .landing-top .cntxt-link:hover,
-  .landing-top .cntxt-brand:hover {
-    color: #3a342c;
-  }
-    .landing-top__actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-left: auto;
-    }
-    .landing-top__desktop {
-      display: none;
-    }
-    .nav-toggle {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 2.75rem;
-      height: 2.75rem;
-      margin: 0;
-      padding: 0;
-      border: 1px solid var(--line);
-      background: var(--paper);
-      color: var(--ink);
-      cursor: pointer;
-    }
-    .nav-toggle__bars {
-      position: relative;
-      display: block;
-      width: 1.05rem;
-      height: 2px;
-      background: currentColor;
-    }
-    .nav-toggle__bars::before,
-    .nav-toggle__bars::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      width: 100%;
-      height: 2px;
-      background: currentColor;
-    }
-    .nav-toggle__bars::before { top: -6px; }
-    .nav-toggle__bars::after { top: 6px; }
-    .landing-nav-panel {
-      display: none;
-      border-top: 1px solid var(--line);
-      padding: 0.35rem var(--cntxt-gutter) 0.5rem;
-      background: var(--paper);
-    }
-    .landing-nav-panel.is-open { display: block; }
-    .landing-nav-mobile {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      flex-wrap: nowrap;
-      width: 100%;
-      margin: 0;
-      gap: 0;
-    }
-    .landing-nav-mobile a {
-      display: block;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      text-decoration: none;
-      padding: 0.85rem 0;
-      min-height: 2.75rem;
-      line-height: 1.35;
-      border-bottom: 1px solid var(--line);
-    }
-    .landing-nav-mobile a:last-child { border-bottom: none; }
-    .landing-nav-mobile a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
-
+    html { scroll-padding-top: var(--cntxt-top-h); }
+    .landing-top { position: sticky; }
     .hero-shell {
       position: relative;
       display: flex;
       flex-direction: column;
-      align-items: stretch;
-      justify-content: flex-start;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + clamp(1.5rem, 5vh, 3.5rem)) var(--cntxt-gutter) 0;
-      color: var(--ink);
-      text-align: center;
+      padding: calc(var(--cntxt-top-h) + clamp(1.25rem, 4vh, 2.75rem)) 0 0;
       isolation: isolate;
-      background: var(--paper);
     }
     .hero-shell::before {
       content: "";
@@ -197,50 +40,36 @@
       z-index: 0;
       pointer-events: none;
       background:
-        radial-gradient(ellipse 85% 55% at 50% 12%, rgba(26, 25, 23, 0.045), transparent 72%),
-        linear-gradient(
-          180deg,
-          var(--paper) 0%,
-          color-mix(in srgb, var(--paper) 88%, #e4e2dc) 55%,
-          var(--paper) 100%
-        );
+        radial-gradient(ellipse 70% 50% at 18% 8%, rgba(59, 63, 191, 0.12), transparent 62%),
+        radial-gradient(ellipse 55% 40% at 88% 18%, rgba(107, 58, 120, 0.1), transparent 58%);
     }
-    .hero-shell--light {
-      color-scheme: light;
-    }
+    .hero-shell--light { color-scheme: light; }
     .hero-inner {
       position: relative;
       z-index: 2;
-      flex: 1 1 auto;
-      width: min(100%, 56rem);
+      width: 100%;
+      max-width: var(--cntxt-content-max);
       margin: 0 auto;
-      display: flex;
-      flex-direction: column;
+      padding: 0 var(--cntxt-gutter) clamp(1.25rem, 3vh, 2rem);
+      display: grid;
+      gap: clamp(1.25rem, 3vw, 2.5rem);
       align-items: center;
-      justify-content: flex-start;
-      gap: clamp(1rem, 2.5vw, 1.75rem);
-      padding-bottom: clamp(1.5rem, 4vh, 2.75rem);
     }
-    .hero-copy {
-      max-width: 38rem;
-    }
+    .hero-copy { max-width: 36rem; }
     .kicker {
-      margin: 0 0 0.85rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
+      margin: 0 0 0.75rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
     }
     .promise {
-      margin: 0.65rem auto 0;
-      max-width: 14ch;
-      font-family: var(--sans);
-      font-size: clamp(1.85rem, 4.2vw, 2.85rem);
-      font-weight: 700;
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(2.4rem, 6vw, 4.15rem);
+      font-weight: 500;
       letter-spacing: -0.035em;
-      line-height: 1.08;
+      line-height: 1.02;
       color: var(--ink);
       text-wrap: balance;
     }
@@ -248,58 +77,24 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 0.85rem 1.1rem;
-      margin-top: 1.15rem;
+      gap: 0.75rem;
+      margin-top: 1.35rem;
     }
-    .hero-enter {
-      animation: hero-enter 0.38s ease-out both;
-    }
-    .hero-enter--delay {
-      animation-delay: 0.12s;
-    }
+    .hero-enter { animation: hero-enter 0.38s ease-out both; }
+    .hero-enter--delay { animation-delay: 0.12s; }
     @keyframes hero-enter {
-      from { transform: translateY(10px); }
-      to { transform: translateY(0); }
+      from { transform: translateY(10px); opacity: 0.01; }
+      to { transform: translateY(0); opacity: 1; }
     }
-    .btn-play {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 48px;
-      padding: 0.75rem 1.35rem;
-      background: var(--ink);
-      color: var(--paper);
-      text-decoration: none;
-      font-weight: 650;
-      letter-spacing: -0.01em;
-      border-radius: 999px;
-      border: 1px solid var(--ink);
-      box-shadow: var(--depth-1);
-    }
-    .btn-play:hover { background: #3a342c; border-color: #3a342c; color: var(--paper); }
-    .btn-play:focus-visible { outline-color: var(--ink); box-shadow: var(--depth-2); }
-    .quiet {
-      font-family: var(--sans);
-      font-size: 0.92rem;
-      font-weight: 550;
-      color: var(--muted);
-      text-decoration: underline;
-      text-underline-offset: 0.28em;
-    }
-    .quiet:hover { color: var(--ink); }
-
+    .btn-play { min-height: 48px; padding-inline: 1.2rem; }
     .hero-preview {
-      position: relative;
-      z-index: 1;
-      width: min(100%, 26rem);
-      margin: clamp(1.25rem, 3vw, 2rem) auto 0;
-      padding: 1rem 1.1rem 1.05rem;
+      width: min(100%, 28rem);
+      padding: 1.15rem 1.2rem 1.2rem;
       text-align: left;
-      border: 1px solid var(--line);
-      border-radius: 0.65rem;
-      background: color-mix(in srgb, #fff 68%, var(--paper));
-      box-shadow: var(--depth-2);
+      background: var(--surface);
+      border: 1px solid rgba(27, 26, 23, 0.05);
+      border-radius: 22px;
+      box-shadow: var(--depth-3);
     }
     .hero-preview__head {
       display: flex;
@@ -312,34 +107,30 @@
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      font-family: var(--mono);
-      font-size: 0.62rem;
-      font-weight: 650;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--record);
+      background: var(--record-soft);
+      border-radius: 999px;
+      padding: 0.2rem 0.6rem;
     }
     .hero-preview__live {
       width: 0.45rem;
       height: 0.45rem;
       border-radius: 50%;
       background: var(--record);
-      box-shadow: 0 0 0 3px var(--record-live);
     }
     .hero-preview__meta {
       font-family: var(--mono);
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
+      font-size: 0.75rem;
+      color: var(--ink-tertiary);
     }
     .hero-preview__quote {
       margin: 0 0 0.9rem;
-      font-size: 0.98rem;
+      font-size: 1.02rem;
       font-weight: 550;
       line-height: 1.45;
       color: var(--ink);
-      text-wrap: pretty;
     }
     .hero-preview__stack {
       list-style: none;
@@ -351,115 +142,76 @@
     .hero-preview__stack li {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 0.55rem 0.65rem;
-      align-items: baseline;
-      padding-top: 0.55rem;
-      border-top: 1px solid var(--line);
-      font-size: 0.82rem;
-      line-height: 1.35;
+      gap: 0.55rem 0.7rem;
+      align-items: start;
+      padding: 0.65rem 0.7rem;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      line-height: 1.4;
       color: var(--muted);
     }
+    .hero-preview__stack li:nth-child(1) { background: var(--speech-soft); }
+    .hero-preview__stack li:nth-child(2) { background: var(--source-soft); }
+    .hero-preview__stack li:nth-child(3) { background: var(--context-soft); }
     .hero-preview__tag {
-      font-family: var(--mono);
-      font-size: 0.58rem;
-      font-weight: 650;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.35rem;
-      border: 1px solid var(--line);
-      border-radius: 0.25rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.15rem 0.4rem;
+      border-radius: 999px;
       color: var(--ink);
-      background: var(--hot);
     }
-    .hero-preview__source {
-      color: var(--ink);
-      font-weight: 550;
-    }
-
+    .hero-preview__stack li:nth-child(1) .hero-preview__tag { color: var(--speech); }
+    .hero-preview__stack li:nth-child(2) .hero-preview__tag { color: var(--source); }
+    .hero-preview__stack li:nth-child(3) .hero-preview__tag { color: var(--context); }
+    .hero-preview__source { color: var(--ink); font-weight: 650; }
     .hero-floor {
       position: relative;
-      flex: 0 0 auto;
       width: 100%;
-      align-self: stretch;
       margin-top: auto;
-      min-height: clamp(15rem, 36vh, 26rem);
+      min-height: clamp(12rem, 28vh, 20rem);
       display: grid;
       grid-template-areas: "floor";
       align-items: end;
-      isolation: isolate;
     }
-    .hero-floor > * {
-      grid-area: floor;
-    }
+    .hero-floor > * { grid-area: floor; }
     .hero-floor__spectrum,
     .hero-floor__particles {
       display: block;
       width: 100%;
-      height: clamp(12rem, 40vh, 20rem);
+      height: clamp(10rem, 32vh, 16rem);
       align-self: end;
       pointer-events: none;
-    }
-    .hero-floor__spectrum {
-      z-index: 2;
-    }
-    .hero-floor__particles {
-      z-index: 3;
     }
     .hero-brand {
       margin: 0;
-      padding: 0 clamp(0.35rem, 2vw, 1.25rem) clamp(0.1rem, 0.8vh, 0.35rem);
+      padding: 0 var(--cntxt-gutter) 0.2rem;
       align-self: end;
-      justify-self: stretch;
-      width: 100%;
-      box-sizing: border-box;
-      z-index: 1;
-      font-family: var(--sans);
-      font-weight: 800;
-      font-size: clamp(4.25rem, 20.5vw, 13.5rem);
-      letter-spacing: -0.06em;
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: clamp(4rem, 16vw, 10rem);
+      letter-spacing: -0.05em;
       line-height: 0.82;
-      color: color-mix(in srgb, var(--ink) 9%, transparent);
+      color: color-mix(in srgb, var(--ink) 8%, transparent);
       pointer-events: none;
     }
-
     .story {
       width: 100%;
       max-width: var(--cntxt-content-max);
-      margin: 0 auto 8vh;
-      padding: calc(var(--cntxt-top-h) + 1.5rem) var(--cntxt-gutter) 0;
-      box-sizing: border-box;
+      margin: 0 auto 4.5rem;
+      padding: calc(var(--cntxt-top-h) + 1.25rem) var(--cntxt-gutter) 0;
       scroll-margin-top: var(--cntxt-top-h);
     }
-    .story-intro {
-      max-width: 36rem;
-      margin: 0 auto 2.75rem;
-      text-align: center;
-    }
-    .story-intro .lede {
-      margin: 0 auto;
-      font-size: 1.05rem;
-      line-height: 1.5;
-      color: var(--muted);
-      text-wrap: pretty;
-    }
-    .story-intro .audience {
-      margin: 0.65rem auto 0;
-      max-width: 30rem;
-      font-family: var(--sans);
-      font-size: 0.9rem;
-      color: var(--muted);
-      line-height: 1.45;
-      opacity: 0.92;
-    }
-    section { margin-top: 3.5rem; }
-    h2 {
-      margin: 0 0 1.25rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--muted);
+    .story-intro { max-width: 38rem; margin: 0 0 2.25rem; }
+    .story-intro .lede { margin: 0; font-size: 1.08rem; color: var(--muted); }
+    .story-intro .audience { margin: 0.65rem 0 0; color: var(--muted); }
+    .story section { margin-top: 3rem; }
+    .story h2 {
+      margin: 0 0 1.15rem;
+      font-family: var(--display);
+      font-size: 1.7rem;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: var(--ink);
     }
     .steps {
       list-style: none;
@@ -467,114 +219,52 @@
       padding: 0;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 1.75rem 3rem;
+      gap: 1rem;
     }
     .steps li {
       margin: 0;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--line);
+      padding: 1.15rem 1.2rem 1.25rem;
+      background: var(--surface);
+      border-radius: 18px;
+      box-shadow: var(--depth-2);
+      border: 1px solid rgba(27, 26, 23, 0.05);
     }
     .steps span {
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.12em;
-      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
     }
     .steps h3 {
-      margin: 0.35rem 0 0.3rem;
-      font-family: var(--sans);
-      font-size: 1.4rem;
-      font-weight: 600;
+      margin: 0.7rem 0 0.3rem;
+      font-size: 1.2rem;
+      font-weight: 650;
       letter-spacing: -0.02em;
     }
-    .steps p {
-      margin: 0;
-      color: var(--muted);
-    }
-    @media (min-width: 721px) {
-      .landing-nav-panel { display: none !important; }
-      .nav-toggle { display: none !important; }
-      .landing-top__desktop { display: block; }
-      .landing-top__actions .cntxt-link--cta { display: none; }
+    .steps p { margin: 0; color: var(--muted); }
+    @media (min-width: 900px) {
+      .hero-inner { grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr); }
+      .hero-preview { justify-self: end; }
     }
     @media (max-width: 720px) {
-      .story { width: auto; margin-left: 0; }
-      .nav-toggle { display: inline-flex; }
-      .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
-      .landing-top {
-        transform: translateY(0);
-        opacity: 1;
-        pointer-events: auto;
-      }
       .hero-shell {
-        min-height: 100svh;
         min-height: 100dvh;
-        padding: calc(var(--cntxt-top-h) + max(1.15rem, env(safe-area-inset-top))) 1.15rem 0;
+        padding: calc(var(--cntxt-top-h) + max(1.15rem, env(safe-area-inset-top))) 0 0;
       }
-      .hero-inner {
-        flex: 0 1 auto;
-        min-height: 0;
-        gap: 0.75rem;
-        padding-bottom: 0;
-        justify-content: flex-start;
-      }
-      .hero-copy .cta-row {
-        margin-top: 0.95rem;
-        flex-direction: column;
-        align-items: stretch;
-        width: min(100%, 19.5rem);
-        margin-left: auto;
-        margin-right: auto;
-        gap: 0.75rem;
-      }
-      .hero-copy .btn-play {
-        width: 100%;
-        justify-content: center;
-        box-sizing: border-box;
-      }
-      .hero-copy .kicker { margin-bottom: 0.65rem; }
-      .hero-floor {
-        flex: 0 0 auto;
-        min-height: clamp(8.5rem, 30svh, 12rem);
-        margin-top: 1.1rem;
-      }
-      .hero-floor__spectrum,
-      .hero-floor__particles {
-        height: clamp(9.5rem, 38vw, 14rem);
-      }
-      .hero-brand {
-        font-size: clamp(3.35rem, 24vw, 6.25rem);
-        letter-spacing: -0.052em;
-        padding-left: 0.15rem;
-        padding-right: 0.15rem;
-      }
-      .story {
-        padding: calc(var(--cntxt-top-h) + 0.75rem) 1.15rem 12vh;
-      }
-      .story-intro { margin-bottom: 2.25rem; }
-      .steps { grid-template-columns: 1fr; gap: 1.25rem; }
-      .hero-shell .promise {
-        font-size: clamp(1.55rem, 7vw, 2rem);
-        max-width: 12ch;
-      }
-      .hero-preview {
-        width: min(100%, 22rem);
-        margin-top: 1rem;
-      }
+      .hero-copy .cta-row { flex-direction: column; align-items: stretch; }
+      .hero-copy .btn-play, .hero-copy .btn-tonal { width: 100%; }
+      .hero-preview { width: 100%; }
+      .steps { grid-template-columns: 1fr; }
+      .hero-shell .promise { font-size: clamp(2.1rem, 11vw, 2.8rem); }
     }
-
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .landing-top {
-        transition: none;
-      }
-      .hero-enter {
-        animation: none;
-      }
-    }
-    @media (prefers-contrast: more) {
-      .lede, .steps p, .kicker, h2, .audience { color: var(--ink); }
-      .cntxt-top, .steps li, .landing-nav-mobile a { border-color: var(--ink); }
+      .hero-enter { animation: none; }
     }
   </style>
 </head>
@@ -582,25 +272,30 @@
   <a class="skip" href="#how">Skip to content</a>
   <header class="cntxt-top landing-top" id="landing-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="./">CNTXT</a>
-      <div class="landing-top__actions">
-        <a class="cntxt-link cntxt-link--cta" href="sessions/">Sessions</a>
+      <a class="cntxt-brand" href="./">
+        <img class="cntxt-brand__mark" src="favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Primary">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="sessions/1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="sessions/help/faq.html">Questions</a></li>
+        </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="app/?return=/cntxt/sessions/record/">Start live session</a>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
           <span class="nav-toggle__bars" aria-hidden="true"></span>
         </button>
       </div>
-      <nav class="landing-top__desktop" aria-label="Primary">
-        <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" href="sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions/help/faq.html">Questions</a></li>
-        </ul>
-      </nav>
     </div>
-    <div class="landing-nav-panel" id="nav-panel" hidden>
+    <div class="landing-nav-panel cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="landing-nav-mobile" aria-label="Mobile menu">
         <a href="sessions/">Sessions</a>
         <a href="sessions/help/faq.html">Questions</a>
+        <a href="app/?return=/cntxt/sessions/record/">Start live session</a>
       </nav>
     </div>
   </header>
@@ -608,11 +303,11 @@
     <section class="hero-shell hero-shell--light" aria-labelledby="product">
       <div class="hero-inner">
         <div class="hero-copy">
-          <p class="kicker hero-enter">Intelligence behind what you say</p>
+          <p class="kicker hero-enter">Context for anything you say out loud</p>
           <p class="promise hero-enter hero-enter--delay">We see what you mean.</p>
           <div class="cta-row hero-enter hero-enter--delay">
-            <a class="btn btn-play" href="app/?return=/cntxt/sessions/record/">Start live session</a>
-            <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
+            <a class="btn btn-play btn-primary" href="app/?return=/cntxt/sessions/record/">Start live session</a>
+            <a class="btn-tonal" href="sessions/1992-debate/">Watch the 1992 demo</a>
           </div>
         </div>
         <aside class="hero-preview hero-enter hero-enter--delay" aria-label="Example of sourced context during a live session">
@@ -623,7 +318,7 @@
           <p class="hero-preview__quote">"Infrastructure spend tracked below peer cities for three straight years."</p>
           <ul class="hero-preview__stack">
             <li>
-              <span class="hero-preview__tag">Claim</span>
+              <span class="hero-preview__tag">Said</span>
               <span>Spend compared to a basket of similar metro budgets.</span>
             </li>
             <li>
@@ -632,7 +327,7 @@
             </li>
             <li>
               <span class="hero-preview__tag">Context</span>
-              <span>You keep judging; CNTXT surfaces citations as people speak.</span>
+              <span>CNTXT surfaces citations as people speak, so you can stay with the conversation.</span>
             </li>
           </ul>
         </aside>
@@ -644,20 +339,8 @@
         aria-label="Full-width audio spectrum on a light surface, overlapping the CNTXT title"
       >
         <h1 id="product" class="hero-brand">CNTXT</h1>
-        <canvas
-          class="hero-floor__spectrum"
-          data-hero-spectrum
-          width="1280"
-          height="320"
-          aria-hidden="true"
-        ></canvas>
-        <canvas
-          class="hero-floor__particles"
-          data-hero-particles
-          width="1280"
-          height="320"
-          aria-hidden="true"
-        ></canvas>
+        <canvas class="hero-floor__spectrum" data-hero-spectrum width="1280" height="320" aria-hidden="true"></canvas>
+        <canvas class="hero-floor__particles" data-hero-particles width="1280" height="320" aria-hidden="true"></canvas>
       </div>
     </section>
     <div class="story">
@@ -706,9 +389,13 @@
       </section>
     </div>
   </main>
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--brand">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
+        <div class="cntxt-foot__brand">
+          <strong>CNTXT</strong>
+          <p>A context companion for meetings, interviews, classes, and any spoken setting.</p>
+        </div>
         <nav class="cntxt-foot__group" aria-label="Product">
           <p class="cntxt-foot__label" id="foot-product">Product</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
@@ -721,6 +408,15 @@
           <p class="cntxt-foot__label" id="foot-help">Help</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
             <li><a href="sessions/help/faq.html">Questions</a></li>
+            <li><a href="sessions/help/live-research.html">Live research</a></li>
+            <li><a href="sessions/help/saving-sessions.html">Saving sessions</a></li>
+          </ul>
+        </nav>
+        <nav class="cntxt-foot__group" aria-label="Account">
+          <p class="cntxt-foot__label" id="foot-account">Account</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-account">
+            <li><a href="app/">Sign in</a></li>
+            <li><a href="app/sessions.html">My sessions</a></li>
           </ul>
         </nav>
       </div>
@@ -733,33 +429,10 @@
   <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
     import { mountHeroStage } from "./hero-hub.js"
-
     const stageRoot = document.getElementById("hero-stage")
     if (stageRoot) mountHeroStage(stageRoot)
-
     const topBar = document.getElementById("landing-top")
-    const toggle = document.getElementById("nav-toggle")
-    const panel = document.getElementById("nav-panel")
     if (topBar) topBar.classList.add("is-revealed")
-    if (toggle && panel) {
-      const mqDesktop = window.matchMedia("(min-width: 721px)")
-      const setOpen = (open) => {
-        toggle.setAttribute("aria-expanded", open ? "true" : "false")
-        toggle.querySelector(".sr-only").textContent = open ? "Close menu" : "Open menu"
-        panel.hidden = !open
-        panel.classList.toggle("is-open", open)
-      }
-      toggle.addEventListener("click", () => setOpen(panel.hidden))
-      panel.addEventListener("click", (event) => {
-        if (event.target instanceof HTMLAnchorElement) setOpen(false)
-      })
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !panel.hidden) setOpen(false)
-      })
-      mqDesktop.addEventListener("change", () => {
-        if (mqDesktop.matches) setOpen(false)
-      })
-    }
   </script>
   <script type="module">
     import { runAuthHandoff } from "./app/api-session.js";

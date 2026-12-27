@@ -12,6 +12,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
+  sessionsHref: "../../app/sessions.html",
 });
 const recordApiConfig = await loadApiConfig();
 import { repairCitationFactsInPages } from "./fact-repair.js";

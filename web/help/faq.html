@@ -16,13 +16,31 @@
   <a class="skip" href="#faq">Skip to questions</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../../">CNTXT</a>
-      <nav aria-label="Help">
+      <a class="cntxt-brand" href="../../">
+        <img class="cntxt-brand__mark" src="../../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Help">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
-          <li><a class="cntxt-link" href="../record/">Record</a></li>
+          <li><a class="cntxt-link" href="../1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="faq.html" aria-current="page">Questions</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../record/">Record</a>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../">Sessions</a>
+        <a href="../1992-debate/">Demo</a>
+        <a href="faq.html" aria-current="page">Questions</a>
+        <a href="../record/">Record</a>
       </nav>
     </div>
   </header>
@@ -45,7 +63,7 @@
     </article>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">

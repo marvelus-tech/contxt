@@ -6,7 +6,7 @@
   <title>CNTXT | My sessions</title>
   <meta name="description" content="Your private CNTXT sessions saved from live Record. Browse, rename, and open read-only insight workspaces.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/sessions.html">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f1eee8">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
@@ -16,31 +16,60 @@
   <a class="skip" href="#main">Skip to my sessions</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../">CNTXT</a>
-      <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
-      <nav aria-label="Account">
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Account">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></li>
+          <li><a class="cntxt-link" href="sessions.html" aria-current="page">My sessions</a></li>
+          <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../sessions/record/">Record</a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <span data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></span>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../sessions/">Sessions</a>
+        <a href="sessions.html" aria-current="page">My sessions</a>
+        <a href="../sessions/record/">Record</a>
+        <a href="../sessions/help/faq.html">Questions</a>
       </nav>
     </div>
   </header>
 
-  <main class="cntxt-main app-main" id="main">
-    <h1>My sessions</h1>
-    <p id="user-line" class="muted">Loading…</p>
+  <main class="cntxt-main app-main sessions-main" id="main">
+    <div class="sessions-head">
+      <div>
+        <p class="page-kicker"><span class="meta-chip meta-chip--lock">Private</span></p>
+        <h1>My sessions</h1>
+        <p id="user-line" class="muted">Loading…</p>
+      </div>
+      <a class="btn-primary" href="../sessions/record/">Record a new session</a>
+    </div>
     <div id="status" class="status-banner" role="status" hidden></div>
     <ul id="session-list" class="session-list" aria-label="Your sessions"></ul>
-    <div class="app-actions">
-      <a class="btn-primary" href="../sessions/record/">Record a new session</a>
-      <button type="button" class="btn-secondary" id="btn-logout">Sign out</button>
-      <button type="button" class="btn-secondary" id="btn-export">Export my data</button>
-      <button type="button" class="btn-secondary" id="btn-delete-account">Delete account</button>
-    </div>
+    <section class="account-tools surface-card" aria-labelledby="account-tools-heading">
+      <h2 id="account-tools-heading">Account</h2>
+      <p class="muted">Export a copy of your data, or permanently delete this account.</p>
+      <div class="app-actions">
+        <button type="button" class="btn-secondary" id="btn-logout">Sign out</button>
+        <button type="button" class="btn-secondary" id="btn-export">Export my data</button>
+        <button type="button" class="btn-danger" id="btn-delete-account">Delete account</button>
+      </div>
+    </section>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">
@@ -70,6 +99,7 @@
     await mountAccountChip({
       apiConfigPath: "./api-config.json",
       signInPath: "index.html",
+      sessionsHref: "sessions.html",
     });
   </script>
 </body>

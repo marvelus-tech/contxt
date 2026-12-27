@@ -22,7 +22,7 @@ const fromSeo = join(root, "web/seo");
 const fromFaq = join(root, "web/faq");
 const footerJs = join(root, "web/footer.js");
 const landingFiles = ["index.html", "wave-mask.js", "field.js", "hero-hub.js"];
-const siteRootFiles = ["shared.css", "favicon.svg", "favicon.ico"];
+const siteRootFiles = ["shared.css", "favicon.svg", "favicon.ico", "shell.js"];
 
 async function copyFaqBundle(destRoot) {
   await cp(fromFaq, join(destRoot, "faq"), { recursive: true });
@@ -37,7 +37,14 @@ for (const dir of new Set([staging, outDir])) {
     await cp(join(fromWeb, file), join(dir, file));
   }
   await mkdir(join(dir, "fonts"), { recursive: true });
-  await cp(join(fromWeb, "fonts/inter-latin-wght-normal.woff2"), join(dir, "fonts/inter-latin-wght-normal.woff2"));
+  for (const font of [
+    "inter-latin-wght-normal.woff2",
+    "newsreader-latin-wght-normal.woff2",
+    "ibm-plex-mono-latin-400-normal.woff2",
+    "ibm-plex-mono-latin-500-normal.woff2",
+  ]) {
+    await cp(join(fromWeb, "fonts", font), join(dir, "fonts", font));
+  }
   await copyFaqBundle(dir);
   await cp(footerJs, join(dir, "footer.js"));
   await cp(join(fromSeo, "sitemap-cntxt.xml"), join(dir, "sitemap.xml"));
