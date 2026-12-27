@@ -60,6 +60,22 @@ test("researchLiveClaim uses Wikipedia when composite providers error quickly", 
       throw new Error("provider outage");
     }
     if (url.includes("wikipedia.org")) {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get("prop")?.includes("extracts")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: {
+                "1": {
+                  title: "Solar power",
+                  extract: "Solar power converts sunlight into electricity using photovoltaic panels.",
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
       return new Response(
         JSON.stringify({
           query: {

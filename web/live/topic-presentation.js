@@ -135,90 +135,58 @@ function wikiApi(params) {
   return url;
 }
 
-function commonsApi(params) {
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("origin", "*");
-  return url;
-}
+const leadImageCache = new Map();
 
 async function fetchWikiThumb(title, signal) {
+  const key = String(title).trim().toLowerCase();
+  if (leadImageCache.has(key)) return leadImageCache.get(key);
   const res = await fetch(
     wikiApi({
       action: "query",
       prop: "pageimages",
       piprop: "thumbnail",
       pithumbsize: "640",
+      redirects: "1",
       titles: title,
     }),
     { signal },
   );
-  if (!res.ok) return null;
+  if (!res.ok) {
+    leadImageCache.set(key, null);
+    return null;
+  }
   const body = await res.json();
   const page = Object.values(body.query?.pages ?? {})[0];
   const thumb = page?.thumbnail;
-  if (!thumb?.source) return null;
-  return {
+  if (!thumb?.source) {
+    leadImageCache.set(key, null);
+    return null;
+  }
+  const payload = {
     heroImageUrl: thumb.source,
     heroImageAlt: page?.title ?? title,
     heroImageCredit: `Wikipedia: ${page?.title ?? title}`,
     thumbWidth: thumb.width,
     thumbHeight: thumb.height,
   };
+  leadImageCache.set(key, payload);
+  if (page?.title) leadImageCache.set(String(page.title).trim().toLowerCase(), payload);
+  return payload;
 }
 
-async function fetchCommonsThumb(query, signal) {
-  const res = await fetch(
-    commonsApi({
-      action: "query",
-      generator: "search",
-      gsrsearch: query,
-      gsrlimit: "1",
-      gsrnamespace: "6",
-      prop: "imageinfo",
-      iiprop: "url",
-      iiurlwidth: "640",
-    }),
-    { signal },
-  );
-  if (!res.ok) return null;
-  const body = await res.json();
-  const page = Object.values(body.query?.pages ?? {})[0];
-  const info = page?.imageinfo?.[0];
-  if (!info?.thumburl) return null;
-  return {
-    heroImageUrl: info.thumburl,
-    heroImageAlt: page?.title?.replace(/^File:/, "") ?? query,
-    heroImageCredit: `Wikimedia Commons: ${page?.title ?? query}`,
-    thumbWidth: info.thumbwidth,
-    thumbHeight: info.thumbheight,
-  };
-}
-
-export async function resolveTopicHeroImage(page, { signal, reducedData } = {}) {
+export async function resolveTopicHeroImage(page, { signal } = {}) {
   const primaryUrl = page?.facts?.[0]?.sourceUrl;
   const title = wikipediaTitleFromUrl(primaryUrl);
-  if (title) {
-    const wiki = await fetchWikiThumb(title, signal);
-    if (wiki?.heroImageUrl) return wiki;
-  }
-  if (reducedData) return null;
-  const fallback = page?.title?.trim() || title;
-  if (!fallback) return null;
-  return fetchCommonsThumb(fallback, signal);
+  if (!title) return null;
+  return fetchWikiThumb(title, signal);
 }
 
 const inflight = new Map();
 
 export async function enrichPagePresentation(page, options = {}) {
   const datapoints = extractDatapointsForPage(page);
-  const reducedData =
-    options.reducedData ??
-    (typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-data: reduce)")?.matches);
   try {
-    const image = await resolveTopicHeroImage(page, { signal: options.signal, reducedData });
+    const image = await resolveTopicHeroImage(page, { signal: options.signal });
     return {
       datapoints,
       imageStatus: image?.heroImageUrl ? "ready" : "miss",

@@ -1,7 +1,22 @@
-import { matchTokens } from "./claims.js";
-import { extractEntityPhrases } from "./entities.js";
+import { digitizeNumbers } from "./numbers.js";
+import {
+  claimTokenOverlap,
+  episodeTitleWithoutClaimContext,
+  MIN_ARTICLE_MATCH_SCORE,
+  normalizeMatchHaystack,
+  phraseInHaystack,
+  scoreArticleForClaim,
+  titleMatchesEntityPhrase,
+} from "./article-match.js";
+import { claimSubjectPhrases } from "./entities.js";
+import {
+  cleanWikipediaSnippet,
+  isMeaningfulFactText,
+  isSnippetFragment,
+} from "./snippets.js";
 import type { SearchHit } from "./research.js";
 import type { DiscourseSnapshot } from "./discourse.js";
+import { matchTokens } from "./claims.js";
 
 const QUERY_STOP = new Set([
   "wonder",
@@ -58,89 +73,228 @@ function researchTokensFromText(text: string): string[] {
   return tokens;
 }
 
-function normalizeHaystack(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function phraseInTitle(phrase: string, title: string): boolean {
-  const normTitle = normalizeHaystack(title);
-  const rawParts = phrase
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((p) => p.length > 1);
-  const parts = rawParts[0] === "the" ? rawParts.slice(1) : rawParts;
-  if (parts.length === 0) return false;
-  return parts.every((part) => normTitle.includes(part));
+  return titleMatchesEntityPhrase(title, phrase);
 }
 
 function isGenericGeoEntity(phrase: string): boolean {
-  const norm = phrase.trim().toLowerCase();
-  return norm === "united states" || norm === "u.s." || norm === "united kingdom";
+  const norm = phrase
+    .trim()
+    .toLowerCase()
+    .replace(/^the\s+/, "");
+  return (
+    norm === "united states" ||
+    norm === "u.s." ||
+    norm === "u.s" ||
+    norm === "united kingdom" ||
+    norm === "uk" ||
+    norm === "u.k."
+  );
 }
 
-/** Wikipedia hits must be about the spoken subject, not a year or tangential protocol. */
+function personEntityPhrases(entities: string[]): string[] {
+  return entities.filter((phrase) => {
+    const stripped = phrase.replace(/^The\s+/i, "").trim();
+    if (isGenericGeoEntity(stripped)) return false;
+    if (/\b(?:candidate|election|campaign|independent|presidential|spider|spiders|widow)\b/i.test(stripped)) {
+      return false;
+    }
+    const parts = stripped.split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return false;
+    return parts.every((part) => /^[A-Z\p{L}]/u.test(part));
+  });
+}
+
+function tangentialPolicyRejectsHit(
+  claimText: string,
+  hitTitle: string,
+  entities: string[],
+): boolean {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  if (!/\b(?:president|presidency|governor|senator|candidate|prime minister)\b/i.test(claimText)) {
+    return false;
+  }
+  const title = hitTitle.toLowerCase();
+  const looksLikePolicy =
+    /\b(?:act|policy|relations|treaty|agreement|sanctions)\b/i.test(hitTitle);
+  if (!looksLikePolicy) return false;
+  const primary = people[0]!;
+  const nameParts = primary
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2);
+  if (nameParts.some((part) => title.includes(part))) return false;
+  return true;
+}
+
+function surnameOnlyInstitutionRejectsHit(
+  claimText: string,
+  hitTitle: string,
+  entities: string[],
+): boolean {
+  const people = personEntityPhrases(entities);
+  if (people.length === 0) return false;
+  const title = hitTitle.toLowerCase();
+  if (/\b(?:school|university|college|library|museum|airport|highway|act)\b/.test(title)) {
+    const primary = people[0]!;
+    const parts = primary
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((p) => p.length > 2);
+    const first = parts[0];
+    const last = parts.at(-1);
+    if (last && title.includes(last) && first && !title.includes(first)) return true;
+  }
+  return false;
+}
+
+function multiWordSubjectEntities(entities: string[]): string[] {
+  return entities.filter((e) => {
+    const stripped = e.replace(/^The\s+/i, "").trim();
+    return stripped.split(/\s+/).length >= 2 && !isGenericGeoEntity(stripped);
+  });
+}
+
+function subjectEntitiesForMatch(claimText: string, entities: string[]): string[] {
+  const people = personEntityPhrases(entities);
+  if (people.length > 0) return people;
+  const multi = multiWordSubjectEntities(entities);
+  if (multi.length > 0) return multi;
+  return entities.filter((e) => e.split(/\s+/).length >= 1 && !isGenericGeoEntity(e.replace(/^The\s+/i, "")));
+}
+
 function hitTitleMatchesSubject(hit: SearchHit, claimText: string, entities: string[]): boolean {
-  const multi = entities.filter(
-    (e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e),
-  );
+  const multi = subjectEntitiesForMatch(claimText, entities);
+  const singles = entities
+    .map((e) => e.replace(/^The\s+/i, "").trim())
+    .filter((e) => e.split(/\s+/).length === 1 && e.length > 3 && !isGenericGeoEntity(e));
+  if (multi.length === 0 && singles.length > 0) {
+    const hay = normalizeMatchHaystack(hit.title ?? "");
+    return singles.some((word) => {
+      const w = word.toLowerCase();
+      const stem = w.replace(/s$/, "");
+      return hay.includes(w) || (stem.length > 3 && hay.includes(stem));
+    });
+  }
   if (multi.length === 0) return true;
 
   const title = hit.title ?? "";
   if (/^list of\b/i.test(title) && !/\blist of\b/i.test(claimText)) return false;
-  const titleNorm = normalizeHaystack(title);
+  if (/\bmay refer to:\b/i.test(hit.content ?? "")) return false;
   if (multi.some((phrase) => phraseInTitle(phrase, title))) return true;
 
+  const personPhrase = multi.find((phrase) => personEntityPhrases([phrase]).length > 0);
+  if (personPhrase) {
+    const surname = personPhrase
+      .replace(/^The\s+/i, "")
+      .trim()
+      .split(/\s+/)
+      .filter((part) => part.length > 2)
+      .at(-1)
+      ?.toLowerCase();
+    if (surname && normalizeMatchHaystack(title).includes(surname)) return true;
+  }
+
   const primary = multi[0]!;
-  const primaryParts = primary
+  const bodyHay = normalizeMatchHaystack(`${title} ${hit.content ?? ""}`);
+  const parts = primary
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((p) => p.length > 2);
-  if (primaryParts.length >= 2 && primaryParts.every((part) => titleNorm.includes(part))) {
-    return true;
-  }
-
-  const last = primaryParts.at(-1);
-  if (last && last.length > 3 && titleNorm.includes(last)) {
-    const first = primaryParts[0];
-    if (first && (titleNorm.includes(first) || titleNorm.includes(`${last} 1992`))) {
-      return true;
-    }
+  if (parts.length >= 2) {
+    const matched = parts.filter((part) => bodyHay.includes(part));
+    const required = Math.max(2, Math.ceil(parts.length * 0.66));
+    if (matched.length >= required) return true;
   }
 
   return false;
+}
+
+function incompleteEntityInHit(hit: SearchHit, claimText: string, entities: string[]): boolean {
+  const multi = subjectEntitiesForMatch(claimText, entities)[0];
+  if (!multi) return false;
+  const parts = multi
+    .toLowerCase()
+    .replace(/^the\s+/, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2);
+  if (parts.length < 2) return false;
+  const hay = normalizeMatchHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  const matched = parts.filter((part) => hay.includes(part));
+  if (matched.length === parts.length) return false;
+  if (phraseInTitle(multi, hit.title ?? "") || phraseInHaystack(multi, hay)) return false;
+  const required = Math.max(2, Math.ceil(parts.length * 0.66));
+  if (matched.length >= required) return false;
+  return true;
+}
+
+function partialEntityHomonymRejectsHit(
+  hit: SearchHit,
+  claimText: string,
+  entities: string[],
+): boolean {
+  const multi = subjectEntitiesForMatch(claimText, entities)[0];
+  if (!multi) return false;
+  const title = hit.title ?? "";
+  if (phraseInTitle(multi, title) || phraseInHaystack(multi, `${title} ${hit.content ?? ""}`)) {
+    return false;
+  }
+  const entityParts = multi
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2);
+  const matched = entityParts.filter((p) => normalizeMatchHaystack(title).includes(p));
+  if (matched.length === 0) return false;
+  if (matched.length >= Math.ceil(entityParts.length / 2)) return false;
+  return true;
 }
 
 function genericOfficeRejectsHit(claimText: string, hitTitle: string): boolean {
   const title = hitTitle.trim().toLowerCase();
   if (title === "president of the united states" || title === "list of presidents of the united states") {
-    return /\b(?:george|bill|barack|donald|joe|ronald|jimmy|gerald|richard|john|lyndon)\s+\w+/i.test(
-      claimText,
-    );
+    return personEntityPhrases(claimSubjectPhrases(claimText)).length > 0;
   }
   return false;
 }
 
-function homonymRejectsHit(claimText: string, hitTitle: string, entities: string[]): boolean {
-  const title = hitTitle.toLowerCase();
-  const claim = claimText.toLowerCase();
-  const multi = entities.find((e) => e.split(/\s+/).length >= 2);
-  if (!multi) return false;
-  const multiLower = multi.toLowerCase();
-  const titleHasPhrase = phraseInTitle(multi, hitTitle);
-  if (titleHasPhrase) return false;
-  const sharedToken = multiLower
-    .split(/[^\p{L}\p{N}]+/u)
-    .find((t) => t.length > 3 && title.includes(t));
-  if (!sharedToken) return false;
-  const spiderCtx = /\b(?:spider|spiders|latrodectus|venom|poison|poisonous)\b/.test(claim);
-  if (spiderCtx && /\bblack\s+widow\b/.test(title) && !/\b(?:spider|latrodectus)\b/.test(title)) {
+function tangentialElectionYearReject(claimText: string, hitTitle: string): boolean {
+  if (!/\b(?:candidate|election|campaign|\bran\b)/i.test(claimText)) return false;
+  if (
+    /\bvice presidential\b/i.test(hitTitle) &&
+    /\bpresidential\b/i.test(claimText) &&
+    !/\bvice\b/i.test(claimText)
+  ) {
     return true;
   }
-  return sharedToken === "widow" || (sharedToken === "black" && /\bblack\s+widow\b/.test(title));
+  const claimYears = digitizeNumbers(claimText).match(/\b(?:19|20)\d{2}\b/g) ?? [];
+  const titleYears = hitTitle.match(/\b(?:19|20)\d{2}\b/g) ?? [];
+  if (claimYears.length > 0 && titleYears.length > 0) {
+    return !titleYears.some((year) => claimYears.some((cy) => cy === year));
+  }
+  return false;
+}
+
+function tangentialEpisodeRejectsHit(
+  claimText: string,
+  hitTitle: string,
+  entities: string[],
+): boolean {
+  if (!episodeTitleWithoutClaimContext(hitTitle, claimText)) return false;
+  const multi =
+    personEntityPhrases(entities)[0] ??
+    entities.find((e) => e.split(/\s+/).length >= 2 && !isGenericGeoEntity(e.replace(/^The\s+/i, "")));
+  if (!multi) return false;
+  const surname = multi
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((p) => p.length > 2)
+    .at(-1);
+  if (!surname || !hitTitle.toLowerCase().includes(surname)) return false;
+  if (/\b(?:presidency of|presidential campaign|presidential election)\b/i.test(hitTitle)) {
+    return false;
+  }
+  return true;
 }
 
 export function anchorTokensForRelevance(
@@ -159,43 +313,73 @@ export function anchorTokensForRelevance(
   return merged.filter((token) => token.length > 1);
 }
 
-/** Score whether a search hit matches spoken subject tokens (not homonyms like Wonder). */
+function entitiesForClaim(claimText: string): string[] {
+  return claimSubjectPhrases(claimText);
+}
+
+function primaryEntityForClaim(claimText: string): string | undefined {
+  const entities = entitiesForClaim(claimText);
+  const people = personEntityPhrases(entities);
+  if (people.length > 0) return people[0];
+  return (
+    entities.find((e) => !isGenericGeoEntity(e.replace(/^The\s+/i, "")) && e.split(/\s+/).length >= 2) ??
+    entities[0]
+  );
+}
+
 export function scoreHitRelevance(
   hit: SearchHit,
   claimText: string,
   discourse?: DiscourseSnapshot,
 ): number {
-  const entities = extractEntityPhrases(claimText);
+  const entities = entitiesForClaim(claimText);
+  const entity = primaryEntityForClaim(claimText) ?? entities[0] ?? "";
+  if (/^list of\b/i.test((hit.title ?? "").trim()) && !/\blist of\b/i.test(claimText)) return 0;
+  if (/\bwonder\b/i.test(hit.title ?? "") && !/\bwonder\b/i.test(claimText)) return 0;
   if (genericOfficeRejectsHit(claimText, hit.title ?? "")) return 0;
-  if (homonymRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (incompleteEntityInHit(hit, claimText, entities)) return 0;
+  if (partialEntityHomonymRejectsHit(hit, claimText, entities)) return 0;
+  if (tangentialPolicyRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (surnameOnlyInstitutionRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (tangentialEpisodeRejectsHit(claimText, hit.title ?? "", entities)) return 0;
+  if (tangentialElectionYearReject(claimText, hit.title ?? "")) return 0;
 
-  const hitTitle = hit.title ?? "";
-  const strictEntities = entities.filter((phrase) => phrase.split(/\s+/).length >= 2);
-  if (strictEntities.length > 0) {
-    const haystack = normalizeHaystack(`${hitTitle} ${hit.content ?? ""}`);
-    const entityMatch = strictEntities.some((phrase) => {
-      const parts = phrase
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter((p) => p.length > 1);
-      if (parts.length === 0) return false;
-      if (parts.length >= 2) return parts.every((part) => haystack.includes(part));
-      return haystack.includes(parts[0]!);
-    });
-    if (!entityMatch) return 0;
+  if (discourse?.primaryAnchor) {
+    const anchorSet = [
+      discourse.primaryAnchor,
+      ...(discourse.anchors ?? []),
+      ...(discourse.dominantEntities ?? []),
+    ]
+      .map((a) => a.toLowerCase())
+      .filter((a) => a.length > 2);
+    const hay = normalizeMatchHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  if (!anchorSet.some((anchor) => hay.includes(anchor))) return 0;
+  }
+
+  if (!hitTitleMatchesSubject(hit, claimText, entities)) return 0;
+
+  let articleScore = scoreArticleForClaim(
+    hit.title ?? "",
+    hit.content ?? "",
+    claimText,
+    entity,
+  );
+  if (discourse?.primaryAnchor) {
+    const anchor = discourse.primaryAnchor.toLowerCase();
+    if (normalizeMatchHaystack(hit.title ?? "").includes(anchor)) {
+      articleScore += 32;
+    }
+  }
+  // Keep a title-matching main article even when the snippet omits claim years.
+  if (articleScore < MIN_ARTICLE_MATCH_SCORE && !hitTitleMatchesSubject(hit, claimText, entities)) {
+    return 0;
   }
 
   const anchors = anchorTokensForRelevance(claimText, discourse);
-  if (anchors.length === 0) return 0;
-  const title = hitTitle.toLowerCase();
-  const hay = normalizeHaystack(`${hitTitle} ${hit.content ?? ""}`);
-  if (title.includes("wonder") && !anchors.includes("wonder")) return 0;
-  if (discourse?.primaryAnchor && title.includes("wonder")) {
-    const anchor = discourse.primaryAnchor.toLowerCase();
-    if (anchor && !title.includes(anchor)) return 0;
-  }
-  const hits = anchors.filter((token) => hay.includes(token));
-  return hits.length / anchors.length;
+  if (anchors.length === 0) return articleScore / 100;
+  const hay = normalizeMatchHaystack(`${hit.title ?? ""} ${hit.content ?? ""}`);
+  const anchorHits = anchors.filter((token) => hay.includes(token));
+  return (anchorHits.length / anchors.length) * 0.35 + (articleScore / 100) * 0.65;
 }
 
 export function filterRelevantHits(
@@ -204,35 +388,31 @@ export function filterRelevantHits(
   discourse?: DiscourseSnapshot,
   minScore = 0.2,
 ): SearchHit[] {
-  const entities = extractEntityPhrases(claimText);
-  const entityCount = entities.length;
-  const threshold = entityCount >= 2 ? Math.max(minScore, 0.35) : minScore;
-  return hits.filter((hit) => {
-    if (scoreHitRelevance(hit, claimText, discourse) < threshold) return false;
-    return hitTitleMatchesSubject(hit, claimText, entities);
+  return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= minScore);
+}
+
+function rankSubjectHits(hits: SearchHit[], claimText: string): SearchHit[] {
+  const entity = primaryEntityForClaim(claimText) ?? "";
+  if (!entity || hits.length <= 1) return hits;
+  return [...hits].sort((a, b) => {
+    const aScore = scoreArticleForClaim(a.title ?? "", a.content ?? "", claimText, entity);
+    const bScore = scoreArticleForClaim(b.title ?? "", b.content ?? "", claimText, entity);
+    return bScore - aScore;
   });
 }
 
-/** Prefer strict matches; allow a single strong Wikipedia hit when anchors would otherwise fail. */
-function rankSubjectHits(hits: SearchHit[], claimText: string): SearchHit[] {
-  const entities = extractEntityPhrases(claimText).filter((e) => e.split(/\s+/).length >= 2);
-  const primary =
-    entities.find((e) => !isGenericGeoEntity(e.replace(/^The\s+/i, ""))) ??
-    entities.find((e) => !isGenericGeoEntity(e)) ??
-    entities[0];
-  if (!primary || hits.length <= 1) return hits;
-  const normPrimary = normalizeHaystack(primary.replace(/^The\s+/i, ""));
-  return [...hits].sort((a, b) => {
-    const aTitle = normalizeHaystack(a.title ?? "");
-    const bTitle = normalizeHaystack(b.title ?? "");
-    const score = (title: string) => {
-      if (title === normPrimary) return 0;
-      if (title.startsWith(`${normPrimary} `) || title.startsWith(`${normPrimary},`)) return 1;
-      if (title.includes(normPrimary)) return 2 + title.length / 100;
-      return 10 + title.length / 100;
-    };
-    return score(aTitle) - score(bTitle);
-  });
+function hitHasCitableSnippet(hit: SearchHit): boolean {
+  const title = (hit.title ?? "").trim();
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim(), title);
+  if (content && isSnippetFragment(content)) content = "";
+  return !!(content && isMeaningfulFactText(content, title));
+}
+
+export function pickBestCitableHit(hits: SearchHit[], claimText: string): SearchHit[] {
+  if (hits.length === 0) return [];
+  const ranked = rankSubjectHits(hits, claimText);
+  const chosen = ranked.find((hit) => hitHasCitableSnippet(hit));
+  return chosen ? [chosen] : [];
 }
 
 export function pickRelevantHits(
@@ -240,20 +420,5 @@ export function pickRelevantHits(
   claimText: string,
   discourse?: DiscourseSnapshot,
 ): SearchHit[] {
-  const strict = filterRelevantHits(hits, claimText, discourse);
-  if (strict.length > 0) return rankSubjectHits(strict, claimText);
-  if (hits.length === 0) return [];
-
-  const multiEntities = extractEntityPhrases(claimText).filter(
-    (phrase) => phrase.split(/\s+/).length >= 2,
-  );
-  for (const hit of hits) {
-    const title = hit.title ?? "";
-    if (!hitTitleMatchesSubject(hit, claimText, extractEntityPhrases(claimText))) continue;
-    if (multiEntities.some((phrase) => phraseInTitle(phrase, title))) {
-      return [hit];
-    }
-  }
-
-  return [];
+  return pickBestCitableHit(filterRelevantHits(hits, claimText, discourse), claimText);
 }

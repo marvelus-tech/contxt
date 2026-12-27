@@ -28,7 +28,9 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /id="record-timer"/);
   assert.match(html, /id="btn-record-stop"/);
   assert.match(html, /id="btn-record-pause"/);
-  assert.match(html, /session-research-info/);
+  assert.match(html, /record-transcript-panel/);
+  assert.match(html, /record-body/);
+  assert.match(html, /id="transcript"/);
   assert.match(html, /id="research-note"/);
   assert.match(html, /id="record-timer-phase"/);
   assert.match(html, /record-control-wrap__label/);
@@ -74,9 +76,15 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   const recordHtml = html;
   assert.match(recordHtml, /btn-save-account/);
   assert.doesNotMatch(recordHtml, /session-actions__legal/);
-  assert.match(recordHtml, /class="mic-status"/);
-  assert.doesNotMatch(recordHtml, /id="mic-status" class="sr-only"/);
+  assert.match(recordHtml, /id="mic-status"/);
+  assert.match(recordHtml, /record-transcript-panel/);
+  assert.match(recordHtml, /<footer class="record-dock/);
   assert.match(recordHtml, /session-outcome-stats/);
+  assert.match(recordHtml, /session-outcome__title/);
+  assert.match(recordCss, /\.session-outcome__label/);
+  assert.match(recordCss, /\.record-dock:not\(\.is-capturing\) \.record-dock__viz/);
+  assert.match(recordCss, /\.record-layout\.is-post-session/);
+  assert.match(recordJs, /is-post-session/);
   assert.match(recordHtml, /record-coach/);
   assert.match(recordHtml, /app\/sessions\.html/);
 

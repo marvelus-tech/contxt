@@ -2,6 +2,7 @@ import { apiFetch, loadApiConfig } from "./api-client.js";
 import { runAuthHandoff } from "./api-session.js";
 
 await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
+import { repairCitationFactsInPages } from "./fact-repair.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
@@ -27,6 +28,7 @@ if (!sessionId) {
       document.title = `CNTXT | ${title}`;
 
       const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
+      await repairCitationFactsInPages(normalized.pages);
       const citedCount = normalized.pages.filter((p) => (p.facts?.length ?? 0) > 0).length;
 
       const navPresent = document.getElementById("nav-present");

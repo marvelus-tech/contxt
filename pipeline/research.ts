@@ -1,10 +1,29 @@
 import { matchTokens } from "./claims.js";
-import { extractEntityPhrases } from "./entities.js";
-import { filterRelevantHits, pickRelevantHits } from "./relevance.js";
+import { digitizeNumbers } from "./numbers.js";
+import { claimSubjectPhrases, grammaticalSubjectPhrase } from "./entities.js";
+import { filterRelevantHits, pickBestCitableHit, pickRelevantHits } from "./relevance.js";
+import {
+  cleanWikipediaSnippet,
+  isMeaningfulFactText,
+  isSnippetFragment,
+} from "./snippets.js";
+import {
+  citeWikipediaClaim,
+  enrichHitsWithExtracts,
+  fetchImplFromProvider,
+  isWikipediaRateLimitError,
+  mergeSearchHits,
+  WikipediaSearchProvider,
+} from "./wikipedia.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
-export { filterRelevantHits, pickRelevantHits, scoreHitRelevance } from "./relevance.js";
+export {
+  filterRelevantHits,
+  pickBestCitableHit,
+  pickRelevantHits,
+  scoreHitRelevance,
+} from "./relevance.js";
 
 export type { ResearcherStatus } from "./types.js";
 
@@ -90,13 +109,79 @@ function meaningfulTokenCount(tokens: string[]): number {
   return tokens.filter((t) => t.length > 2).length;
 }
 
+const NON_PERSON_PHRASE_TAIL =
+  /(?:prizes|award|awards|treaty|budget|deficit|ocean|reef|tower|barrier|states|kingdom|union)$/i;
+
+function looksLikePersonName(phrase: string, claimText: string): boolean {
+  const parts = phrase.replace(/^The\s+/i, "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return false;
+  const last = parts.at(-1) ?? "";
+  if (NON_PERSON_PHRASE_TAIL.test(last)) return false;
+  return parts.every((part) => /^[A-Z\p{L}]/u.test(part));
+}
+
+function entityOrderInClaim(phrase: string, claimText: string): number {
+  const idx = claimText.toLowerCase().indexOf(phrase.toLowerCase());
+  return idx < 0 ? 9999 : idx;
+}
+
+function isGenericGeoEntity(phrase: string): boolean {
+  const norm = phrase.trim().toLowerCase().replace(/^the\s+/, "");
+  return (
+    norm === "united states" ||
+    norm === "u.s." ||
+    norm === "u.s" ||
+    norm === "united kingdom"
+  );
+}
+
+/** Person or place anchor for Wikipedia search (skips bare country names). */
+export function primaryResearchEntity(claimText: string): string | undefined {
+  const grammatical = grammaticalSubjectPhrase(claimText);
+  if (grammatical) return grammatical;
+  const base = stripCuriosityPrefix(claimText);
+  const entities = claimSubjectPhrases(base);
+  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
+  const byClaimOrder = [...strippedEntities].sort(
+    (a, b) => entityOrderInClaim(a, base) - entityOrderInClaim(b, base),
+  );
+  const isMeasurementPhrase = (p: string) =>
+    /\b(?:billion|million|trillion|thousand)\s+dollars\b/i.test(p) ||
+    /\bdollars\b/i.test(p);
+  const isElectionEventPhrase = (p: string) =>
+    /\b(?:election|campaign|presidential)\b/i.test(p) && !looksLikePersonName(p, base);
+  const multiWord = byClaimOrder
+    .filter(
+      (p) =>
+        p.split(/\s+/).length >= 2 &&
+        !isGenericGeoEntity(p) &&
+        !isMeasurementPhrase(p) &&
+        !isElectionEventPhrase(p),
+    )
+    .sort((a, b) => {
+      const aPerson = looksLikePersonName(a, base) ? 1 : 0;
+      const bPerson = looksLikePersonName(b, base) ? 1 : 0;
+      if (aPerson !== bPerson) return bPerson - aPerson;
+      return (
+        entityOrderInClaim(a, base) - entityOrderInClaim(b, base) ||
+        b.split(/\s+/).length - a.split(/\s+/).length
+      );
+    });
+  return (
+    multiWord[0] ??
+    byClaimOrder.find((p) => looksLikePersonName(p, base) && !isGenericGeoEntity(p)) ??
+    byClaimOrder.find((p) => !isGenericGeoEntity(p.replace(/^The\s+/i, ""))) ??
+    entities[0]
+  );
+}
+
 /** Intent-first Wikipedia query: anchors, stopwords stripped, curiosity prefixes removed. */
 export function buildIntentQuery(
   claim: Claim,
   topic: Topic,
   context?: ResearchContext,
 ): string | null {
-  const base = stripCuriosityPrefix(claim.text);
+  const base = digitizeNumbers(stripCuriosityPrefix(claim.text));
   let claimTokens = researchTokensFromText(base);
   if (context?.discourse?.primaryAnchor) {
     const anchor = context.discourse.primaryAnchor;
@@ -105,28 +190,15 @@ export function buildIntentQuery(
     }
   }
   if (meaningfulTokenCount(claimTokens) < 1) return null;
-  const entities = extractEntityPhrases(base);
-  const strippedEntities = entities.map((p) => p.replace(/^The\s+/i, "").trim()).filter(Boolean);
-  const primaryEntity =
-    strippedEntities.find(
-      (p) =>
-        p.split(/\s+/).length >= 2 &&
-        !/^United States$/i.test(p) &&
-        /\b(?:president|senator|governor|candidate|independent|election)\b/i.test(base) &&
-        /^[A-Z][a-z][\p{L}'-]*\s+[A-Z][a-z]/u.test(p),
-    ) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2 && !/^United States$/i.test(p)) ??
-    strippedEntities.find((p) => p.split(/\s+/).length >= 2) ??
-    entities.find((p) => /^Lake\s/i.test(p)) ??
-    strippedEntities[0] ??
-    entities[0];
-  let disambiguation = "";
-  if (primaryEntity && /\bgeorge\s+bush\b/i.test(base) && /\bpresident\b/i.test(base)) {
-    disambiguation = '"George H. W. Bush"';
-  } else if (primaryEntity && /\bross\s+perot\b/i.test(base) && /\b(independent|president|election)\b/i.test(base)) {
-    disambiguation = '"Ross Perot" independent';
-  } else if (primaryEntity && /\bsoviet\s+union\b/i.test(base) && /\b(dissolv|december|1991)\b/i.test(base)) {
-    disambiguation = '"Dissolution of the Soviet Union"';
+  let primaryEntity = primaryResearchEntity(base);
+  const topicTitle = topic.title.trim();
+  if (
+    primaryEntity &&
+    primaryEntity.split(/\s+/).length === 1 &&
+    topicTitle.split(/\s+/).length >= 2 &&
+    base.toLowerCase().includes(topicTitle.toLowerCase())
+  ) {
+    primaryEntity = topicTitle;
   }
   const lead = primaryEntity ? `"${primaryEntity}"` : "";
   const tailTokens = claimTokens.filter((t) => {
@@ -134,7 +206,7 @@ export function buildIntentQuery(
     const parts = primaryEntity.toLowerCase().split(/[^\p{L}\p{N}]+/u);
     return !parts.includes(t);
   });
-  let query = [lead, disambiguation, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
+  let query = [lead, tailTokens.join(" ")].filter(Boolean).join(" ").trim();
   if (!query && primaryEntity) query = `"${primaryEntity}"`;
   const title = topic.title.trim();
   if (title && !claim.text.toLowerCase().includes(title.toLowerCase())) {
@@ -150,37 +222,17 @@ export function buildResearchQuery(claim: Claim, topic: Topic, context?: Researc
   return buildIntentQuery(claim, topic, context) ?? "";
 }
 
-function cleanSnippet(content: string): string {
-  let snippet = content
-    .replace(/^(\.\.\.|…)+\s*/u, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!snippet) return "";
-  const sentences = snippet.match(/[^.!?]+[.!?]+/g);
-  if (sentences?.length) {
-    snippet = sentences[0]!.trim();
-  }
-  return snippet;
-}
-
 function factTextFromHit(hit: SearchHit): string {
   const title = (hit.title ?? "").trim();
-  const content = cleanSnippet((hit.content ?? "").trim());
-  let primary = content || title || hit.url;
-  if (content && title) {
-    const titleLower = title.toLowerCase();
-    const contentLower = content.toLowerCase();
-    if (
-      contentLower.startsWith(titleLower) ||
-      contentLower.startsWith(`${titleLower},`) ||
-      contentLower.startsWith(`${titleLower} (`)
-    ) {
-      primary = content;
-    }
-  }
-  return primary.length > SNIPPET_MAX
-    ? `${primary.slice(0, SNIPPET_MAX - 1)}…`
-    : primary;
+  let content = cleanWikipediaSnippet((hit.content ?? "").trim(), hit.title ?? "");
+  if (content && isSnippetFragment(content)) content = "";
+  if (!content || !isMeaningfulFactText(content, title)) return "";
+  if (content.length <= SNIPPET_MAX) return content;
+  const clipped = content.slice(0, SNIPPET_MAX);
+  const lastEnd = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("! "), clipped.lastIndexOf("? "));
+  if (lastEnd > 80) return `${clipped.slice(0, lastEnd + 1).trim()}`;
+  // Never emit an ellipsis fragment; keep the complete sentence.
+  return content;
 }
 
 export function hitsToFacts(hits: SearchHit[], maxFacts: number): Fact[] {
@@ -309,25 +361,59 @@ export class WebResearcher implements Researcher {
       return [];
     }
     try {
-      const primaryEntity = extractEntityPhrases(claim.text).find(
-        (p) => p.split(/\s+/).length >= 2,
-      );
-      let hits = await this.options.provider.search(query, maxFacts * 2);
-      let relevant = pickRelevantHits(hits, claim.text, context?.discourse);
-      if (
-        relevant.length === 0 &&
-        primaryEntity &&
-        this.options.provider.id === "wikipedia"
-      ) {
-        hits = await this.options.provider.search(`"${primaryEntity}"`, maxFacts * 2);
-        relevant = pickRelevantHits(hits, claim.text, context?.discourse);
-      }
+      const primaryEntity = primaryResearchEntity(claim.text);
+      const fetchImpl = fetchImplFromProvider(this.options.provider);
       const factCap =
         this.options.provider.id === "wikipedia"
           ? Math.min(maxFacts, 1)
           : maxFacts;
-      facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
-    } catch {
+      if (this.options.provider.id === "wikipedia") {
+        const cited = await citeWikipediaClaim(claim.text, fetchImpl);
+        if (cited) {
+          facts = [
+            {
+              text: cited.text,
+              sourceUrl: cited.sourceUrl,
+              sourceTitle: cited.sourceTitle,
+            },
+          ];
+        }
+      }
+      if (facts.length === 0) {
+        const searchLimit =
+          this.options.provider.id === "wikipedia" ? Math.max((maxFacts ?? 5) * 4, 8) : (maxFacts ?? 5) * 2;
+        let hits = await this.options.provider.search(query, searchLimit);
+        if (hits.length === 0 && primaryEntity) {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+          );
+        }
+        let candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        if (
+          candidateHits.length === 0 &&
+          primaryEntity &&
+          this.options.provider.id === "wikipedia"
+        ) {
+          hits = mergeSearchHits(
+            hits,
+            await this.options.provider.search(`"${primaryEntity}"`, searchLimit),
+          );
+          candidateHits = filterRelevantHits(hits, claim.text, context?.discourse);
+        }
+        if (this.options.provider.id === "wikipedia" && candidateHits.length > 0) {
+          candidateHits = await enrichHitsWithExtracts(
+            candidateHits.slice(0, Math.min(4, candidateHits.length)),
+            fetchImpl,
+            primaryEntity,
+            claim.text,
+          );
+        }
+        const relevant = pickBestCitableHit(candidateHits, claim.text);
+        facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
+      }
+    } catch (error) {
+      if (isWikipediaRateLimitError(error)) throw error;
       facts = [];
     }
     this.cache[key] = facts;

@@ -25,6 +25,25 @@ test("pickRelevantHits rejects Alma-Ata Protocol for Soviet Union dissolution cl
   assert.match(picked[0]?.title ?? "", /Dissolution of the Soviet Union/i);
 });
 
+test("pickRelevantHits rejects vomiting incident for George Bush presidency claim", () => {
+  const claim = "George Bush was the president of The United States in 1992.";
+  const hits = [
+    {
+      title: "George H. W. Bush vomiting incident",
+      url: "https://en.wikipedia.org/wiki/George_H._W._Bush_vomiting_incident",
+      content: "On January 8, 1992, George H. W. Bush vomited at a state dinner in Japan.",
+    },
+    {
+      title: "George H. W. Bush",
+      url: "https://en.wikipedia.org/wiki/George_H._W._Bush",
+      content: "George Herbert Walker Bush was the 41st president of the United States.",
+    },
+  ];
+  const picked = pickRelevantHits(hits, claim);
+  assert.equal(picked.length, 1);
+  assert.match(picked[0]?.title ?? "", /^George H\. W\. Bush$/i);
+});
+
 test("pickRelevantHits rejects Reform Party vice presidential selection for Ross Perot claim", () => {
   const claim =
     "Ross Perot ran as an independent candidate in the 1992 presidential election.";
@@ -113,6 +132,11 @@ test("research tokens drop mega-digit expansions for billion-scale statistics", 
   let querySeen = "";
   const provider = {
     id: "wikipedia",
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ query: { pages: {} } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as typeof fetch,
     async search(query: string) {
       querySeen = query;
       return [

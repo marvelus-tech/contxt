@@ -14,6 +14,7 @@ await mountAccountChip({
   signInPath: "../../app/index.html",
 });
 const recordApiConfig = await loadApiConfig();
+import { repairCitationFactsInPages } from "./fact-repair.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {
@@ -26,6 +27,8 @@ const partialEl = document.getElementById("partial");
 const heardNow = document.getElementById("heard-now");
 const heardLive = document.getElementById("heard-live");
 const transcriptEl = document.getElementById("transcript");
+const transcriptPanel = document.getElementById("record-transcript-panel");
+const transcriptEmpty = document.getElementById("transcript-empty");
 const levelMeter = document.getElementById("record-level-meter");
 const spectrumRoot = document.getElementById("record-spectrum");
 const spectrumCols = document.getElementById("record-spectrum-cols");
@@ -67,7 +70,6 @@ function initSpectrum() {
 initSpectrum();
 
 const statusEl = document.getElementById("mic-status");
-const heardDetails = document.getElementById("heard-details");
 const sessionActions = document.getElementById("session-actions");
 const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
@@ -81,6 +83,7 @@ const recordTimerPhase = document.getElementById("record-timer-phase");
 const sessionMeta = document.getElementById("session-meta");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
+const recordLayout = document.querySelector(".record-layout");
 const speechTeaser = document.getElementById("speech-teaser");
 const recordCoach = document.getElementById("record-coach");
 const btnDismissCoach = document.getElementById("btn-dismiss-coach");
@@ -134,13 +137,16 @@ function renderSessionOutcome(snapshot) {
     ["Skipped claims", String(skipped)],
   ];
   for (const [label, value] of rows) {
-    const div = document.createElement("div");
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = value;
-    div.append(dt, dd);
-    sessionOutcomeStats.appendChild(div);
+    const row = document.createElement("div");
+    row.className = "session-outcome__stat";
+    const labelEl = document.createElement("span");
+    labelEl.className = "session-outcome__label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("span");
+    valueEl.className = "session-outcome__value";
+    valueEl.textContent = value;
+    row.append(labelEl, valueEl);
+    sessionOutcomeStats.appendChild(row);
   }
 }
 
@@ -363,8 +369,20 @@ const workspace = createInsightWorkspace(
     researchNote: document.getElementById("research-note"),
     sessionMeta,
   },
-  { mode: "live", presentation: true },
+  { mode: "live", presentation: true, showHeroStats: false },
 );
+
+let citationRepairPass = 0;
+
+async function repairSnapshotCitationFacts(snapshot) {
+  if (!snapshot?.pages?.length) return;
+  const pass = ++citationRepairPass;
+  const changed = await repairCitationFactsInPages(snapshot.pages);
+  if (changed && pass === citationRepairPass) {
+    workspace.applySnapshot(snapshot, liveWorkspaceContext());
+    schedulePresentationEnrichment(snapshot);
+  }
+}
 
 function schedulePresentationEnrichment(snapshot) {
   for (const page of snapshot?.pages ?? []) {
@@ -422,6 +440,14 @@ function updateMicChrome(phase) {
   recordDock?.classList.toggle("is-paused", paused);
   recordDock?.classList.toggle("is-capturing", capturing);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
+  recordLayout?.classList.toggle("is-capturing", capturing);
+  const postSession = phase === "stopped";
+  recordDock?.classList.toggle("is-post-session", postSession);
+  recordLayout?.classList.toggle("is-post-session", postSession);
+  workspace.updateLiveContext({
+    recordPhase: postSession ? "stopped" : capturing ? "live" : "idle",
+    isLive: live,
+  });
   updatePauseTransport(phase);
   if (phase === "live") {
     statusEl.dataset.live = "true";
@@ -438,19 +464,31 @@ function transcriptLinesFromDom() {
 
 const SENTENCE_END_RE = /[.!?]["')\]]?\s*$/;
 
+function syncTranscriptPanel() {
+  if (!transcriptEl || !transcriptPanel) return;
+  const count = transcriptEl.querySelectorAll("li").length;
+  transcriptPanel.classList.toggle("has-lines", count > 0);
+}
+
+const TRANSCRIPT_ORPHAN_RE =
+  /^(?:New|You|The|And|But|So|Well|Now|Okay|Ok|Yes|No|I|We|It|They|He|She)\.$/i;
+
 function appendTranscriptLine(text) {
   const trimmed = String(text ?? "").trim();
-  if (!trimmed) return;
+  if (!trimmed || !transcriptEl) return;
+  if (TRANSCRIPT_ORPHAN_RE.test(trimmed)) return;
   const items = transcriptEl.querySelectorAll("li");
   const last = items[items.length - 1];
   const prior = last?.textContent?.trim() ?? "";
   if (last && prior && !SENTENCE_END_RE.test(prior)) {
     last.textContent = `${prior} ${trimmed}`.replace(/\s+/g, " ").trim();
+    syncTranscriptPanel();
     return;
   }
   const li = document.createElement("li");
   li.textContent = trimmed;
   transcriptEl.appendChild(li);
+  syncTranscriptPanel();
 }
 
 function snapshotHasSavableContent(snap) {
@@ -518,7 +556,7 @@ const micControl = bindMicrophone({
         workspace.updateLiveContext({ partialText: "", isLive: false });
       } else {
         transcriptEl.replaceChildren();
-        heardDetails.hidden = true;
+        syncTranscriptPanel();
         partialEl.textContent = "Waiting for speech.";
         heardLive.textContent = "";
         setHeardNow("");
@@ -544,11 +582,8 @@ const micControl = bindMicrophone({
       partialEl.textContent = lastHeard || "Recording stopped.";
       setSpeechTeaser(lastHeard || "Recording stopped.");
       setHeardNow("");
-      workspace.updateLiveContext({ partialText: "", isLive: false });
-      if (lines.length > 0) {
-        heardDetails.hidden = false;
-        heardDetails.open = true;
-      }
+      workspace.updateLiveContext({ partialText: "", isLive: false, recordPhase: "stopped" });
+      syncTranscriptPanel();
     }
     if (capturingPhases.has(phase)) {
       sessionActions.hidden = true;
@@ -599,6 +634,7 @@ const micControl = bindMicrophone({
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
     schedulePresentationEnrichment(snapshot);
+    void repairSnapshotCitationFacts(snapshot);
   },
 });
 
@@ -608,6 +644,7 @@ setIdleTransportLabel("idle");
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
   resetTimer();
+  workspace.updateLiveContext({ recordPhase: "idle", isLive: false });
   void micControl.start();
 });
 

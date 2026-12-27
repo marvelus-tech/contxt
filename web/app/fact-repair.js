@@ -1,0 +1,1 @@
+export { repairCitationFactsInPages } from "../live/fact-repair.js";

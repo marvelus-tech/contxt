@@ -7,6 +7,113 @@ import { createMicrophonePipeline } from "../web/mic/browser.js";
 import { normalizeClaim } from "../pipeline/stages.js";
 import type { Claim, Topic } from "../pipeline/types.js";
 
+function wikiFetchMock(
+  rows: Array<{ title: string; snippet: string; extract?: string; disambiguation?: boolean }>,
+): typeof fetch {
+  return async (input: RequestInfo | URL) => {
+    const href =
+      typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href);
+    assert.match(href, /en\.wikipedia\.org/);
+    if (url.searchParams.get("titles") && !url.searchParams.get("list")) {
+      const titlesParam = url.searchParams.get("titles")!;
+      const wanted = titlesParam.split("|").map((t) => t.trim().toLowerCase());
+      const page =
+        rows.find((row) => {
+          const rt = row.title.toLowerCase();
+          return wanted.some(
+            (w) =>
+              rt === w ||
+              rt.startsWith(w) ||
+              w.startsWith(rt) ||
+              w.split(/\s+/).every((part) => part.length > 2 && rt.includes(part)),
+          );
+        }) ?? rows[0]!;
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              "1": {
+                title: page.title,
+                extract: page.extract ?? page.snippet,
+                ...(page.disambiguation ? { pageprops: { disambiguation: "" } } : {}),
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.searchParams.get("list") === "search") {
+      return new Response(
+        JSON.stringify({
+          query: { search: rows.map((row) => ({ title: row.title, snippet: row.snippet })) },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.searchParams.get("prop") === "links") {
+      return new Response(
+        JSON.stringify({
+          query: {
+            pages: {
+              "1": {
+                links: rows
+                  .filter((row) => !row.disambiguation)
+                  .slice(0, 3)
+                  .map((row) => ({ title: row.title })),
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    const titlesParam = url.searchParams.get("titles");
+    if (titlesParam) {
+      const wanted = titlesParam.split("|").map((t) => t.trim().toLowerCase());
+      const page =
+        rows.find((row) => {
+          const rt = row.title.toLowerCase();
+          return wanted.some(
+            (w) =>
+              rt === w ||
+              rt.startsWith(w) ||
+              w.startsWith(rt) ||
+              w.split(/\s+/).every((part) => part.length > 2 && rt.includes(part)),
+          );
+        }) ?? {
+          title: titlesParam.split("|")[0]!.replace(/_/g, " "),
+          snippet: "",
+          extract: "",
+        };
+      const pages: Record<
+        string,
+        { title: string; extract?: string; description?: string; pageprops?: { disambiguation: string } }
+      > = {};
+      for (const title of titlesParam.split("|")) {
+        const key = String(Object.keys(pages).length + 1);
+        pages[key] = {
+          title: page.title,
+          extract: page.extract ?? page.snippet,
+          description: page.snippet,
+          ...(page.disambiguation ? { pageprops: { disambiguation: "" } } : {}),
+        };
+      }
+      return new Response(
+        JSON.stringify({
+          query: { pages },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    return new Response(JSON.stringify({ batchcomplete: "" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+}
+
 test("buildIntentQuery prepends session anchor for penguin speech", () => {
   const buffer = new SessionDiscourseBuffer();
   buffer.push("Penguins are an interesting species.", 0);
@@ -31,19 +138,15 @@ test("buildIntentQuery prepends session anchor for penguin speech", () => {
 });
 
 test("penguin live pipeline does not surface Wonder homonym Wikipedia hits", async () => {
-  const fetchImpl = async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    assert.match(url, /en\.wikipedia\.org/);
-    return new Response(JSON.stringify({
-      query: {
-        search: [
-          { title: "Wonder Man", snippet: "A Marvel Comics character." },
-          { title: "Wonder Years", snippet: "An American television show." },
-          { title: "Penguin", snippet: "Spheniscidae are a family of flightless seabirds." },
-        ],
-      },
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  };
+  const fetchImpl = wikiFetchMock([
+    { title: "Wonder Man", snippet: "A Marvel Comics character." },
+    { title: "Wonder Years", snippet: "An American television show." },
+    {
+      title: "Penguin",
+      snippet: "Spheniscidae are a family of flightless seabirds.",
+      extract: "Penguins are a group of flightless seabirds.",
+    },
+  ]);
   const { session } = createMicrophonePipeline(fetchImpl);
   assert.equal(session.researchHandle.id, "hybrid-live");
   await session.processSegments(
@@ -103,22 +206,22 @@ test("buildIntentQuery quotes Lake Ontario and drops tiny from search", () => {
 });
 
 test("black widow live pipeline avoids aircraft homonym", async () => {
-  const fetchImpl = async () =>
-    new Response(
-      JSON.stringify({
-        query: {
-          search: [
-            { title: "Northrop P-61 Black Widow", snippet: "World War II night fighter." },
-            { title: "Black Widow (Natasha Romanova)", snippet: "Marvel character." },
-            {
-              title: "Latrodectus",
-              snippet: "Widow spiders including species found in the United States.",
-            },
-          ],
-        },
-      }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
+  const fetchImpl = wikiFetchMock([
+    { title: "Northrop P-61 Black Widow", snippet: "World War II night fighter." },
+    { title: "Black Widow (Natasha Romanova)", snippet: "Marvel character." },
+    {
+      title: "Latrodectus",
+      snippet: "Widow spiders including species found in the United States.",
+      extract:
+        "Latrodectus is a genus of widow spiders including species found in the United States.",
+    },
+    {
+      title: "Black widow",
+      snippet: "Widow spiders.",
+      extract: "Widow spiders are venomous spiders of the genus Latrodectus.",
+      disambiguation: true,
+    },
+  ]);
   const { session } = createMicrophonePipeline(fetchImpl);
   assert.equal(session.researchHandle.id, "hybrid-live");
   await session.processSegments(
