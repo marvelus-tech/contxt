@@ -65,6 +65,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /Resuming/);
   assert.match(recordJs, /is-arming/);
   assert.match(recordJs, /createInsightWorkspace/);
+  assert.match(recordJs, /appendTranscriptLine/);
   assert.match(recordJs, /onSnapshot/);
   assert.match(recordJs, /mode:\s*"live"/);
   assert.match(recordJs, /saveSnapshotToAccount/);

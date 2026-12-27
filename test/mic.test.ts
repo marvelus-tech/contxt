@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createMicrophonePipeline } from "../web/mic/browser.js";
 import {
+  bindFetch,
   browserListenProtocols,
   deepgramBrowserListenUrl,
   describeMicFailure,
@@ -28,6 +29,17 @@ const CLIENT_FILES = [
   "web/play/mic-engine.js",
   "web/play/mic-config.json",
 ];
+
+test("bindFetch allows fetch stored as a plain callback", async () => {
+  let calls = 0;
+  const impl = bindFetch(async () => {
+    calls += 1;
+    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+  });
+  const detached = impl;
+  await detached("https://example.com/test");
+  assert.equal(calls, 1);
+});
 
 test("browser listen url asks for partials and carries no credential", () => {
   const url = new URL(deepgramBrowserListenUrl());
@@ -250,7 +262,9 @@ test("shipped play files do not contain the permanent credential path", async ()
   assert.equal(all.includes("/v1/auth/grant"), false);
   assert.match(all, /wss:\/\/api\.deepgram\.com\/v1\/listen/);
   assert.match(all, /en\.wikipedia\.org/);
+  assert.match(sources[2] ?? "", /bindFetch/);
   assert.match(sources[6] ?? "", /\["bearer", token\]/);
+  assert.match(sources[6] ?? "", /export\s*\{[^}]*bindFetch/);
   // Filesystem helpers stay inside functions the microphone path does not call.
   assert.doesNotMatch(sources[6] ?? "", /from ["']node:fs/);
 });

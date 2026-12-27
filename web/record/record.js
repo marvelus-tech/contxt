@@ -436,6 +436,23 @@ function transcriptLinesFromDom() {
     .filter(Boolean);
 }
 
+const SENTENCE_END_RE = /[.!?]["')\]]?\s*$/;
+
+function appendTranscriptLine(text) {
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed) return;
+  const items = transcriptEl.querySelectorAll("li");
+  const last = items[items.length - 1];
+  const prior = last?.textContent?.trim() ?? "";
+  if (last && prior && !SENTENCE_END_RE.test(prior)) {
+    last.textContent = `${prior} ${trimmed}`.replace(/\s+/g, " ").trim();
+    return;
+  }
+  const li = document.createElement("li");
+  li.textContent = trimmed;
+  transcriptEl.appendChild(li);
+}
+
 function snapshotHasSavableContent(snap) {
   if (!snap) return false;
   if ((snap.pages?.length ?? 0) > 0) return true;
@@ -566,9 +583,7 @@ const micControl = bindMicrophone({
     setHeardNow("");
     workspace.updateLiveContext({ partialText: "", isLive: isRecordLive() });
     heardLive.textContent = text;
-    const li = document.createElement("li");
-    li.textContent = text;
-    transcriptEl.appendChild(li);
+    appendTranscriptLine(text);
     transcriptEl.scrollTop = transcriptEl.scrollHeight;
   },
   onLevel(rms) {

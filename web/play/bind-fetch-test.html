@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>bindFetch regression</title>
+  </head>
+  <body>
+    <script type="module">
+      import { bindFetch, createMicrophonePipeline } from "./mic-engine.js";
+
+      class FetchCallee {
+        constructor(fn) {
+          this.fetchImpl = fn;
+        }
+        async invoke(input) {
+          return this.fetchImpl(input);
+        }
+      }
+
+      async function run() {
+        let unboundError = "";
+        try {
+          await new FetchCallee(fetch).invoke("data:text/plain,x");
+        } catch (e) {
+          unboundError = e?.message ?? String(e);
+        }
+
+        const bound = bindFetch();
+        const boundRes = await new FetchCallee(bound).invoke("data:text/plain,bound-ok");
+        const boundText = await boundRes.text();
+
+        let wikiCalls = 0;
+        const native = bindFetch();
+        const tracking = (input, init) => {
+          const url =
+            input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+          if (String(url).includes("wikipedia.org")) wikiCalls += 1;
+          return native(input, init);
+        };
+        const { session } = createMicrophonePipeline(tracking);
+        await session.processSegments(
+          [
+            {
+              startMs: 0,
+              endMs: 4000,
+              text: "The Soviet Union dissolved in December 1991.",
+            },
+          ],
+          4000,
+        );
+        const pages = session.snapshot().pages.length;
+
+        globalThis.__bindFetchTest = { unboundError, boundText, wikiCalls, pages };
+      }
+
+      run().catch((err) => {
+        globalThis.__bindFetchTest = { error: err?.message ?? String(err) };
+      });
+    </script>
+  </body>
+</html>

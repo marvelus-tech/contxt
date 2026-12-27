@@ -190,3 +190,11 @@ export function floatToInt16(sample: number): number {
   const clamped = Math.max(-1, Math.min(1, sample));
   return clamped < 0 ? Math.round(clamped * 32_768) : Math.round(clamped * 32_767);
 }
+
+/**
+ * Window fetch must be called with `window` as `this`. Passing `fetch` as a callback
+ * and invoking it as `fetchImpl(url)` throws "Illegal invocation" in browsers.
+ */
+export function bindFetch(fetchLike: typeof fetch = globalThis.fetch.bind(globalThis)): typeof fetch {
+  return (input: RequestInfo | URL, init?: RequestInit) => fetchLike(input, init);
+}

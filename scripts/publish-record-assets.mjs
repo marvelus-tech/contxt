@@ -119,6 +119,7 @@ for (const dir of new Set([staging, outDir])) {
     await mkdir(dirname(destPath), { recursive: true });
     await cp(src, destPath);
   }
+  await cp(join(fromWeb, "api-friendly.js"), join(dirname(dir), "api-friendly.js"));
 }
 
 if (outDir !== staging) {

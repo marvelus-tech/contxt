@@ -14,6 +14,19 @@ function visibilityNote() {
   return "Private";
 }
 
+function formatUpdatedAt(iso) {
+  try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso ?? "");
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  } catch {
+    return String(iso ?? "");
+  }
+}
+
 const config = await loadApiConfig();
 const apiBase = config.apiBaseUrl?.trim() ?? "";
 
@@ -44,7 +57,7 @@ if (!apiBase) {
       open.textContent = s.title;
       const meta = document.createElement("p");
       meta.className = "meta";
-      meta.textContent = `${visibilityNote()} · Updated ${s.updatedAt}`;
+      meta.textContent = `${visibilityNote()} · Updated ${formatUpdatedAt(s.updatedAt)}`;
       const actions = document.createElement("div");
       actions.className = "app-actions";
       const rename = document.createElement("button");
