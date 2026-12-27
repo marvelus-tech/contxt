@@ -1,6 +1,6 @@
 # Deploy contxt-api (user accounts)
 
-Separate Worker from `contxt-mic`. GitHub Pages calls this host with cookies (`credentials: 'include'`).
+Separate Worker from `contxt-mic`. GitHub Pages calls this host with a **bearer session** (`Authorization` header) after a one-time `cntxt_exchange` handoff. Cross-site `SameSite=Lax` cookies are not sent on `fetch` from Pages to the API.
 
 ## Create Cloudflare resources
 
@@ -9,12 +9,26 @@ From repo root:
 ```bash
 cd workers/api
 npx wrangler d1 create contxt-api
-# Copy database_id into workers/api/wrangler.jsonc
+# Copy the id into workers/api/wrangler.d1.jsonc (see below)
 
 npx wrangler d1 migrations apply contxt-api --remote
 
 npx wrangler r2 bucket create contxt-snapshots
 ```
+
+### D1 binding (do not commit production id)
+
+1. Copy `workers/api/wrangler.d1.jsonc.example` to `workers/api/wrangler.d1.jsonc` (gitignored).
+2. Set `database_id` to the value from `npx wrangler d1 list`.
+3. Deploy with **both** config files (guard script enforces a real id):
+
+```bash
+cd workers/api
+node ../../scripts/guard-api-deploy.mjs
+npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
+```
+
+Never put the production `database_id` in committed `wrangler.jsonc`; a mistaken deploy from a fresh clone must not rebind production to the template placeholder.
 
 ## Secrets and vars (O checklist)
 
@@ -22,7 +36,7 @@ Set on **contxt-api** (never commit values):
 
 | Name | Purpose |
 |------|---------|
-| `SESSION_SECRET` | HMAC key for `cntxt_session` cookie (32+ random bytes) |
+| `SESSION_SECRET` | HMAC key for session bearer + cookie (32+ random bytes) |
 | `GOOGLE_CLIENT_ID` | Google Cloud OAuth client (Web) |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth secret |
 | `RESEND_API_KEY` | Magic link email (Resend) |
@@ -40,16 +54,30 @@ npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put MAGIC_FROM_EMAIL
 ```
 
-Google OAuth redirect URI (authorized):
+Google OAuth redirect URI (authorized, unchanged):
 
 `https://contxt-api.<account>.workers.dev/auth/google/callback`
 
 ## Deploy
 
+After migration **0003_auth_exchange_codes** is applied on remote D1:
+
 ```bash
 cd workers/api
-npx wrangler deploy
+node ../../scripts/guard-api-deploy.mjs
+npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
 ```
+
+## Migrations
+
+Apply on remote after pulling this change:
+
+```bash
+cd workers/api
+npx wrangler d1 migrations apply contxt-api --remote
+```
+
+New table: `auth_exchange_codes` (one-time handoff from API to GitHub Pages).
 
 ## GitHub Pages config
 
@@ -71,15 +99,16 @@ npm run publish:record
 
 ## CORS
 
-Default allowed origin: `https://marvelus-tech.github.io`. Add staging via Wrangler var `API_ALLOWED_ORIGINS` (comma-separated).
+Default allowed origin: `https://marvelus-tech.github.io`. Add staging via Wrangler var `API_ALLOWED_ORIGINS` (comma-separated). Allowed request header: `authorization`.
 
 ## Smoke checklist
 
 1. `GET /health` → `{ ok: true, configured: true }` after secrets are set.
-2. From Pages, `fetch(apiBaseUrl + '/api/me', { credentials: 'include' })` → no CORS errors.
-3. Magic link email arrives; verify link sets cookie and redirects to `/cntxt/app/`.
-4. Google sign-in completes and lands on `/cntxt/app/`.
-5. Record **Save to my account** → session appears in **My sessions**.
+2. From Pages, sign in via Google or magic link; URL briefly has `cntxt_exchange`, then it is stripped.
+3. `GET /api/me` with stored bearer → `{ authenticated: true }` (no reliance on cross-site cookies).
+4. Record **Save to my account** → session appears in **My sessions**.
+5. Sign out clears server session and browser bearer storage.
+6. Run `npm run test:browser-auth` locally to regression-test cross-site cookie vs bearer behavior.
 
 ## Maintainer publish (hub)
 

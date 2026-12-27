@@ -18,6 +18,7 @@
     "build": "tsc && node scripts/bundle-mic.mjs && node scripts/bundle-agent.mjs",
     "mic:serve": "npm run build && node dist/harness/mic-server.js",
     "test": "npm run build && node --test dist/test/*.test.js",
+    "test:browser-auth": "npm run build && npx playwright install chromium && node --test dist/test/browser/cross-site-auth.test.js",
     "replay": "npm run build && node dist/harness/cli.js",
     "ci:replay": "npm run replay -- --fixture samples/demo.json --speed 1000",
     "transcribe": "npm run build && node dist/harness/transcribe.js",
@@ -41,6 +42,7 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@types/node": "^24.7.2",
     "@types/ws": "^8.18.2",
+    "@playwright/test": "^1.57.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "wrangler": "^4.165.0"

@@ -33,6 +33,7 @@ const appFiles = [
   "present-view.js",
   "snapshot-normalize.js",
   "api-client.js",
+  "api-session.js",
   "api-config.json",
   "api-config.example.json",
   "app.css",

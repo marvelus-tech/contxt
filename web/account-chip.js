@@ -1,4 +1,4 @@
-import { apiFetch } from "./app/api-client.js";
+import { apiFetch, clearStoredSessionToken } from "./app/api-client.js";
 import { resolveSignInPageUrl } from "./auth-gate.js";
 
 async function loadConfig(apiConfigPath) {
@@ -52,6 +52,7 @@ export async function mountAccountChip({
     } catch {
       /* still leave local session UI */
     }
+    clearStoredSessionToken(apiBase);
     const signIn = resolveSignInPageUrl(signInPath, location.href);
     signIn.searchParams.set("return", `${location.pathname}${location.search}`);
     location.replace(signIn.href);
