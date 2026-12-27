@@ -3,10 +3,9 @@ import test from "node:test";
 import { HtmlPageBuilder } from "../pipeline/stages.js";
 import { createMicrophonePipeline } from "../web/mic/browser.js";
 
-test("createMicrophonePipeline uses web: research handle id", () => {
+test("createMicrophonePipeline uses hybrid live research handle id", () => {
   const { session } = createMicrophonePipeline(async () => new Response("{}", { status: 500 }));
-  assert.ok(session.researchHandle.id.startsWith("web:"));
-  assert.equal(session.researchHandle.id, "web:wikipedia");
+  assert.equal(session.researchHandle.id, "hybrid-live");
 });
 
 test("irrelevant Wikipedia hits do not create empty pages in browser pipeline", async () => {

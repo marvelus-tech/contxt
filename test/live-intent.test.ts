@@ -45,7 +45,7 @@ test("penguin live pipeline does not surface Wonder homonym Wikipedia hits", asy
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const { session } = createMicrophonePipeline(fetchImpl);
-  assert.ok(session.researchHandle.id.startsWith("web:"));
+  assert.equal(session.researchHandle.id, "hybrid-live");
   await session.processSegments(
     [
       { startMs: 0, endMs: 2400, text: "Penguins are an interesting species." },
@@ -120,7 +120,7 @@ test("black widow live pipeline avoids aircraft homonym", async () => {
       { status: 200, headers: { "content-type": "application/json" } },
     );
   const { session } = createMicrophonePipeline(fetchImpl);
-  assert.equal(session.researchHandle.id, "web:wikipedia");
+  assert.equal(session.researchHandle.id, "hybrid-live");
   await session.processSegments(
     [
       {

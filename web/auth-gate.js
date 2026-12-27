@@ -22,8 +22,29 @@ async function loadConfig(apiConfigPath) {
   }
 }
 
+function showAuthBanner(message, { retry } = {}) {
+  const existing = document.getElementById("cntxt-auth-banner");
+  if (existing) existing.remove();
+  const banner = document.createElement("div");
+  banner.id = "cntxt-auth-banner";
+  banner.className = "status-banner is-bad";
+  banner.setAttribute("role", "alert");
+  banner.textContent = message;
+  if (retry) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-secondary";
+    btn.textContent = "Try again";
+    btn.style.marginLeft = "0.75rem";
+    btn.addEventListener("click", () => location.reload());
+    banner.append(" ", btn);
+  }
+  document.body.prepend(banner);
+}
+
 /**
  * Redirect unauthenticated users to sign-in once, with a return path the API accepts (/cntxt/...).
+ * Network or server errors show a retryable banner instead of sending users to sign-in.
  * @param {{ apiConfigPath: string; signInPath: string; returnPath: string }} opts
  * @returns {Promise<boolean>} true when signed in; otherwise redirects or shows an error and returns false
  */
@@ -32,22 +53,28 @@ export async function ensureSignedIn({ apiConfigPath, signInPath, returnPath }) 
   const apiBase = config.apiBaseUrl?.trim() ?? "";
 
   if (!apiBase) {
-    const banner = document.createElement("div");
-    banner.className = "status-banner is-bad";
-    banner.setAttribute("role", "alert");
-    banner.textContent = "Sign-in is not enabled on this site yet.";
-    document.body.prepend(banner);
+    showAuthBanner("Sign-in is not enabled on this site yet.");
     return false;
   }
 
-  const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+  let me;
+  try {
+    me = await apiFetch(apiBase, "/api/me");
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Could not reach the account service. Check your connection and try again.";
+    showAuthBanner(message, { retry: true });
+    return false;
+  }
+
   if (me?.authenticated) return true;
 
   const signIn = resolveSignInPageUrl(signInPath, location.href);
   const path = returnPath.startsWith("/") ? returnPath : `/${returnPath.replace(/^\//, "")}`;
   signIn.searchParams.set("return", path);
   location.replace(signIn.href);
-  // Halt this module until navigation completes (avoids uncaught errors after redirect).
   await new Promise(() => {});
   return false;
 }

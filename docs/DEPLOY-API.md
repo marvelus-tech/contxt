@@ -28,6 +28,8 @@ Set on **contxt-api** (never commit values):
 | `RESEND_API_KEY` | Magic link email (Resend) |
 | `MAGIC_FROM_EMAIL` | Verified sender, e.g. `CNTXT <signin@yourdomain.com>` |
 | `API_PUBLIC_URL` | Optional canonical API URL (defaults to Worker hostname) |
+| `TAVILY_API_KEY` | Optional. Live Record research via `POST /api/research` (Tavily + Fact Check, then Wikipedia) |
+| `GOOGLE_FACT_CHECK_API_KEY` | Optional. Google Fact Check Tools API for live research |
 
 ```bash
 cd workers/api

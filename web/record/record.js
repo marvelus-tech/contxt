@@ -1,5 +1,6 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
+import { loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
@@ -12,6 +13,7 @@ await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
 });
+const recordApiConfig = await loadApiConfig();
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { createShareLink, saveSnapshotToAccount } from "./record-save.js";
 import {
@@ -428,7 +430,22 @@ function updateMicChrome(phase) {
   }
 }
 
+function transcriptLinesFromDom() {
+  return [...transcriptEl.querySelectorAll("li")]
+    .map((node) => node.textContent?.trim())
+    .filter(Boolean);
+}
+
+function snapshotHasSavableContent(snap) {
+  if (!snap) return false;
+  if ((snap.pages?.length ?? 0) > 0) return true;
+  if ((snap.timeline?.length ?? 0) > 0) return true;
+  if (transcriptLinesFromDom().length > 0) return true;
+  return false;
+}
+
 const micControl = bindMicrophone({
+  researchApiBase: recordApiConfig.apiBaseUrl,
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,
@@ -463,7 +480,9 @@ const micControl = bindMicrophone({
       message = "Recording paused. Tap Resume to continue.";
     }
     statusEl.textContent = message;
-    statusEl.classList.toggle("is-bad", failedPhases.has(notice.phase));
+    const isBad = failedPhases.has(notice.phase);
+    statusEl.classList.toggle("is-bad", isBad);
+    statusEl.classList.toggle("mic-status--visible", isBad || Boolean(message?.trim()));
     if (failedPhases.has(notice.phase)) {
       setSpeechTeaser("");
       setHeardNow("");
@@ -500,12 +519,17 @@ const micControl = bindMicrophone({
       sessionActions.hidden = false;
       renderSessionOutcome(workspace.getLastSnapshot());
       dismissRecordCoach();
-      partialEl.textContent = "Recording stopped.";
-      setSpeechTeaser("");
+      const lines = [...transcriptEl.querySelectorAll("li")]
+        .map((node) => node.textContent?.trim())
+        .filter(Boolean);
+      const lastHeard = lines.at(-1) ?? "";
+      partialEl.textContent = lastHeard || "Recording stopped.";
+      setSpeechTeaser(lastHeard || "Recording stopped.");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: false });
-      if (transcriptEl.childElementCount > 0) {
+      if (lines.length > 0) {
         heardDetails.hidden = false;
+        heardDetails.open = true;
       }
     }
     if (capturingPhases.has(phase)) {
@@ -575,16 +599,17 @@ const btnSaveAccount = document.getElementById("btn-save-account");
 
 btnSaveAccount?.addEventListener("click", async () => {
   const snap = workspace.getLastSnapshot();
-  if (!snap?.pages?.length) {
-    statusEl.textContent = "Nothing to save yet. Speak a checkable claim first.";
+  if (!snapshotHasSavableContent(snap)) {
+    statusEl.textContent = "Nothing to save yet. Record some speech first.";
     return;
   }
+  const transcript = transcriptLinesFromDom();
   const params = new URLSearchParams(location.search);
   const title = params.get("name")?.trim() || "live-session";
   statusEl.textContent = "Saving to your account…";
   statusEl.classList.remove("is-bad");
   try {
-    const res = await saveSnapshotToAccount(snap, title);
+    const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
       lastSavedSessionId = res.session.id;
       statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
@@ -616,10 +641,11 @@ btnCopyShare?.addEventListener("click", async () => {
 
 btnDownload?.addEventListener("click", () => {
   const snap = workspace.getLastSnapshot();
-  if (!snap?.pages?.length) {
-    statusEl.textContent = "Nothing to download yet. Speak a checkable claim first.";
+  if (!snapshotHasSavableContent(snap)) {
+    statusEl.textContent = "Nothing to download yet. Record some speech first.";
     return;
   }
+  const transcript = transcriptLinesFromDom();
   const params = new URLSearchParams(location.search);
   const title = params.get("name")?.trim() || "live-session";
   const payload = {
@@ -627,6 +653,7 @@ btnDownload?.addEventListener("click", () => {
     title,
     pages: snap.pages,
     timeline: snap.timeline,
+    transcript,
     meta: {
       pagesCreated: snap.pagesCreated,
       pagesUpdated: snap.pagesUpdated,

@@ -82,8 +82,14 @@ function pumpPcm(socket, queue) {
  * Live microphone. Partials update the screen immediately. Final lines go
  * through the same pipeline session the CLI uses.
  */
+function pipelineForUi(ui) {
+  const researchApiBase =
+    typeof ui.researchApiBase === "string" ? ui.researchApiBase.trim() : "";
+  return createMicrophonePipeline(fetch, researchApiBase ? { researchApiBase } : {});
+}
+
 export function bindMicrophone(ui) {
-  let pipeline = createMicrophonePipeline();
+  let pipeline = pipelineForUi(ui);
   let phase = "idle";
   let wantLive = false;
   let generation = 0;
@@ -310,7 +316,7 @@ export function bindMicrophone(ui) {
     wantLive = true;
     retries = 0;
     mediaMs = 0;
-    pipeline = createMicrophonePipeline();
+    pipeline = pipelineForUi(ui);
     const gen = ++generation;
     setPhase("requesting-permission");
     try {

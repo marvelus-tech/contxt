@@ -211,8 +211,10 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       factsDroppedForNoSource += proposedFacts.length - facts.length;
     }
 
-    const liveWebResearch = config.researchHandle.id.startsWith("web:");
-    if (!existingPage && facts.length === 0 && liveWebResearch) {
+    const skipPageWithoutCitations =
+      config.researchHandle.id.startsWith("web:") ||
+      config.researchHandle.id === "hybrid-live";
+    if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
         researchSkippedEmptyQuery += 1;

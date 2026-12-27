@@ -124,7 +124,7 @@
           <span class="record-timer__value">00:00:00</span>
           <span class="record-timer__phase" id="record-timer-phase" hidden></span>
         </p>
-        <p id="mic-status" class="sr-only" role="status" aria-live="polite">Microphone is idle.</p>
+        <p id="mic-status" class="mic-status" role="status" aria-live="polite">Microphone is idle.</p>
         <div class="record-dock__transport-cluster record-dock__transport-cluster--idle">
           <div class="record-control-wrap--labeled">
             <div class="record-control-wrap">
@@ -166,9 +166,6 @@
         <h2 class="session-outcome__title">Session complete</h2>
         <dl class="session-outcome__stats" id="session-outcome-stats"></dl>
       </div>
-      <p class="session-actions__legal muted">
-        <a href="../../app/privacy.html">Privacy</a> · <a href="../../app/terms.html">Terms</a>
-      </p>
       <div class="session-actions__primary">
         <button type="button" class="btn-primary" id="btn-save-account">Save to my account</button>
         <button type="button" class="btn-secondary" id="btn-record-again">Record again</button>
@@ -185,7 +182,7 @@
           <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
           <p class="muted session-save__link">
             <a href="../../app/sessions.html">My sessions</a> ·
-            <a href="../../app/index.html">Sign in</a> ·
+            <a href="../../app/index.html" data-hide-when-signed-in>Sign in</a> ·
             <a href="../../app/privacy.html">Privacy</a> ·
             <a href="../../app/terms.html">Terms</a>
           </p>

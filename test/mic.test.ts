@@ -58,6 +58,11 @@ test("token urls cannot smuggle a permanent key", () => {
   assert.equal(isSafeTokenUrl(""), false);
 });
 
+test("mic-engine bundle has no static node imports", async () => {
+  const js = await readFile("web/play/mic-engine.js", "utf8");
+  assert.doesNotMatch(js, /from\s+["']node:/);
+});
+
 test("partials stay partial and finals become segments", () => {
   const partial = readDeepgramListenEvent(JSON.stringify({
     type: "Results",

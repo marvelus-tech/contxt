@@ -31,6 +31,7 @@ import {
 } from "../../../pipeline/api/rate-limit.js";
 import { assertSessionOwned, canReadSnapshot } from "../../../pipeline/api/session-policy.js";
 import { slugifyTitle, uniqueSlug } from "../../../pipeline/api/slug.js";
+import { researchLiveClaim } from "../../../pipeline/api/live-research.js";
 import type { ApiEnv, SessionRow, SessionSnapshotPayload, UserRow } from "../../../pipeline/api/types.js";
 
 const magicLimiter = createMemoryRateLimiter(
@@ -41,6 +42,7 @@ const authLimiter = createMemoryRateLimiter(
   AUTH_ATTEMPT_LIMITS.maxHits,
   AUTH_ATTEMPT_LIMITS.windowMs,
 );
+const researchLimiter = createMemoryRateLimiter(80, 60 * 60 * 1000);
 
 function clientKey(request: Request): string {
   return request.headers.get("cf-connecting-ip") ?? "anonymous";
@@ -401,6 +403,34 @@ export default {
     });
   }
 
+  if (url.pathname === "/api/research" && request.method === "POST") {
+    const limit = researchLimiter.allow(`research:${clientKey(request)}`);
+    if (!limit.allowed) {
+      return respond(
+        { error: "Too many research requests. Try again later.", retryAfterSec: limit.retryAfterSec },
+        429,
+      );
+    }
+    let body: { text?: string; topicTitle?: string };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (text.length < 8 || text.length > 600) {
+      return respond({ error: "Claim text must be between 8 and 600 characters." }, 400);
+    }
+    const topicTitle = typeof body.topicTitle === "string" ? body.topicTitle.trim() : "";
+    try {
+      const facts = await researchLiveClaim(text, topicTitle, env, fetch);
+      return respond({ facts });
+    } catch (err) {
+      console.error(JSON.stringify({ message: "research error", err: String(err) }));
+      return respond({ error: "Research is temporarily unavailable." }, 502);
+    }
+  }
+
   const publicShareMatch = url.pathname.match(/^\/api\/public\/share\/([^/]+)$/);
   if (publicShareMatch && request.method === "GET") {
     const token = publicShareMatch[1]!;
@@ -446,8 +476,15 @@ export default {
       return respond({ error: "Invalid JSON body." }, 400);
     }
     const snapshot = body.snapshot;
-    if (!snapshot?.pages?.length) {
-      return respond({ error: "Snapshot must include at least one page." }, 400);
+    const pageCount = snapshot?.pages?.length ?? 0;
+    const timelineCount = Array.isArray(snapshot?.timeline) ? snapshot.timeline.length : 0;
+    const transcriptCount = Array.isArray((snapshot as { transcript?: string[] }).transcript)
+      ? (snapshot as { transcript?: string[] }).transcript!.length
+      : 0;
+    if (pageCount < 1 && timelineCount < 1 && transcriptCount < 1) {
+      return respond({
+        error: "Snapshot must include cited pages, a timeline, or a transcript.",
+      }, 400);
     }
     const title = (body.title ?? snapshot.title ?? "Live session").trim().slice(0, 120);
     const existing = new Set((await listUserSessions(env.DB, user.id)).map((s) => s.slug));

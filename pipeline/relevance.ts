@@ -37,8 +37,25 @@ const QUERY_STOP = new Set([
   "miniature",
 ]);
 
+function isMegaDigitToken(token: string): boolean {
+  return /^\d{7,}$/.test(token);
+}
+
+function scaleWordsFromText(text: string): string[] {
+  const lower = text.toLowerCase();
+  return (["trillion", "billion", "million", "thousand"] as const).filter((scale) =>
+    lower.includes(scale),
+  );
+}
+
 function researchTokensFromText(text: string): string[] {
-  return matchTokens(text).filter((token) => !QUERY_STOP.has(token));
+  const tokens = matchTokens(text).filter(
+    (token) => !QUERY_STOP.has(token) && !isMegaDigitToken(token),
+  );
+  for (const scale of scaleWordsFromText(text)) {
+    if (!tokens.includes(scale)) tokens.push(scale);
+  }
+  return tokens;
 }
 
 function normalizeHaystack(value: string): string {
@@ -141,4 +158,27 @@ export function filterRelevantHits(
   const entityCount = extractEntityPhrases(claimText).length;
   const threshold = entityCount >= 2 ? Math.max(minScore, 0.35) : minScore;
   return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= threshold);
+}
+
+/** Prefer strict matches; allow a single strong Wikipedia hit when anchors would otherwise fail. */
+export function pickRelevantHits(
+  hits: SearchHit[],
+  claimText: string,
+  discourse?: DiscourseSnapshot,
+): SearchHit[] {
+  const strict = filterRelevantHits(hits, claimText, discourse);
+  if (strict.length > 0) return strict;
+  if (hits.length === 0) return [];
+
+  const multiEntities = extractEntityPhrases(claimText).filter(
+    (phrase) => phrase.split(/\s+/).length >= 2,
+  );
+  for (const hit of hits) {
+    const title = hit.title ?? "";
+    if (multiEntities.some((phrase) => phraseInTitle(phrase, title))) {
+      return [hit];
+    }
+  }
+
+  return [];
 }
