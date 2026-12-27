@@ -31,6 +31,10 @@ import {
 } from "../../../pipeline/api/rate-limit.js";
 import { assertSessionOwned, canReadSnapshot } from "../../../pipeline/api/session-policy.js";
 import { slugifyTitle, uniqueSlug } from "../../../pipeline/api/slug.js";
+import {
+  assertResearchAccess,
+  RESEARCH_LIMITS,
+} from "../../../pipeline/api/research-access.js";
 import { researchLiveClaim } from "../../../pipeline/api/live-research.js";
 import type { ApiEnv, SessionRow, SessionSnapshotPayload, UserRow } from "../../../pipeline/api/types.js";
 
@@ -42,7 +46,10 @@ const authLimiter = createMemoryRateLimiter(
   AUTH_ATTEMPT_LIMITS.maxHits,
   AUTH_ATTEMPT_LIMITS.windowMs,
 );
-const researchLimiter = createMemoryRateLimiter(80, 60 * 60 * 1000);
+const researchLimiter = createMemoryRateLimiter(
+  RESEARCH_LIMITS.maxHits,
+  RESEARCH_LIMITS.windowMs,
+);
 
 function clientKey(request: Request): string {
   return request.headers.get("cf-connecting-ip") ?? "anonymous";
@@ -404,11 +411,21 @@ export default {
   }
 
   if (url.pathname === "/api/research" && request.method === "POST") {
-    const limit = researchLimiter.allow(`research:${clientKey(request)}`);
+    const researchUser = await resolveAuthUser(request, env);
+    const access = assertResearchAccess(request, allowed, researchUser);
+    if (!access.ok) {
+      const extra =
+        access.retryAfterSec !== undefined
+          ? { "retry-after": String(access.retryAfterSec) }
+          : undefined;
+      return respond({ error: access.error, retryAfterSec: access.retryAfterSec }, access.status, extra);
+    }
+    const limit = researchLimiter.allow(`research:${access.user.id}`);
     if (!limit.allowed) {
       return respond(
         { error: "Too many research requests. Try again later.", retryAfterSec: limit.retryAfterSec },
         429,
+        { "retry-after": String(limit.retryAfterSec ?? 60) },
       );
     }
     let body: { text?: string; topicTitle?: string };

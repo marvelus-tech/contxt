@@ -45,6 +45,7 @@ run("scripts/publish-app-assets.mjs");
 run("scripts/publish-record-assets.mjs");
 run("scripts/publish-sessions-hub.mjs");
 run("scripts/publish-site-extras.mjs");
+run("scripts/publish-demo-deck.mjs");
 
 run("scripts/bake-session.mjs", [
   "--slug",

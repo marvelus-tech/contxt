@@ -13,6 +13,25 @@ export interface LiveResearchEnv {
   GOOGLE_FACT_CHECK_API_KEY?: string;
 }
 
+/** Wall clock for paid providers before Wikipedia fallback on the Worker. */
+export const LIVE_RESEARCH_COMPOSITE_BUDGET_MS = 6_000;
+
+async function withBudget<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("research timeout")), ms);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function liveClaim(text: string, topicTitle: string): { claim: Claim; topic: Topic } {
   const trimmed = text.trim();
   const claim: Claim = {
@@ -51,8 +70,11 @@ export async function researchLiveClaim(
         ? { factCheck: new GoogleFactCheckResearcher(googleKey, fetchImpl) }
         : {}),
     });
-    const fromComposite = await composite.research(claim, topic);
-    if (fromComposite.length > 0) return fromComposite;
+    const fromComposite = await withBudget(
+      composite.research(claim, topic),
+      LIVE_RESEARCH_COMPOSITE_BUDGET_MS,
+    );
+    if (fromComposite && fromComposite.length > 0) return fromComposite;
   }
 
   const wiki = new WebResearcher({
