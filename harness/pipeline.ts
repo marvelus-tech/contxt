@@ -271,13 +271,13 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     segments: TranscriptSegment[],
     mediaTimeMs: number,
   ): Promise<void> => {
-    for (const segment of segments) {
-      discourseBuffer.push(segment.text, mediaTimeMs);
-    }
     const claims = await timed("claimExtractor", () =>
       config.extractor.extract(segments, { mediaTimeMs }),
     );
-    for (const claim of claims) await processClaim(claim);
+    for (const claim of claims) {
+      discourseBuffer.push(claim.text, claim.endMs);
+      await processClaim(claim);
+    }
   };
 
   const flushExtractor = async (mediaTimeMs: number): Promise<void> => {

@@ -43,6 +43,8 @@ test("app routes reference api-config and insight workspace", async () => {
   assert.match(sessionView, /createInsightWorkspace/);
   assert.match(sessionView, /\/api\/sessions\//);
   const sessionsJs = await readApp("web/app/sessions.js");
+  assert.match(sessionsJs, /formatUpdatedAt/);
+  assert.match(sessionsJs, /Intl\.DateTimeFormat/);
   assert.doesNotMatch(sessionsJs, /publish-request/);
   assert.doesNotMatch(sessionsJs, /Request public listing/);
   assert.match(sessionsJs, /index\.html\?return=/);

@@ -924,6 +924,9 @@ export function createInsightWorkspace(refs, options = {}) {
       if (live) showDeckEmpty();
       else renderInsightHero(null);
       updateCarouselChrome();
+    } else if (!live) {
+      selectPage(pageOrder[0] ?? pages[0]?.id, false);
+      updateCarouselChrome();
     } else if (live) {
       syncDeckClasses();
     }

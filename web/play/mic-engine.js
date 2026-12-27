@@ -1347,14 +1347,14 @@ function createPipelineSession(config) {
     );
   };
   const processSegments = async (segments, mediaTimeMs) => {
-    for (const segment of segments) {
-      discourseBuffer.push(segment.text, mediaTimeMs);
-    }
     const claims = await timed(
       "claimExtractor",
       () => config.extractor.extract(segments, { mediaTimeMs })
     );
-    for (const claim of claims) await processClaim(claim);
+    for (const claim of claims) {
+      discourseBuffer.push(claim.text, claim.endMs);
+      await processClaim(claim);
+    }
   };
   const flushExtractor = async (mediaTimeMs) => {
     const remaining = await timed(
@@ -1703,6 +1703,9 @@ function floatToInt16(sample) {
   const clamped = Math.max(-1, Math.min(1, sample));
   return clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
 }
+function bindFetch(fetchLike = globalThis.fetch.bind(globalThis)) {
+  return (input, init) => fetchLike(input, init);
+}
 
 // pipeline/wikipedia.ts
 function stripHtml(value) {
@@ -1739,7 +1742,7 @@ var WikipediaSearchProvider = class {
 };
 
 // web/mic/browser.ts
-function createMicrophonePipeline(fetchImpl = fetch, options = {}) {
+function createMicrophonePipeline(fetchImpl = bindFetch(), options = {}) {
   const stats = {
     requests: 0,
     cacheHits: 0,
@@ -1787,6 +1790,7 @@ function createMicrophonePipeline(fetchImpl = fetch, options = {}) {
   return { session, stats, researcherId: "hybrid-live" };
 }
 export {
+  bindFetch,
   browserListenProtocols,
   createMicrophonePipeline,
   deepgramBrowserListenUrl,

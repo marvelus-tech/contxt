@@ -1,6 +1,7 @@
 import { createPipelineSession } from "../../harness/pipeline.js";
 import { HybridLiveResearcher } from "../../pipeline/api/hybrid-researcher.js";
 import {
+  bindFetch,
   browserListenProtocols,
   deepgramBrowserListenUrl,
   describeMicFailure,
@@ -19,6 +20,7 @@ import {
 import { WikipediaSearchProvider } from "../../pipeline/wikipedia.js";
 
 export {
+  bindFetch,
   browserListenProtocols,
   deepgramBrowserListenUrl,
   describeMicFailure,
@@ -39,7 +41,7 @@ export interface MicrophonePipelineOptions {
  * Default path: Wikipedia in the browser. With researchApiBase, the API tries Tavily and Fact Check first.
  */
 export function createMicrophonePipeline(
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = bindFetch(),
   options: MicrophonePipelineOptions = {},
 ) {
   const stats = {

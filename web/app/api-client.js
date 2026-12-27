@@ -2,12 +2,15 @@
  * Browser helper for contxt-api (bearer session + JSON).
  */
 
+import { friendlyApiError } from "../api-friendly.js";
 import {
   bootstrapSessionFromUrl,
   clearStoredSessionToken,
   getStoredSessionToken,
   watchSessionRevocation,
 } from "./api-session.js";
+
+const nativeFetch = globalThis.fetch.bind(globalThis);
 
 export async function loadApiConfig() {
   try {
@@ -49,11 +52,16 @@ async function apiFetchUncached(base, path, init = {}) {
   if (token && !headers.has("authorization")) {
     headers.set("authorization", `Bearer ${token}`);
   }
-  const res = await fetch(url, {
-    ...init,
-    headers,
-    credentials: "omit",
-  });
+  let res;
+  try {
+    res = await nativeFetch(url, {
+      ...init,
+      headers,
+      credentials: "omit",
+    });
+  } catch (err) {
+    throw new Error(friendlyApiError(err));
+  }
   const text = await res.text();
   let data;
   try {
@@ -62,8 +70,8 @@ async function apiFetchUncached(base, path, init = {}) {
     data = { raw: text };
   }
   if (!res.ok) {
-    const msg = data?.error ?? `Request failed (${res.status})`;
-    throw new Error(msg);
+    const msg = data?.error ?? friendlyApiError(null, res.status);
+    throw new Error(typeof msg === "string" ? msg : friendlyApiError(null, res.status));
   }
   return data;
 }
@@ -102,15 +110,14 @@ export function createAuthenticatedFetch(apiBase) {
   const base = String(apiBase ?? "").trim();
   return async (input, init) => {
     if (!base) {
-      return input instanceof Request ? fetch(input, init) : fetch(input, init);
+      return input instanceof Request ? nativeFetch(input, init) : nativeFetch(input, init);
     }
     await ensureBootstrap(base);
 
     const token = getStoredSessionToken(base);
 
     if (input instanceof Request) {
-      const merged =
-        init !== undefined ? new Request(input, init) : input;
+      const merged = init !== undefined ? new Request(input, init) : input;
       const headers = new Headers(merged.headers);
       if (
         token &&
@@ -120,7 +127,14 @@ export function createAuthenticatedFetch(apiBase) {
         headers.set("authorization", `Bearer ${token}`);
       }
       const req = new Request(merged, { headers });
-      return fetch(req, { credentials: "omit" });
+      try {
+        return await nativeFetch(req, { credentials: "omit" });
+      } catch (err) {
+        if (isCntxtApiRequestUrl(base, merged.url)) {
+          throw new Error(friendlyApiError(err));
+        }
+        throw err;
+      }
     }
 
     let url = typeof input === "string" ? input : input.href;
@@ -135,7 +149,14 @@ export function createAuthenticatedFetch(apiBase) {
     ) {
       headers.set("authorization", `Bearer ${token}`);
     }
-    return fetch(url, { ...init, headers, credentials: "omit" });
+    try {
+      return await nativeFetch(url, { ...init, headers, credentials: "omit" });
+    } catch (err) {
+      if (isCntxtApiRequestUrl(base, url)) {
+        throw new Error(friendlyApiError(err));
+      }
+      throw err;
+    }
   };
 }
 
