@@ -1,6 +1,6 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
 
-export async function saveSnapshotToAccount(snapshot, title) {
+export async function saveSnapshotToAccount(snapshot, title, transcript = []) {
   const config = await loadApiConfig();
   const apiBase = config.apiBaseUrl?.trim() ?? "";
   if (!apiBase) {
@@ -21,6 +21,7 @@ export async function saveSnapshotToAccount(snapshot, title) {
       title,
       pages: snapshot.pages,
       timeline: snapshot.timeline,
+      ...(transcript.length ? { transcript } : {}),
       meta: {
         pagesCreated: snapshot.pagesCreated,
         pagesUpdated: snapshot.pagesUpdated,

@@ -1,10 +1,10 @@
 import { matchTokens } from "./claims.js";
 import { extractEntityPhrases } from "./entities.js";
-import { filterRelevantHits } from "./relevance.js";
+import { filterRelevantHits, pickRelevantHits } from "./relevance.js";
 import { isCitedFact } from "./stages.js";
 import type { Claim, Fact, Researcher, ResearchContext, Topic } from "./types.js";
 
-export { filterRelevantHits, scoreHitRelevance } from "./relevance.js";
+export { filterRelevantHits, pickRelevantHits, scoreHitRelevance } from "./relevance.js";
 
 export type { ResearcherStatus } from "./types.js";
 
@@ -57,8 +57,26 @@ export const RESEARCH_QUERY_STOP = new Set([
   "miniature",
 ]);
 
+/** Full digit expansion (e.g. 300 billion → 300000000000) breaks Wikipedia search and relevance. */
+function isMegaDigitToken(token: string): boolean {
+  return /^\d{7,}$/.test(token);
+}
+
+function scaleWordsFromText(text: string): string[] {
+  const lower = text.toLowerCase();
+  return (["trillion", "billion", "million", "thousand"] as const).filter((scale) =>
+    lower.includes(scale),
+  );
+}
+
 export function researchTokensFromText(text: string): string[] {
-  return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
+  const tokens = matchTokens(text).filter(
+    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken(token),
+  );
+  for (const scale of scaleWordsFromText(text)) {
+    if (!tokens.includes(scale)) tokens.push(scale);
+  }
+  return tokens;
 }
 
 function stripCuriosityPrefix(text: string): string {
@@ -252,7 +270,7 @@ export class WebResearcher implements Researcher {
     }
     try {
       const hits = await this.options.provider.search(query, maxFacts * 2);
-      const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
+      const relevant = pickRelevantHits(hits, claim.text, context?.discourse);
       const factCap =
         this.options.provider.id === "wikipedia"
           ? Math.min(maxFacts, 1)

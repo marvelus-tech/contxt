@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Presentation deck</title>
+  <meta name="description" content="CNTXT presentation deck for the public 1992 session demo.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/1992-debate/deck.html">
+  <meta name="theme-color" content="#f7f4ee">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+</head>
+<body>
+  <p>Opening the <a id="deck-link" href="../sessions/1992-debate/deck.html">1992 demo deck</a>…</p>
+  <script>
+    const target = new URL("../sessions/1992-debate/deck.html", location.href);
+    if (location.hash) target.hash = location.hash;
+    const link = document.getElementById("deck-link");
+    if (link) link.href = target.pathname + target.search + target.hash;
+    location.replace(target.href);
+  </script>
+</body>
+</html>

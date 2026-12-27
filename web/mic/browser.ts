@@ -1,4 +1,5 @@
 import { createPipelineSession } from "../../harness/pipeline.js";
+import { HybridLiveResearcher } from "../../pipeline/api/hybrid-researcher.js";
 import {
   browserListenProtocols,
   deepgramBrowserListenUrl,
@@ -28,22 +29,38 @@ export {
   readDeepgramListenEvent,
 };
 
+export interface MicrophonePipelineOptions {
+  /** When set, claims are researched via POST /api/research first (keys stay on the Worker). */
+  researchApiBase?: string;
+}
+
 /**
  * Same claim, topic, research and page stages as replay and live.
- * Citations come from Wikipedia in the browser, so no search key ships in the page.
+ * Default path: Wikipedia in the browser. With researchApiBase, the API tries Tavily and Fact Check first.
  */
-export function createMicrophonePipeline(fetchImpl: typeof fetch = fetch) {
+export function createMicrophonePipeline(
+  fetchImpl: typeof fetch = fetch,
+  options: MicrophonePipelineOptions = {},
+) {
   const stats = {
     requests: 0,
     cacheHits: 0,
     claimsResearched: 0,
     claimsSkippedNonCheckable: 0,
   };
-  const researcher = new WebResearcher({
+  const wikipedia = new WebResearcher({
     provider: new WikipediaSearchProvider(fetchImpl),
     maxFacts: 1,
     stats,
   });
+  const researcher = new HybridLiveResearcher(
+    wikipedia,
+    options.researchApiBase,
+    fetchImpl,
+    () => {
+      stats.requests += 1;
+    },
+  );
   const session = createPipelineSession({
     runId: "microphone",
     runDir: "memory",
@@ -60,12 +77,14 @@ export function createMicrophonePipeline(fetchImpl: typeof fetch = fetch) {
         return { status: "ok" as const };
       },
       stats: () => stats,
-      flush: () => researcher.flushCache(),
+      flush: async () => {
+        await wikipedia.flushCache();
+      },
     },
     extractor: new HeuristicClaimExtractor(),
     grouper: new HeuristicTopicGrouper(),
     researcher,
     pageBuilder: new HtmlPageBuilder(),
   });
-  return { session, stats, researcherId: "wikipedia" as const };
+  return { session, stats, researcherId: "hybrid-live" as const };
 }

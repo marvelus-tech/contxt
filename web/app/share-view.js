@@ -1,5 +1,6 @@
 import { loadApiConfig } from "./api-client.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
+import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
 const token = new URLSearchParams(location.search).get("t")?.trim();
 const loadStatus = document.getElementById("load-status");
@@ -43,18 +44,25 @@ if (!token) {
         { mode: "readonly" },
       );
 
+      const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
+
       workspace.revealWorkspace();
       workspace.applySnapshot({
-        pages: data.snapshot?.pages ?? [],
-        timeline: data.snapshot?.timeline ?? [],
+        pages: normalized.pages,
+        timeline: normalized.timeline,
         pagesCreated: data.snapshot?.meta?.pagesCreated,
         pagesUpdated: data.snapshot?.meta?.pagesUpdated,
         researchRequests: data.snapshot?.meta?.researchRequests,
       });
 
-      if (btnPresent && (data.snapshot?.pages?.length ?? 0) > 0) {
+      if (btnPresent && normalized.pages.length > 0) {
         btnPresent.hidden = false;
         btnPresent.href = `present.html?t=${encodeURIComponent(token)}&shared=1`;
+      }
+
+      const meta = document.getElementById("session-meta");
+      if (meta && normalized.transcriptOnly) {
+        meta.textContent = `Shared transcript · ${normalized.lineCount} line${normalized.lineCount === 1 ? "" : "s"}`;
       }
 
       loadStatus.hidden = true;

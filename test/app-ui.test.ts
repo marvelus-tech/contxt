@@ -130,3 +130,10 @@ test("sessions hub footer sign-in hides when signed in", async () => {
   const hub = await readApp("web/sessions/index.html");
   assert.match(hub, /data-hide-when-signed-in><a href="\.\.\/app\/">Sign in<\/a>/);
 });
+
+test("my sessions header uses account chip and hides Sign in when signed in", async () => {
+  const html = await readApp("web/app/sessions.html");
+  assert.match(html, /id="account-chip"/);
+  assert.match(html, /data-hide-when-signed-in><a class="cntxt-link" href="index\.html">Sign in<\/a>/);
+  assert.match(html, /mountAccountChip/);
+});

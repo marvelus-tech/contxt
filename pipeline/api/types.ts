@@ -55,4 +55,6 @@ export interface ApiEnv {
   MAGIC_LINK_TTL_MINUTES?: string;
   SESSION_TTL_DAYS?: string;
   SNAPSHOT_MAX_BYTES?: string;
+  TAVILY_API_KEY?: string;
+  GOOGLE_FACT_CHECK_API_KEY?: string;
 }

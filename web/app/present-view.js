@@ -1,4 +1,5 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
+import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
 function escapeHtml(text) {
   return String(text)
@@ -42,13 +43,19 @@ async function loadSnapshot() {
     const res = await fetch(`${apiBase.replace(/\/$/, "")}/api/public/share/${encodeURIComponent(token)}`);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? "Could not load share.");
-    return { title: data.session?.title, pages: data.snapshot?.pages ?? [], back: "share.html?t=" + encodeURIComponent(token) };
+    const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
+    return {
+      title: data.session?.title,
+      pages: normalized.pages,
+      back: "share.html?t=" + encodeURIComponent(token),
+    };
   }
   if (!sessionId) throw new Error("Missing session id.");
   const data = await apiFetch(apiBase, `/api/sessions/${sessionId}`);
+  const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
   return {
     title: data.session?.title,
-    pages: data.snapshot?.pages ?? [],
+    pages: normalized.pages,
     back: `session.html?id=${encodeURIComponent(sessionId)}`,
   };
 }

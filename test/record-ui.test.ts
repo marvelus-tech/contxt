@@ -71,6 +71,9 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
 
   const recordHtml = html;
   assert.match(recordHtml, /btn-save-account/);
+  assert.doesNotMatch(recordHtml, /session-actions__legal/);
+  assert.match(recordHtml, /class="mic-status"/);
+  assert.doesNotMatch(recordHtml, /id="mic-status" class="sr-only"/);
   assert.match(recordHtml, /session-outcome-stats/);
   assert.match(recordHtml, /record-coach/);
   assert.match(recordHtml, /app\/sessions\.html/);

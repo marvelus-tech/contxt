@@ -513,8 +513,23 @@ var QUERY_STOP2 = /* @__PURE__ */ new Set([
   "giant",
   "miniature"
 ]);
+function isMegaDigitToken(token) {
+  return /^\d{7,}$/.test(token);
+}
+function scaleWordsFromText(text) {
+  const lower = text.toLowerCase();
+  return ["trillion", "billion", "million", "thousand"].filter(
+    (scale) => lower.includes(scale)
+  );
+}
 function researchTokensFromText(text) {
-  return matchTokens(text).filter((token) => !QUERY_STOP2.has(token));
+  const tokens = matchTokens(text).filter(
+    (token) => !QUERY_STOP2.has(token) && !isMegaDigitToken(token)
+  );
+  for (const scale of scaleWordsFromText(text)) {
+    if (!tokens.includes(scale)) tokens.push(scale);
+  }
+  return tokens;
 }
 function normalizeHaystack(value) {
   return value.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -584,6 +599,21 @@ function filterRelevantHits(hits, claimText, discourse, minScore = 0.2) {
   const entityCount = extractEntityPhrases(claimText).length;
   const threshold = entityCount >= 2 ? Math.max(minScore, 0.35) : minScore;
   return hits.filter((hit) => scoreHitRelevance(hit, claimText, discourse) >= threshold);
+}
+function pickRelevantHits(hits, claimText, discourse) {
+  const strict = filterRelevantHits(hits, claimText, discourse);
+  if (strict.length > 0) return strict;
+  if (hits.length === 0) return [];
+  const multiEntities = extractEntityPhrases(claimText).filter(
+    (phrase) => phrase.split(/\s+/).length >= 2
+  );
+  for (const hit of hits) {
+    const title = hit.title ?? "";
+    if (multiEntities.some((phrase) => phraseInTitle(phrase, title))) {
+      return [hit];
+    }
+  }
+  return [];
 }
 
 // pipeline/stages.ts
@@ -963,7 +993,7 @@ var HtmlPageBuilder = class {
 <main class="cntxt-main deck-main">${sections || '<section class="deck-page page"><h1>No topics yet</h1></section>'}
 <section class="deck-timeline timeline" aria-labelledby="timeline-heading"><h1 id="timeline-heading">Chronological timeline</h1><ol>${markers}</ol></section></main>
 <nav class="deck-nav" aria-label="Slide navigation"><button type="button" id="deck-prev">Previous</button><button type="button" id="deck-next">Next</button></nav>
-<script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function activeIndex(){const probe=window.scrollY+window.innerHeight*0.38;let idx=0,dist=Infinity;pages.forEach((el,i)=>{const d=Math.abs(el.offsetTop-probe);if(d<dist){dist=d;idx=i;}});return idx;}function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;pages[current]?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});}document.getElementById("deck-prev")?.addEventListener("click",()=>move(-1));document.getElementById("deck-next")?.addEventListener("click",()=>move(1));document.addEventListener("keydown",(e)=>{if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();move(1);}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();move(-1);}});window.addEventListener("scroll",()=>{current=activeIndex();},{passive:true});const hash=location.hash.slice(1);if(hash){pages.forEach((el,i)=>{if(el.id===decodeURIComponent(hash))current=i;});pages[current]?.scrollIntoView({behavior:"auto",block:"start"});}<\/script>
+<script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function activeIndex(){const probe=window.scrollY+window.innerHeight*0.38;let idx=0,dist=Infinity;pages.forEach((el,i)=>{const d=Math.abs(el.offsetTop-probe);if(d<dist){dist=d;idx=i;}});return idx;}function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;pages[current]?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});}document.getElementById("deck-prev")?.addEventListener("click",()=>move(-1));document.getElementById("deck-next")?.addEventListener("click",()=>move(1));document.addEventListener("keydown",(e)=>{if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();move(1);}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();move(-1);}});window.addEventListener("scroll",()=>{current=activeIndex();},{passive:true});const rawHash=location.hash.slice(1);if(rawHash){const id=decodeURIComponent(rawHash);const target=document.getElementById(id);if(target&&pages.includes(target)){current=pages.indexOf(target);requestAnimationFrame(()=>target.scrollIntoView({behavior:"auto",block:"start"}));}}<\/script>
 </body></html>`;
   }
 };
@@ -1004,8 +1034,23 @@ var RESEARCH_QUERY_STOP = /* @__PURE__ */ new Set([
   "giant",
   "miniature"
 ]);
+function isMegaDigitToken2(token) {
+  return /^\d{7,}$/.test(token);
+}
+function scaleWordsFromText2(text) {
+  const lower = text.toLowerCase();
+  return ["trillion", "billion", "million", "thousand"].filter(
+    (scale) => lower.includes(scale)
+  );
+}
 function researchTokensFromText2(text) {
-  return matchTokens(text).filter((token) => !RESEARCH_QUERY_STOP.has(token));
+  const tokens = matchTokens(text).filter(
+    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken2(token)
+  );
+  for (const scale of scaleWordsFromText2(text)) {
+    if (!tokens.includes(scale)) tokens.push(scale);
+  }
+  return tokens;
 }
 function stripCuriosityPrefix(text) {
   return text.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "").replace(/\?["')\]]?\s*$/i, "").trim();
@@ -1119,7 +1164,7 @@ var WebResearcher = class {
     }
     try {
       const hits = await this.options.provider.search(query, maxFacts * 2);
-      const relevant = filterRelevantHits(hits, claim.text, context?.discourse);
+      const relevant = pickRelevantHits(hits, claim.text, context?.discourse);
       const factCap = this.options.provider.id === "wikipedia" ? Math.min(maxFacts, 1) : maxFacts;
       facts = hitsToFacts(relevant, factCap).filter(isCitedFact);
     } catch {
@@ -1248,8 +1293,8 @@ function createPipelineSession(config) {
       facts = proposedFacts.filter(isCitedFact);
       factsDroppedForNoSource += proposedFacts.length - facts.length;
     }
-    const liveWebResearch = config.researchHandle.id.startsWith("web:");
-    if (!existingPage && facts.length === 0 && liveWebResearch) {
+    const skipPageWithoutCitations = config.researchHandle.id.startsWith("web:") || config.researchHandle.id === "hybrid-live";
+    if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
         researchSkippedEmptyQuery += 1;
@@ -1456,6 +1501,49 @@ function createPipelineSession(config) {
   };
 }
 
+// pipeline/api/hybrid-researcher.ts
+function apiUrl(base, path) {
+  const root = base.replace(/\/$/, "");
+  return `${root}${path.startsWith("/") ? path : `/${path}`}`;
+}
+var HybridLiveResearcher = class {
+  constructor(wikipedia, apiBase, fetchImpl, trackRequest) {
+    this.wikipedia = wikipedia;
+    this.apiBase = apiBase;
+    this.fetchImpl = fetchImpl;
+    this.trackRequest = trackRequest;
+  }
+  wikipedia;
+  apiBase;
+  fetchImpl;
+  trackRequest;
+  id = "hybrid-live";
+  async research(claim, topic, context) {
+    const base = this.apiBase?.trim();
+    if (base && claim.checkable !== false) {
+      try {
+        this.trackRequest?.();
+        const response = await this.fetchImpl(apiUrl(base, "/api/research"), {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            text: claim.text,
+            topicTitle: topic.title
+          })
+        });
+        if (response.ok) {
+          const body = await response.json();
+          const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl) : [];
+          if (facts.length > 0) return facts;
+        }
+      } catch {
+      }
+    }
+    return this.wikipedia.research(claim, topic, context);
+  }
+};
+
 // pipeline/words.ts
 var SENTENCE_END = /[.?!]["'”’)\]]?$/;
 var ABBREVIATION = /^(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs|etc|U\.S|D\.C)\.$/i;
@@ -1651,18 +1739,26 @@ var WikipediaSearchProvider = class {
 };
 
 // web/mic/browser.ts
-function createMicrophonePipeline(fetchImpl = fetch) {
+function createMicrophonePipeline(fetchImpl = fetch, options = {}) {
   const stats = {
     requests: 0,
     cacheHits: 0,
     claimsResearched: 0,
     claimsSkippedNonCheckable: 0
   };
-  const researcher = new WebResearcher({
+  const wikipedia = new WebResearcher({
     provider: new WikipediaSearchProvider(fetchImpl),
     maxFacts: 1,
     stats
   });
+  const researcher = new HybridLiveResearcher(
+    wikipedia,
+    options.researchApiBase,
+    fetchImpl,
+    () => {
+      stats.requests += 1;
+    }
+  );
   const session = createPipelineSession({
     runId: "microphone",
     runDir: "memory",
@@ -1679,14 +1775,16 @@ function createMicrophonePipeline(fetchImpl = fetch) {
         return { status: "ok" };
       },
       stats: () => stats,
-      flush: () => researcher.flushCache()
+      flush: async () => {
+        await wikipedia.flushCache();
+      }
     },
     extractor: new HeuristicClaimExtractor(),
     grouper: new HeuristicTopicGrouper(),
     researcher,
     pageBuilder: new HtmlPageBuilder()
   });
-  return { session, stats, researcherId: "wikipedia" };
+  return { session, stats, researcherId: "hybrid-live" };
 }
 export {
   browserListenProtocols,

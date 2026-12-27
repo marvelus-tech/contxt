@@ -14,8 +14,25 @@ import {
   assertSessionOwned,
   canReadSnapshot,
 } from "../pipeline/api/session-policy.js";
+import { assertResearchAccess } from "../pipeline/api/research-access.js";
 import { slugifyTitle, uniqueSlug } from "../pipeline/api/slug.js";
 import type { SessionRow } from "../pipeline/api/types.js";
+
+test("POST /api/research policy matches session gate (401 without cookie)", () => {
+  const allowed = allowedOrigins("");
+  const req = new Request("https://api.example.com/api/research", {
+    method: "POST",
+    headers: {
+      origin: "https://marvelus-tech.github.io",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ text: "A long enough claim for research." }),
+  });
+  const denied = assertResearchAccess(req, allowed, null);
+  assert.equal(denied.ok, false);
+  if (denied.ok) throw new Error("expected 401");
+  assert.equal(denied.status, 401);
+});
 
 test("CORS allows GitHub Pages origin", () => {
   const allowed = allowedOrigins("");

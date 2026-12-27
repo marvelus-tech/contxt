@@ -1051,8 +1051,25 @@
   font-weight: 500;
 }
 
+.mic-status {
+  flex: 1 1 100%;
+  font-size: 0.86rem;
+  color: var(--muted);
+  margin: 0;
+  min-height: 0;
+}
+
+.mic-status--visible {
+  padding: 0.35rem 0;
+}
+
 .mic-status.is-bad {
   color: #8b2e2e;
+  font-weight: 650;
+  padding: 0.55rem 0.75rem;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--record) 32%, var(--line));
+  background: color-mix(in srgb, var(--paper) 94%, white);
 }
 
 .partial-line {
@@ -1095,12 +1112,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
-  margin: 1.25rem 0 0;
+  margin: 1.25rem 0 2rem;
   padding: 1rem 1rem 1.05rem;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: color-mix(in srgb, var(--card) 88%, var(--paper));
   max-width: var(--cntxt-content-max);
+  position: relative;
+  z-index: 2;
 }
 
 .record-coach {

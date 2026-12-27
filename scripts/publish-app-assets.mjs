@@ -31,6 +31,7 @@ const appFiles = [
   "share-view.js",
   "present.html",
   "present-view.js",
+  "snapshot-normalize.js",
   "api-client.js",
   "api-config.json",
   "api-config.example.json",

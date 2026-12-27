@@ -17,10 +17,11 @@
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">CNTXT</a>
+      <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
       <nav aria-label="Account">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="index.html">Sign in</a></li>
+          <li data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></li>
         </ul>
       </nav>
     </div>
@@ -64,5 +65,12 @@
   </footer>
   <script type="module" src="../footer.js"></script>
   <script type="module" src="sessions.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./api-config.json",
+      signInPath: "index.html",
+    });
+  </script>
 </body>
 </html>

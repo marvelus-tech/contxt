@@ -39,6 +39,7 @@ html {
   color-scheme: light;
   scroll-behavior: smooth;
   scroll-padding-top: var(--cntxt-top-h);
+  overflow-x: clip;
 }
 
 body {
@@ -48,6 +49,7 @@ body {
   color: var(--ink);
   line-height: 1.5;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 a {
@@ -115,13 +117,21 @@ details:focus-visible {
 
 .cntxt-top__inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1rem;
+  gap: 0.5rem 0.75rem;
   max-width: var(--cntxt-content-max);
   margin: 0 auto;
   padding: 0.75rem var(--cntxt-gutter);
   min-height: var(--cntxt-top-h);
+}
+
+.cntxt-top__inner > nav {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .cntxt-brand {
@@ -135,15 +145,14 @@ details:focus-visible {
 
 .cntxt-top__nav {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.85rem;
+  justify-content: flex-end;
+  gap: 0.35rem 0.65rem;
   list-style: none;
   margin: 0;
   padding: 0;
   max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .cntxt-top__nav li {
@@ -343,11 +352,35 @@ details:focus-visible {
   color: var(--ink);
 }
 
+@media (max-width: 520px) {
+  .cntxt-top__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand nav"
+      "chip chip";
+    align-items: center;
+  }
+  .cntxt-brand {
+    grid-area: brand;
+  }
+  .cntxt-top__inner > nav {
+    grid-area: nav;
+    justify-self: end;
+  }
+  .account-chip {
+    grid-area: chip;
+    margin-left: 0;
+    max-width: 100%;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 480px) {
   .account-chip {
     flex-wrap: nowrap;
     gap: 0.25rem;
-    max-width: min(15rem, 52vw);
     font-size: 0.65rem;
   }
   .account-chip__prefix {

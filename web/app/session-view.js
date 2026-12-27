@@ -1,5 +1,6 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
+import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 
 const params = new URLSearchParams(location.search);
 const sessionId = params.get("id")?.trim();
@@ -22,16 +23,22 @@ if (!sessionId) {
       document.getElementById("session-title").textContent = title;
       document.title = `CNTXT | ${title}`;
 
+      const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
+      const citedCount = normalized.pages.filter((p) => (p.facts?.length ?? 0) > 0).length;
+
       const navPresent = document.getElementById("nav-present");
-      if (navPresent && (data.snapshot?.pages?.length ?? 0) > 0) {
+      if (navPresent && normalized.pages.length > 0) {
         navPresent.hidden = false;
         navPresent.href = `present.html?id=${encodeURIComponent(sessionId)}`;
       }
 
       const meta = document.getElementById("session-meta");
       if (meta) {
-        const facts = (data.snapshot?.pages ?? []).filter((p) => (p.facts?.length ?? 0) > 0).length;
-        meta.textContent = `Read-only · ${facts} insight${facts === 1 ? "" : "s"} · your account`;
+        if (normalized.transcriptOnly) {
+          meta.textContent = `Transcript · ${normalized.lineCount} line${normalized.lineCount === 1 ? "" : "s"} · your account`;
+        } else {
+          meta.textContent = `Read-only · ${citedCount} insight${citedCount === 1 ? "" : "s"} · your account`;
+        }
       }
 
       const workspace = createInsightWorkspace(
@@ -55,8 +62,8 @@ if (!sessionId) {
 
       workspace.revealWorkspace();
       workspace.applySnapshot({
-        pages: data.snapshot?.pages ?? [],
-        timeline: data.snapshot?.timeline ?? [],
+        pages: normalized.pages,
+        timeline: normalized.timeline,
         pagesCreated: data.snapshot?.meta?.pagesCreated,
         pagesUpdated: data.snapshot?.meta?.pagesUpdated,
         researchRequests: data.snapshot?.meta?.researchRequests,
