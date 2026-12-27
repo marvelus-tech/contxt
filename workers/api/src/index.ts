@@ -5,6 +5,15 @@ import {
   withCors,
 } from "../../../pipeline/api/cors.js";
 import {
+  appendExchangeToPagesUrl,
+  AUTH_EXCHANGE_TTL_SEC,
+  createAuthExchangeRawCode,
+  hashAuthExchangeCode,
+  insertAuthExchangeCode,
+  isExpiredIsoTimestamp,
+  parseBearerSessionToken,
+} from "../../../pipeline/api/auth-exchange.js";
+import {
   clearSessionCookieHeader,
   parseCookieHeader,
   sessionCookieHeader,
@@ -89,7 +98,7 @@ async function getUser(db: D1Database, userId: string): Promise<UserRow | null> 
 async function createServerSession(
   env: ApiEnv,
   userId: string,
-): Promise<{ sid: string; cookie: string }> {
+): Promise<{ sid: string; cookie: string; sessionToken: string }> {
   const sid = newId("ssn");
   const ttl = sessionTtlSec(env);
   const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
@@ -103,7 +112,20 @@ async function createServerSession(
     env.SESSION_SECRET!,
   );
   const cookie = sessionCookieHeader(token, ttl, true);
-  return { sid, cookie };
+  return { sid, cookie, sessionToken: token };
+}
+
+function sessionPayloadFromRequest(
+  request: Request,
+  secret: string,
+): ReturnType<typeof verifySessionCookie> {
+  const bearer = parseBearerSessionToken(request.headers.get("authorization"));
+  if (bearer) {
+    const fromBearer = verifySessionCookie(bearer, secret);
+    if (fromBearer) return fromBearer;
+  }
+  const raw = parseCookieHeader(request.headers.get("cookie"), "cntxt_session");
+  return verifySessionCookie(raw, secret);
 }
 
 async function resolveAuthUser(
@@ -112,16 +134,40 @@ async function resolveAuthUser(
 ): Promise<UserRow | null> {
   const secret = env.SESSION_SECRET;
   if (!secret) return null;
-  const raw = parseCookieHeader(request.headers.get("cookie"), "cntxt_session");
-  const payload = verifySessionCookie(raw, secret);
+  const payload = sessionPayloadFromRequest(request, secret);
   if (!payload) return null;
   const row = await env.DB.prepare(
-    "SELECT id FROM server_sessions WHERE id = ? AND user_id = ? AND expires_at > datetime('now')",
+    "SELECT id, expires_at FROM server_sessions WHERE id = ? AND user_id = ?",
   )
     .bind(payload.sid, payload.uid)
-    .first<{ id: string }>();
-  if (!row) return null;
+    .first<{ id: string; expires_at: string }>();
+  if (!row || isExpiredIsoTimestamp(row.expires_at)) return null;
   return getUser(env.DB, payload.uid);
+}
+
+async function redirectAfterSignIn(
+  env: ApiEnv,
+  request: Request,
+  userId: string,
+  returnTo: string,
+): Promise<Response> {
+  const { sid, cookie } = await createServerSession(env, userId);
+  const rawExchange = createAuthExchangeRawCode();
+  await insertAuthExchangeCode(env.DB, sid, rawExchange, AUTH_EXCHANGE_TTL_SEC);
+  const pagesDest = pagesReturnUrl(
+    pickAllowedOrigin(request, allowedOrigins(env.API_ALLOWED_ORIGINS)),
+    returnTo,
+  );
+  const dest = appendExchangeToPagesUrl(pagesDest, rawExchange);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: dest,
+      "set-cookie": cookie,
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });
 }
 
 async function listUserSessions(db: D1Database, userId: string): Promise<SessionRow[]> {
@@ -186,7 +232,7 @@ export default {
         ...Object.fromEntries(
           Object.entries({
             "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
-            "access-control-allow-headers": "content-type",
+            "access-control-allow-headers": "content-type, authorization",
             "access-control-max-age": "86400",
             ...(origin
               ? {
@@ -216,7 +262,7 @@ export default {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.SESSION_SECRET) {
       return respond({ error: "Google sign-in is not configured." }, 503);
     }
-    const returnTo = url.searchParams.get("return") ?? "/cntxt/app/";
+    const returnTo = sanitizeReturnPath(url.searchParams.get("return"), "/cntxt/app/");
     const state = Buffer.from(
       JSON.stringify({ returnTo, nonce: newId("st") }),
     ).toString("base64url");
@@ -243,7 +289,7 @@ export default {
       const state = JSON.parse(Buffer.from(stateRaw, "base64url").toString("utf8")) as {
         returnTo?: string;
       };
-      if (state.returnTo?.startsWith("/")) returnTo = state.returnTo;
+      returnTo = sanitizeReturnPath(state.returnTo, "/cntxt/app/");
     } catch {
       // keep default
     }
@@ -276,15 +322,7 @@ export default {
           .run();
       }
       if (!user) return respond({ error: "Could not create account." }, 500);
-      const { cookie } = await createServerSession(env, user.id);
-      const dest = pagesReturnUrl(origin, returnTo);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: dest,
-          "set-cookie": cookie,
-        },
-      });
+      return redirectAfterSignIn(env, request, user.id, returnTo);
     } catch (err) {
       console.error(JSON.stringify({ message: "google callback error", err: String(err) }));
       return respond({ error: "Google sign-in failed." }, 502);
@@ -381,22 +419,75 @@ export default {
     )
       .bind(userId, tokenHash)
       .run();
-    const { cookie } = await createServerSession(env, userId!);
-    const dest = pagesReturnUrl(origin, returnTo);
-    return new Response(null, {
-      status: 302,
-      headers: { location: dest, "set-cookie": cookie },
-    });
+    return redirectAfterSignIn(env, request, userId!, returnTo);
+  }
+
+  if (url.pathname === "/auth/session/exchange" && request.method === "POST") {
+    if (!env.SESSION_SECRET) {
+      return respond({ error: "Sign-in is not configured." }, 503);
+    }
+    const limit = authLimiter.allow(`exchange:${clientKey(request)}`);
+    if (!limit.allowed) {
+      return respond({ error: "Too many attempts. Try again later." }, 429);
+    }
+    let body: { code?: string };
+    try {
+      body = (await request.json()) as { code?: string };
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+    const rawCode = typeof body.code === "string" ? body.code.trim() : "";
+    if (!rawCode) return respond({ error: "Invalid or expired code." }, 400);
+    const codeHash = hashAuthExchangeCode(rawCode);
+    const pending = await env.DB.prepare(
+      `SELECT session_id, expires_at, used_at FROM auth_exchange_codes WHERE code_hash = ?`,
+    )
+      .bind(codeHash)
+      .first<{
+        session_id: string;
+        expires_at: string;
+        used_at: string | null;
+      }>();
+    if (!pending || pending.used_at || isExpiredIsoTimestamp(pending.expires_at)) {
+      return respond({ error: "Invalid or expired code." }, 400);
+    }
+    const claim = await env.DB.prepare(
+      `UPDATE auth_exchange_codes SET used_at = datetime('now') WHERE code_hash = ? AND used_at IS NULL`,
+    )
+      .bind(codeHash)
+      .run();
+    const claimed =
+      typeof (claim as { meta?: { changes?: number } }).meta?.changes === "number"
+        ? (claim as { meta: { changes: number } }).meta.changes
+        : 0;
+    if (claimed !== 1) {
+      return respond({ error: "Invalid or expired code." }, 400);
+    }
+    const sessionRow = await env.DB.prepare(
+      `SELECT user_id, expires_at FROM server_sessions WHERE id = ?`,
+    )
+      .bind(pending.session_id)
+      .first<{ user_id: string; expires_at: string }>();
+    if (!sessionRow || isExpiredIsoTimestamp(sessionRow.expires_at)) {
+      return respond({ error: "Invalid or expired code." }, 400);
+    }
+    const ttl = sessionTtlSec(env);
+    const sessionToken = signSessionPayload(
+      {
+        sid: pending.session_id,
+        uid: sessionRow.user_id,
+        exp: Math.floor(Date.now() / 1000) + ttl,
+      },
+      env.SESSION_SECRET,
+    );
+    return respond({ ok: true, sessionToken }, 200);
   }
 
   if (url.pathname === "/auth/logout" && request.method === "POST") {
-    const user = await resolveAuthUser(request, env);
-    if (user) {
-      const raw = parseCookieHeader(request.headers.get("cookie"), "cntxt_session");
-      const payload = verifySessionCookie(raw, env.SESSION_SECRET ?? "");
-      if (payload?.sid) {
-        await env.DB.prepare("DELETE FROM server_sessions WHERE id = ?").bind(payload.sid).run();
-      }
+    const secret = env.SESSION_SECRET ?? "";
+    const payload = secret ? sessionPayloadFromRequest(request, secret) : null;
+    if (payload?.sid) {
+      await env.DB.prepare("DELETE FROM server_sessions WHERE id = ?").bind(payload.sid).run();
     }
     return respond({ ok: true }, 200, { "set-cookie": clearSessionCookieHeader(true) });
   }

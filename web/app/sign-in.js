@@ -1,4 +1,5 @@
 import { apiFetch, googleStartUrl, loadApiConfig } from "./api-client.js";
+import { runAuthHandoff } from "./api-session.js";
 
 const statusEl = document.getElementById("status");
 const btnGoogle = document.getElementById("btn-google");
@@ -27,6 +28,8 @@ function resolveReturnPath() {
 }
 
 const returnPath = resolveReturnPath();
+
+await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
 
 const config = await loadApiConfig();
 const apiBase = config.apiBaseUrl?.trim() ?? "";

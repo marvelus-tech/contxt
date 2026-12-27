@@ -10,15 +10,8 @@
     "logs": { "enabled": true, "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
   },
-  // Replace database_id after: wrangler d1 create contxt-api
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "contxt-api",
-      "database_id": "00000000-0000-0000-0000-000000000001",
-      "migrations_dir": "migrations"
-    }
-  ],
+  // D1 binding: copy wrangler.d1.jsonc.example → wrangler.d1.jsonc (gitignored) with the real database_id.
+  // Deploy with: node ../../scripts/guard-api-deploy.mjs && npx wrangler deploy -c wrangler.jsonc -c wrangler.d1.jsonc
   // Create bucket: wrangler r2 bucket create contxt-snapshots
   "r2_buckets": [
     {

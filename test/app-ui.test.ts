@@ -13,6 +13,7 @@ const APP_FILES = [
   "web/app/sessions.js",
   "web/app/session-view.js",
   "web/app/api-client.js",
+  "web/app/api-session.js",
   "web/app/api-config.json",
 ];
 
@@ -60,6 +61,19 @@ test("sign-in honors return and next query params", async () => {
   assert.match(signIn, /return: returnPath/);
 });
 
+test("api client uses bearer session storage for cross-site API", async () => {
+  const client = await readApp("web/app/api-client.js");
+  assert.match(client, /credentials: "omit"/);
+  assert.match(client, /createAuthenticatedFetch/);
+  assert.match(client, /isCntxtApiRequestUrl/);
+  assert.match(client, /authorization.*Bearer/);
+  assert.match(client, /bootstrapSessionFromUrl/);
+  const session = await readApp("web/app/api-session.js");
+  assert.match(session, /cntxt_exchange/);
+  assert.match(session, /localStorage/);
+  assert.match(session, /globalThis\.__cntxtAuthHandoff/);
+});
+
 test("auth gate redirects unauthenticated users via sign-in return", async () => {
   const gate = await readApp("web/auth-gate.js");
   assert.match(gate, /ensureSignedIn/);
@@ -81,6 +95,7 @@ test("gated surfaces preserve query string in return path", async () => {
 test("account chip signs out via API", async () => {
   const chip = await readApp("web/account-chip.js");
   assert.match(chip, /\/auth\/logout/);
+  assert.match(chip, /clearStoredSessionToken/);
   assert.match(chip, /\/api\/me/);
   assert.match(chip, /return true/);
 });

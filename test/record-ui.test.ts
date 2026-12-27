@@ -57,6 +57,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /help\/saving-sessions\.html/);
 
   const recordJs = await readRecord("web/record/record.js");
+  assert.match(recordJs, /authenticatedFetch: createAuthenticatedFetch/);
   assert.match(recordJs, /initSpectrum/);
   assert.match(recordJs, /BAND_COUNT\s*=\s*20/);
   assert.doesNotMatch(recordJs, /record-spectrum__peak/);

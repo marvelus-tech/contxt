@@ -18,6 +18,7 @@ const outDir = process.env.PAGES_RECORD_DIR ? resolve(process.env.PAGES_RECORD_D
 
 const fromPlay = join(root, "web/play");
 const fromRecord = join(root, "web/record");
+const fromApp = join(root, "web/app");
 const fromSession = join(root, "web/session");
 const fromLive = join(root, "web/live");
 const fromHelp = join(root, "web/help");
@@ -31,6 +32,7 @@ const recordAssets = [
   "record.css",
   "record-save.js",
   "api-client.js",
+  "api-session.js",
   "api-config.json",
   "api-config.example.json",
   "mic-config.json",
@@ -84,7 +86,8 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
 /** Keep Pages mic token when repo ships an empty dev placeholder. */
 async function copyRecordAsset(dir, file) {
   const dest = join(dir, file);
-  const src = join(fromRecord, file);
+  const src =
+    file === "api-session.js" ? join(fromApp, file) : join(fromRecord, file);
   if (file === "mic-config.json" && dir !== staging) {
     let previousToken = "";
     try {

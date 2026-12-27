@@ -7,6 +7,13 @@ import {
   parseCookieHeader,
 } from "../pipeline/api/cookies.js";
 import { googleAuthStartUrl } from "../pipeline/api/google-oauth.js";
+import {
+  appendExchangeToPagesUrl,
+  AUTH_EXCHANGE_QUERY_PARAM,
+  hashAuthExchangeCode,
+  isExpiredIsoTimestamp,
+  parseBearerSessionToken,
+} from "../pipeline/api/auth-exchange.js";
 import { hashMagicToken, createMagicRawToken, magicVerifyUrl } from "../pipeline/api/magic-link.js";
 import { sanitizeReturnPath } from "../pipeline/api/return-path.js";
 import { createMemoryRateLimiter, MAGIC_LINK_LIMITS } from "../pipeline/api/rate-limit.js";
@@ -112,6 +119,40 @@ test("slugify and uniqueSlug", () => {
   assert.equal(slugifyTitle("Hello World!"), "hello-world");
   const seen = new Set(["hello-world"]);
   assert.equal(uniqueSlug("hello-world", seen), "hello-world-2");
+});
+
+test("auth exchange url carries one-time code query param", () => {
+  const dest = appendExchangeToPagesUrl(
+    "https://marvelus-tech.github.io/cntxt/sessions/?x=1",
+    "abc",
+  );
+  const u = new URL(dest);
+  assert.equal(u.searchParams.get(AUTH_EXCHANGE_QUERY_PARAM), "abc");
+  assert.equal(u.searchParams.get("x"), "1");
+});
+
+test("parseBearerSessionToken reads Authorization header", () => {
+  assert.equal(parseBearerSessionToken("Bearer tok.en"), "tok.en");
+  assert.equal(parseBearerSessionToken("bearer x"), "x");
+  assert.equal(parseBearerSessionToken(""), null);
+});
+
+test("hybrid live researcher does not use cross-site cookies", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { resolve } = await import("node:path");
+  const src = await readFile(resolve("pipeline/api/hybrid-researcher.ts"), "utf8");
+  assert.match(src, /credentials: "omit"/);
+});
+
+test("isExpiredIsoTimestamp compares ISO strings reliably", () => {
+  const future = new Date(Date.now() + 60_000).toISOString();
+  const past = new Date(Date.now() - 60_000).toISOString();
+  assert.equal(isExpiredIsoTimestamp(future), false);
+  assert.equal(isExpiredIsoTimestamp(past), true);
+});
+
+test("auth exchange code hash is stable", () => {
+  assert.equal(hashAuthExchangeCode("raw"), hashAuthExchangeCode("raw"));
 });
 
 test("google auth start url contains client and redirect", () => {

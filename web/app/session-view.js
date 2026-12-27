@@ -1,4 +1,7 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
+import { runAuthHandoff } from "./api-session.js";
+
+await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
 

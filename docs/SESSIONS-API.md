@@ -2,7 +2,7 @@
 
 Base URL: `https://contxt-api.<your-account>.workers.dev` (set on GitHub Pages as `apiBaseUrl` in `cntxt/app/api-config.json`).
 
-All browser calls use `credentials: 'include'` and CORS from `https://marvelus-tech.github.io`.
+Browser calls from GitHub Pages use `Authorization: Bearer <sessionToken>` (stored in `localStorage` for the session lifetime). CORS allows `https://marvelus-tech.github.io` and the `authorization` header. After Google OAuth or magic-link verify, the API redirects to Pages with a one-time `cntxt_exchange` query param; the app exchanges it via `POST /auth/session/exchange` and strips the param from the URL.
 
 ## Health
 
@@ -15,18 +15,19 @@ All browser calls use `credentials: 'include'` and CORS from `https://marvelus-t
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/auth/google/start?return=/cntxt/app/` | No | Redirect to Google OAuth |
-| GET | `/auth/google/callback` | No | OAuth callback; sets `cntxt_session` cookie |
-| POST | `/auth/magic/request` | No | Body `{ "email": "you@example.com" }`. Rate limited. Always returns generic success copy. |
-| GET | `/auth/magic/verify?token=…&return=/cntxt/app/` | No | Consumes token; sets session cookie; redirects to Pages |
-| POST | `/auth/logout` | Cookie | Clears server session and cookie |
+| GET | `/auth/google/callback` | No | OAuth callback; redirects to Pages with `cntxt_exchange` |
+| POST | `/auth/magic/request` | No | Body `{ "email": "you@example.com", "return": "/cntxt/…" }`. Rate limited. Always returns generic success copy. |
+| GET | `/auth/magic/verify?token=…&return=/cntxt/app/` | No | Consumes token; redirects to Pages with `cntxt_exchange` |
+| POST | `/auth/session/exchange` | No | Body `{ "code": "…" }` from `cntxt_exchange`. Returns `{ sessionToken }` (one-time). |
+| POST | `/auth/logout` | Bearer or cookie | Clears server session |
 
 ## Account
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/me` | Cookie | `{ authenticated, user? }` |
-| GET | `/api/account/export` | Cookie | Full JSON export of user + session snapshots |
-| DELETE | `/api/account` | Cookie | Deletes user, metadata, R2 snapshots |
+| GET | `/api/me` | Bearer | `{ authenticated, user? }` |
+| GET | `/api/account/export` | Bearer | Full JSON export of user + session snapshots |
+| DELETE | `/api/account` | Bearer | Deletes user, metadata, R2 snapshots |
 
 ## Sessions
 
@@ -34,13 +35,13 @@ Default **visibility** is `private`. Publish flow sets `pending` until a maintai
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/sessions` | Cookie | List current user's sessions |
-| POST | `/api/sessions` | Cookie | Body `{ title?, slug?, snapshot }` (Record export shape). Max size `SNAPSHOT_MAX_BYTES` (default 2 MiB). |
-| GET | `/api/sessions/:id` | Cookie | `{ session, snapshot }` from R2 |
-| PATCH | `/api/sessions/:id` | Cookie | Body `{ title }` |
-| DELETE | `/api/sessions/:id` | Cookie | Soft delete |
-| POST | `/api/sessions/:id/publish-request` | Cookie | Sets `visibility: pending` |
-| POST | `/api/sessions/:id/append` | Cookie | **Stub (501)**. See incremental ingest design. |
+| GET | `/api/sessions` | Bearer | List current user's sessions |
+| POST | `/api/sessions` | Bearer | Body `{ title?, slug?, snapshot }` (Record export shape). Max size `SNAPSHOT_MAX_BYTES` (default 2 MiB). |
+| GET | `/api/sessions/:id` | Bearer | `{ session, snapshot }` from R2 |
+| PATCH | `/api/sessions/:id` | Bearer | Body `{ title }` |
+| DELETE | `/api/sessions/:id` | Bearer | Soft delete |
+| POST | `/api/sessions/:id/publish-request` | Bearer | Sets `visibility: pending` |
+| POST | `/api/sessions/:id/append` | Bearer | **Stub (501)**. See incremental ingest design. |
 
 ## Snapshot JSON shape
 
@@ -56,15 +57,15 @@ Same as Record **Download JSON**:
 }
 ```
 
-## Cookies
+## Session bearer
 
-- Name: `cntxt_session`
-- HttpOnly, Secure, SameSite=Lax, Path=/
-- Signed payload references `server_sessions` row in D1
+- `sessionToken` is an HMAC-signed payload `{ sid, uid, exp }` (same format as legacy `cntxt_session` cookie).
+- Sent as `Authorization: Bearer <sessionToken>`.
+- One-time `cntxt_exchange` codes in the query string are exchanged within ~2 minutes and never reused.
 
 ## Errors
 
-JSON body `{ "error": "…" }` with 4xx/5xx. `401` when cookie missing or expired.
+JSON body `{ "error": "…" }` with 4xx/5xx. `401` when bearer missing or expired.
 
 ## Incremental append (future)
 

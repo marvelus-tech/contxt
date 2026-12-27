@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "contxt-api",
+      "database_id": "REPLACE_WITH_wrangler_d1_list_id",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

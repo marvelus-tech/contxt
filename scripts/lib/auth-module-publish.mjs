@@ -5,13 +5,20 @@ import { readFile, writeFile, mkdir, cp } from "node:fs/promises";
 import { join } from "node:path";
 
 const MODULE_NAMES = ["auth-gate.js", "account-chip.js"];
-const IMPORT_RE = /from "\.\/app\/api-client\.js"/g;
+const API_CLIENT_IMPORT_RE = /from "\.\/app\/api-client\.js"/g;
+const API_SESSION_IMPORT_RE = /from "\.\/app\/api-session\.js"/g;
 
-function rewriteApiClientImport(source, apiClientImport) {
-  const next = source.replace(IMPORT_RE, `from "${apiClientImport}"`);
+function rewriteAppImports(source, apiClientImport, apiSessionImport) {
+  let next = source.replace(API_CLIENT_IMPORT_RE, `from "${apiClientImport}"`);
   if (!next.includes(apiClientImport)) {
     throw new Error(
       `Expected to rewrite api-client import to "${apiClientImport}"`,
+    );
+  }
+  next = next.replace(API_SESSION_IMPORT_RE, `from "${apiSessionImport}"`);
+  if (source.includes("./app/api-session.js") && !next.includes(apiSessionImport)) {
+    throw new Error(
+      `Expected to rewrite api-session import to "${apiSessionImport}"`,
     );
   }
   return next;
@@ -26,13 +33,13 @@ export async function syncPublishedAuthModules({ webRoot, cntxtRoot, sessionsDir
     const raw = await readFile(join(webRoot, file), "utf8");
     await writeFile(
       join(cntxtRoot, file),
-      rewriteApiClientImport(raw, "./app/api-client.js"),
+      rewriteAppImports(raw, "./app/api-client.js", "./app/api-session.js"),
     );
     if (sessionsDir) {
       await mkdir(sessionsDir, { recursive: true });
       await writeFile(
         join(sessionsDir, file),
-        rewriteApiClientImport(raw, "../app/api-client.js"),
+        rewriteAppImports(raw, "../app/api-client.js", "../app/api-session.js"),
       );
     }
   }
