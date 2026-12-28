@@ -12,6 +12,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
+  sessionsHref: "../../app/sessions.html",
 });
 const recordApiConfig = await loadApiConfig();
 import { repairCitationFactsInPages } from "./fact-repair.js";
@@ -63,6 +64,7 @@ function initSpectrum() {
       peak: 0,
       jitter: 0.85 + ((i * 17) % 31) / 100,
       segs,
+      col,
     });
   }
 }
@@ -81,6 +83,7 @@ const recordTimerEl = document.getElementById("record-timer");
 const recordTimerValue = recordTimerEl?.querySelector(".record-timer__value");
 const recordTimerPhase = document.getElementById("record-timer-phase");
 const sessionMeta = document.getElementById("session-meta");
+const liveChip = document.getElementById("live-chip");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
 const recordLayout = document.querySelector(".record-layout");
@@ -117,6 +120,33 @@ function dismissRecordCoach() {
 
 btnDismissCoach?.addEventListener("click", dismissRecordCoach);
 initRecordCoach();
+
+const recordRail = document.getElementById("record-rail");
+const btnRailTranscript = document.getElementById("btn-rail-transcript");
+const btnTimeline = document.getElementById("btn-timeline");
+
+function syncRecordRail() {
+  const moments = btnTimeline?.getAttribute("aria-expanded") === "true";
+  recordRail?.classList.toggle("is-moments", moments);
+  btnRailTranscript?.classList.toggle("is-on", !moments);
+  btnRailTranscript?.setAttribute("aria-selected", moments ? "false" : "true");
+  btnTimeline?.classList.toggle("is-on", moments);
+  btnTimeline?.setAttribute("aria-selected", moments ? "true" : "false");
+}
+
+btnRailTranscript?.addEventListener("click", () => {
+  if (btnTimeline?.getAttribute("aria-expanded") === "true") btnTimeline.click();
+  syncRecordRail();
+});
+btnTimeline?.addEventListener("click", () => {
+  // Workspace toggles aria-expanded in its own click listener. A microtask can
+  // run between those listeners, so sync on the next task after both have run.
+  window.setTimeout(syncRecordRail, 0);
+});
+document.getElementById("btn-close-moments")?.addEventListener("click", () => {
+  window.setTimeout(syncRecordRail, 0);
+});
+syncRecordRail();
 
 function renderSessionOutcome(snapshot) {
   if (!sessionOutcomeStats || !snapshot) return;
@@ -275,7 +305,7 @@ function setSpeechTeaser(text) {
 }
 
 const IDLE_LABEL_COPY = {
-  idle: "Start live session",
+  idle: "Record",
   "requesting-permission": "Allow microphone",
   connecting: "Connecting…",
   reconnecting: "Reconnecting…",
@@ -288,7 +318,7 @@ function setIdleTransportLabel(phase) {
   if (failedPhases.has(phase)) {
     label = "Start again";
   }
-  btnMic.setAttribute("aria-label", label);
+  btnMic.setAttribute("aria-label", phase === "idle" || !phase ? "Start recording" : label);
   micLabel.textContent = label;
 }
 
@@ -301,6 +331,7 @@ function setTimerPhaseText() {
 function applyBandLit(band, litCount) {
   const lit = Math.max(0, Math.min(SEGMENTS, Math.round(litCount)));
   band.lit = lit;
+  band.col?.style.setProperty("--level", String(lit / SEGMENTS));
   for (let s = 0; s < SEGMENTS; s += 1) {
     band.segs[s].classList.toggle("is-on", s < lit);
   }
@@ -327,10 +358,12 @@ function updateSpectrum(level) {
     const dist = Math.abs(i - center) / center;
     const shape = 1 - dist * 0.55;
     const wobble = Math.sin(Date.now() / 90 + i * 0.7) * 0.12;
-    const want01 = (target / 100) * shape * band.jitter + wobble * (target / 100);
+    const shaped = Math.sqrt(target / 100);
+    const want01 = shaped * shape * band.jitter + wobble * shaped;
     let lit = Math.round(want01 * SEGMENTS);
     lit = Math.max(band.lit * 0.55 | 0, lit);
-    if (target < 4) lit = Math.min(lit, 1);
+    if (target < 2) lit = Math.min(lit, 1);
+    else lit = Math.max(lit, 2);
     applyBandLit(band, lit);
 
     band.peak = Math.max(band.peak * 0.92, lit);
@@ -438,6 +471,11 @@ function updateMicChrome(phase) {
   setTimerPhaseText();
   recordDock?.classList.toggle("is-live", live);
   recordDock?.classList.toggle("is-paused", paused);
+  if (liveChip) {
+    const showChip = live || paused;
+    liveChip.hidden = !showChip;
+    liveChip.textContent = paused ? "Paused" : "Live";
+  }
   recordDock?.classList.toggle("is-capturing", capturing);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
   recordLayout?.classList.toggle("is-capturing", capturing);
@@ -445,7 +483,7 @@ function updateMicChrome(phase) {
   recordDock?.classList.toggle("is-post-session", postSession);
   recordLayout?.classList.toggle("is-post-session", postSession);
   workspace.updateLiveContext({
-    recordPhase: postSession ? "stopped" : capturing ? "live" : "idle",
+    recordPhase: postSession ? "stopped" : paused ? "paused" : capturing ? "live" : "idle",
     isLive: live,
   });
   updatePauseTransport(phase);
@@ -535,6 +573,9 @@ const micControl = bindMicrophone({
     if (phase === "paused") {
       message = "Recording paused. Tap Resume to continue.";
     }
+    if (phase === "denied") {
+      message = "Microphone access is blocked. Allow the microphone for this site in the browser address bar, then tap Record again.";
+    }
     statusEl.textContent = message;
     const isBad = failedPhases.has(notice.phase);
     statusEl.classList.toggle("is-bad", isBad);
@@ -584,6 +625,7 @@ const micControl = bindMicrophone({
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: false, recordPhase: "stopped" });
       syncTranscriptPanel();
+      sessionActions.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     if (capturingPhases.has(phase)) {
       sessionActions.hidden = true;
@@ -624,7 +666,7 @@ const micControl = bindMicrophone({
   },
   onLevel(rms) {
     if (lastMicPhase !== "live") return;
-    const level = Math.max(0, Math.min(100, Math.round(rms * 280)));
+    const level = Math.max(0, Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280)));
     if (levelMeter) {
       const dash = 100 - level * 0.92;
       levelMeter.style.strokeDashoffset = String(dash);

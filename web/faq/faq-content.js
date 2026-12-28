@@ -53,7 +53,7 @@ const FAQ_DEFINITIONS = [
     id: "explore-without-mic",
     title: "Can I explore without recording?",
     bodyHtml: `<p>Yes. Open the <strong>1992 debate</strong> demo for a full insight-first workspace: carousel, moments sheet, audio scrub, and Present view.</p>
-<p>Sign in to open the hub, name a session, or try the demo workspace when you are ready.</p>`,
+<p>Open the 1992 debate demo without signing in. Sign in to open the hub or name a session when you are ready.</p>`,
     ctaKey: "sessions",
     ctaLabel: "Browse sessions",
   },

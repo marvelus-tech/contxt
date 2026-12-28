@@ -136,8 +136,34 @@ test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => 
     grammaticalSubjectPhrase("The federal budget deficit was over $300,000,000,000."),
     "federal budget deficit",
   );
+  assert.equal(
+    grammaticalSubjectPhrase("In '2, the federal budget deficit was over $300,000,000,000."),
+    "federal budget deficit",
+  );
+  assert.equal(
+    grammaticalSubjectPhrase("In 1992 the federal budget deficit was over $300,000,000,000."),
+    "federal budget deficit",
+  );
   assert.equal(grammaticalSubjectPhrase("coffee contains caffeine."), "coffee");
   assert.equal(grammaticalSubjectPhrase("Insulin is used to treat diabetes."), "Insulin");
+});
+
+test("extractor splits a merged sentence when speech recognition drops the break", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const claims = await extractor.extract(
+    [
+      {
+        startMs: 0,
+        endMs: 4000,
+        text: "In '2, the federal budget deficit was over $300,000,000,000 The Soviet Union dissolved in December 1991.",
+      },
+    ],
+    { mediaTimeMs: 4000 },
+  );
+  assert.equal(claims.length, 2);
+  assert.match(claims[0]?.text ?? "", /budget deficit/i);
+  assert.doesNotMatch(claims[0]?.text ?? "", /Soviet Union/i);
+  assert.match(claims[1]?.text ?? "", /Soviet Union/i);
 });
 
 test("extractor marks derivedFromQuestion and resolves they", async () => {

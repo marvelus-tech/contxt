@@ -4,692 +4,1253 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Live context for spoken content</title>
-  <meta name="description" content="CNTXT turns sound and transcript into a live visual experience with cited topic pages. Start a session or explore the 1992 demo.">
+  <meta name="description" content="CNTXT listens while people talk and attaches cited facts, images, and a ready presentation. Start a live session from the CNTXT home page.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:title" content="CNTXT | Live context for spoken content">
-  <meta property="og:description" content="Sound and transcript become cited topic pages while you talk. Start a live session on CNTXT.">
+  <meta property="og:description" content="Spoken words become cited context while the conversation continues. Start a live session on CNTXT.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT">
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
-  <meta name="theme-color" content="#f4f3f0">
+  <meta name="theme-color" content="#f7f5f0">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="faq/faq-accordion.css">
   <style>
-    :root {
-      --slide-blur-far: 6px;
-      --cntxt-gutter: clamp(1.15rem, 6vw, 2rem);
+    @font-face {
+      font-family: "Anton";
+      font-style: normal;
+      font-display: swap;
+      font-weight: 400;
+      src: url("fonts/anton-latin-400-normal.woff2") format("woff2");
     }
-
-    /* Light paper hero: typographic stack + context preview + spectrum floor */
-    * { box-sizing: border-box; }
-    html {
-      color-scheme: light;
-      overflow-x: clip;
-      scroll-padding-top: var(--cntxt-top-h);
+    html { scroll-padding-top: var(--cntxt-top-h); }
+    .landing-top {
+      position: sticky;
+      background: #f7f5f0;
+      border-bottom: 1px solid rgba(22, 21, 19, 0.06);
+      backdrop-filter: blur(18px);
     }
-    body {
-      margin: 0;
-      overflow-x: clip;
-      background: var(--paper);
-      color: var(--ink);
-      font-family: var(--sans);
-      font-size: 1.0625rem;
-      line-height: 1.5;
-      text-rendering: optimizeLegibility;
-    }
-    ::selection { background: #ead9b0; color: var(--ink); }
-    :focus-visible {
-      outline: 2px solid var(--ink);
-      outline-offset: 3px;
-    }
-    a { color: var(--ink); }
-    a:hover { color: #3a342c; }
-
-    .skip {
-      position: absolute;
-      left: 1rem;
-      top: -4rem;
-      z-index: 5;
-      background: var(--ink);
-      color: var(--paper);
-      padding: 0.6rem 0.85rem;
-      text-decoration: none;
-      font-weight: 650;
-    }
-    .skip:focus { top: 1rem; }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-  .landing-top {
-    position: fixed;
-    left: 0;
-    right: 0;
-    top: 0;
-    z-index: 25;
-    transform: translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--paper) 94%, transparent);
-    backdrop-filter: blur(8px);
-    transition:
-      transform 0.35s ease-out,
-      opacity 0.35s ease-out,
-      border-color 0.25s ease,
-      background 0.25s ease,
-      backdrop-filter 0.25s ease;
-  }
-  .landing-top .cntxt-brand,
-  .landing-top .cntxt-link,
-  .landing-top .nav-toggle {
-    color: var(--ink);
-    border-color: var(--line);
-  }
-  .landing-top .nav-toggle {
-    background: var(--paper);
-  }
-  .landing-top .cntxt-link:hover,
-  .landing-top .cntxt-brand:hover {
-    color: #3a342c;
-  }
-    .landing-top__actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-left: auto;
-    }
-    .landing-top__desktop {
-      display: none;
-    }
-    .nav-toggle {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 2.75rem;
-      height: 2.75rem;
-      margin: 0;
-      padding: 0;
-      border: 1px solid var(--line);
-      background: var(--paper);
-      color: var(--ink);
-      cursor: pointer;
-    }
-    .nav-toggle__bars {
-      position: relative;
-      display: block;
-      width: 1.05rem;
-      height: 2px;
-      background: currentColor;
-    }
-    .nav-toggle__bars::before,
-    .nav-toggle__bars::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      width: 100%;
-      height: 2px;
-      background: currentColor;
-    }
-    .nav-toggle__bars::before { top: -6px; }
-    .nav-toggle__bars::after { top: 6px; }
-    .landing-nav-panel {
-      display: none;
-      border-top: 1px solid var(--line);
-      padding: 0.35rem var(--cntxt-gutter) 0.5rem;
-      background: var(--paper);
-    }
-    .landing-nav-panel.is-open { display: block; }
-    .landing-nav-mobile {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      flex-wrap: nowrap;
-      width: 100%;
-      margin: 0;
-      gap: 0;
-    }
-    .landing-nav-mobile a {
-      display: block;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      text-decoration: none;
-      padding: 0.85rem 0;
-      min-height: 2.75rem;
-      line-height: 1.35;
-      border-bottom: 1px solid var(--line);
-    }
-    .landing-nav-mobile a:last-child { border-bottom: none; }
-    .landing-nav-mobile a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
-
+    .landing-top .cntxt-top__nav { gap: 0.7rem; }
     .hero-shell {
       position: relative;
       display: flex;
       flex-direction: column;
-      align-items: stretch;
-      justify-content: flex-start;
+      justify-content: center;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + clamp(1.5rem, 5vh, 3.5rem)) var(--cntxt-gutter) 0;
-      color: var(--ink);
-      text-align: center;
+      padding: calc(var(--cntxt-top-h) + 1.4rem) var(--cntxt-gutter) 2rem;
+      background-color: #f7f5f0;
+      background-image: radial-gradient(rgba(22, 21, 19, 0.055) 0.7px, transparent 0.8px);
+      background-size: 18px 18px;
       isolation: isolate;
-      background: var(--paper);
     }
-    .hero-shell::before {
-      content: "";
+    .hero-shell--light { color-scheme: light; }
+    .hero-lockup {
+      display: grid;
+      grid-template-columns: minmax(16rem, 0.86fr) minmax(0, 1.14fr);
+      grid-template-areas:
+        "copy frame"
+        "actions frame";
+      align-items: center;
+      column-gap: clamp(1.4rem, 3.4vw, 3.4rem);
+      row-gap: 1.35rem;
+      width: min(100%, 84rem);
+      margin: 0 auto;
+    }
+    .hero-copy { grid-area: copy; align-self: end; }
+    .hero-frame {
+      grid-area: frame;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+    }
+    .hero-wordmark {
+      margin: 0;
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-size: clamp(6.6rem, 11.4vw, 11.4rem);
+      font-weight: 400;
+      letter-spacing: 0.005em;
+      line-height: 0.8;
+      color: #11100e;
+      text-transform: uppercase;
+    }
+    .hero-tagline {
+      margin: 1.15rem 0 0;
+      max-width: none;
+      font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      color: #161513;
+      white-space: nowrap;
+    }
+    .hero-blurb {
+      margin: 0.85rem 0 0;
+      max-width: 28rem;
+      color: #5c5852;
+      font-size: 1.02rem;
+      line-height: 1.5;
+    }
+    .hero-paren {
+      display: flex;
+      align-items: center;
+      height: 26.4rem;
+      color: #11100e;
+    }
+    .hero-paren svg { display: block; width: auto; height: 100%; }
+    .hero-cycle {
+      position: relative;
+      width: min(100%, 28.6rem);
+      height: 26.4rem;
+      flex: 0 1 28.6rem;
+      outline: none;
+    }
+    .hero-cycle:focus-visible { box-shadow: none; outline: 2px solid #161513; outline-offset: 6px; }
+    .hero-slide {
       position: absolute;
       inset: 0;
-      z-index: 0;
+      opacity: 0;
       pointer-events: none;
-      background:
-        radial-gradient(ellipse 85% 55% at 50% 12%, rgba(26, 25, 23, 0.045), transparent 72%),
-        linear-gradient(
-          180deg,
-          var(--paper) 0%,
-          color-mix(in srgb, var(--paper) 88%, #e4e2dc) 55%,
-          var(--paper) 100%
-        );
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .hero-shell--light {
-      color-scheme: light;
+    .hero-slide.is-active {
+      opacity: 1;
+      pointer-events: auto;
     }
-    .hero-inner {
-      position: relative;
-      z-index: 2;
-      flex: 1 1 auto;
-      width: min(100%, 56rem);
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: clamp(1rem, 2.5vw, 1.75rem);
-      padding-bottom: clamp(1.5rem, 4vh, 2.75rem);
+    .hero-piece {
+      opacity: 0;
+      transform: translateY(14px) rotate(var(--tilt, 0deg));
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .hero-copy {
-      max-width: 38rem;
+    .hero-piece.is-in {
+      opacity: 1;
+      transform: rotate(var(--tilt, 0deg));
     }
-    .kicker {
-      margin: 0 0 0.85rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .promise {
-      margin: 0.65rem auto 0;
-      max-width: 14ch;
-      font-family: var(--sans);
-      font-size: clamp(1.85rem, 4.2vw, 2.85rem);
-      font-weight: 700;
-      letter-spacing: -0.035em;
-      line-height: 1.08;
-      color: var(--ink);
-      text-wrap: balance;
-    }
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 0.85rem 1.1rem;
-      margin-top: 1.15rem;
-    }
-    .hero-enter {
-      animation: hero-enter 0.38s ease-out both;
-    }
-    .hero-enter--delay {
-      animation-delay: 0.12s;
-    }
-    @keyframes hero-enter {
-      from { transform: translateY(10px); }
-      to { transform: translateY(0); }
-    }
-    .btn-play {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 48px;
-      padding: 0.75rem 1.35rem;
-      background: var(--ink);
-      color: var(--paper);
-      text-decoration: none;
-      font-weight: 650;
-      letter-spacing: -0.01em;
-      border-radius: 999px;
-      border: 1px solid var(--ink);
-      box-shadow: var(--depth-1);
-    }
-    .btn-play:hover { background: #3a342c; border-color: #3a342c; color: var(--paper); }
-    .btn-play:focus-visible { outline-color: var(--ink); box-shadow: var(--depth-2); }
-    .quiet {
-      font-family: var(--sans);
-      font-size: 0.92rem;
-      font-weight: 550;
-      color: var(--muted);
-      text-decoration: underline;
-      text-underline-offset: 0.28em;
-    }
-    .quiet:hover { color: var(--ink); }
-
-    .hero-preview {
-      position: relative;
+    .hero-print {
+      position: absolute;
+      top: 1.15rem;
+      right: 0.85rem;
       z-index: 1;
-      width: min(100%, 26rem);
-      margin: clamp(1.25rem, 3vw, 2rem) auto 0;
-      padding: 1rem 1.1rem 1.05rem;
-      text-align: left;
-      border: 1px solid var(--line);
-      border-radius: 0.65rem;
-      background: color-mix(in srgb, #fff 68%, var(--paper));
-      box-shadow: var(--depth-2);
-    }
-    .hero-preview__head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
-    }
-    .hero-preview__pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-family: var(--mono);
-      font-size: 0.62rem;
-      font-weight: 650;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .hero-preview__live {
-      width: 0.45rem;
-      height: 0.45rem;
-      border-radius: 50%;
-      background: var(--record);
-      box-shadow: 0 0 0 3px var(--record-live);
-    }
-    .hero-preview__meta {
-      font-family: var(--mono);
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .hero-preview__quote {
-      margin: 0 0 0.9rem;
-      font-size: 0.98rem;
-      font-weight: 550;
-      line-height: 1.45;
-      color: var(--ink);
-      text-wrap: pretty;
-    }
-    .hero-preview__stack {
-      list-style: none;
+      width: 24.4rem;
       margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0.55rem;
+      padding: 0.5rem 0.5rem 1.05rem;
+      background: #fff;
+      box-shadow: 0 28px 54px -28px rgba(17, 16, 14, 0.58);
+      --tilt: 2.4deg;
     }
-    .hero-preview__stack li {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.55rem 0.65rem;
-      align-items: baseline;
-      padding-top: 0.55rem;
-      border-top: 1px solid var(--line);
-      font-size: 0.82rem;
-      line-height: 1.35;
-      color: var(--muted);
-    }
-    .hero-preview__tag {
-      font-family: var(--mono);
-      font-size: 0.58rem;
-      font-weight: 650;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.35rem;
-      border: 1px solid var(--line);
-      border-radius: 0.25rem;
-      color: var(--ink);
-      background: var(--hot);
-    }
-    .hero-preview__source {
-      color: var(--ink);
-      font-weight: 550;
-    }
-
-    .hero-floor {
-      position: relative;
-      flex: 0 0 auto;
-      width: 100%;
-      align-self: stretch;
-      margin-top: auto;
-      min-height: clamp(15rem, 36vh, 26rem);
-      display: grid;
-      grid-template-areas: "floor";
-      align-items: end;
-      isolation: isolate;
-    }
-    .hero-floor > * {
-      grid-area: floor;
-    }
-    .hero-floor__spectrum,
-    .hero-floor__particles {
+    .hero-print img,
+    .hero-print svg {
       display: block;
       width: 100%;
-      height: clamp(12rem, 40vh, 20rem);
-      align-self: end;
-      pointer-events: none;
+      height: 15.1rem;
+      object-fit: cover;
+      background: #f4f1ea;
     }
-    .hero-floor__spectrum {
-      z-index: 2;
+    .hero-slide--chart .hero-print { top: 1.05rem; }
+    .hero-slide--chart .hero-print svg {
+      height: 13.3rem;
+      background: #f7f5f0;
     }
-    .hero-floor__particles {
+    .hero-panel {
+      position: absolute;
+      top: 15.55rem;
+      left: 0.55rem;
+      bottom: auto;
       z-index: 3;
-    }
-    .hero-brand {
+      width: min(19.6rem, calc(100% - 1.2rem));
       margin: 0;
-      padding: 0 clamp(0.35rem, 2vw, 1.25rem) clamp(0.1rem, 0.8vh, 0.35rem);
-      align-self: end;
-      justify-self: stretch;
-      width: 100%;
-      box-sizing: border-box;
-      z-index: 1;
-      font-family: var(--sans);
-      font-weight: 800;
-      font-size: clamp(4.25rem, 20.5vw, 13.5rem);
-      letter-spacing: -0.06em;
-      line-height: 0.82;
-      color: color-mix(in srgb, var(--ink) 9%, transparent);
-      pointer-events: none;
+      padding: 1.05rem 1.15rem 1.1rem;
+      background: #fff;
+      color: #161513;
+      box-shadow: 0 22px 40px -20px rgba(17, 16, 14, 0.55);
     }
+    .hero-slide--chart .hero-panel { top: 13.7rem; }
+    .hero-panel p { margin: 0; }
+    .hero-panel__said {
+      color: #6f6a63;
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+    .hero-panel__fact {
+      margin-top: 0.62rem;
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-size: clamp(1.55rem, 2.3vw, 1.95rem);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 1.02;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
+    .hero-panel__note {
+      margin-top: 0.72rem;
+      color: #2a2824;
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.48;
+      text-wrap: balance;
+    }
+    .hero-panel__source {
+      margin-top: 0.78rem;
+      color: #5c5852;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+    .hero-actions {
+      grid-area: actions;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.2rem;
+      margin: 0;
+      align-self: start;
+    }
+    .hero-cta { min-height: 2.75rem; }
+    .hero-pause,
+    .team-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: #8a847a;
+      cursor: pointer;
+    }
+    .hero-pause:hover,
+    .team-icon:hover { color: #161513; background: #eceae4; }
+    .hero-pause:focus-visible,
+    .team-icon:focus-visible {
+      outline: none;
+      box-shadow: var(--focus);
+    }
+    .hero-pause svg,
+    .team-icon svg { width: 0.72rem; height: 0.72rem; }
+    .hero-pause .icon-play,
+    .team-icon .icon-play { display: none; }
+    .hero-pause[aria-pressed="true"] .icon-pause,
+    .team-icon[aria-pressed="true"] .icon-pause { display: none; }
+    .hero-pause[aria-pressed="true"] .icon-play,
+    .team-icon[aria-pressed="true"] .icon-play { display: block; }
 
-    .story {
+    .editorial {
       width: 100%;
       max-width: var(--cntxt-content-max);
-      margin: 0 auto 8vh;
-      padding: calc(var(--cntxt-top-h) + 1.5rem) var(--cntxt-gutter) 0;
-      box-sizing: border-box;
+      margin: 0 auto;
+      padding: 4.5rem var(--cntxt-gutter);
       scroll-margin-top: var(--cntxt-top-h);
     }
-    .story-intro {
-      max-width: 36rem;
-      margin: 0 auto 2.75rem;
+    .editorial__meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 0 0 1.5rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .editorial__mark {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+    .about-grid {
+      display: grid;
+      gap: 2rem;
+      align-items: center;
+    }
+    .about-copy h2 {
+      margin: 0;
+      max-width: 12ch;
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
+      font-weight: 500;
+      letter-spacing: -0.05em;
+      line-height: 0.96;
+    }
+    .about-copy p {
+      margin: 1.1rem 0 0;
+      max-width: 28rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.55;
+    }
+    .print-stack {
+      position: relative;
+      min-height: 22rem;
+    }
+    .print-stack figure {
+      position: absolute;
+      margin: 0;
+      padding: 0.5rem 0.5rem 1.2rem;
+      background: #fff;
+      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.4);
+    }
+    .print-stack img {
+      display: block;
+      width: 100%;
+      height: 9.5rem;
+      object-fit: cover;
+    }
+    .print-stack figure:nth-child(1) { width: 13.5rem; top: 1.2rem; left: 0.4rem; transform: rotate(-8deg); }
+    .print-stack figure:nth-child(2) { width: 14.5rem; top: 3.4rem; left: 6.2rem; transform: rotate(6deg); z-index: 2; }
+    .print-stack figure:nth-child(3) { width: 12.2rem; top: 9.2rem; left: 2.2rem; transform: rotate(-2deg); z-index: 3; }
+
+    .place-list {
+      list-style: none;
+      margin: 0;
+      padding: 0 2.5rem 0 0;
       text-align: center;
     }
-    .story-intro .lede {
-      margin: 0 auto;
-      font-size: 1.05rem;
-      line-height: 1.5;
-      color: var(--muted);
-      text-wrap: pretty;
+    .place-list li {
+      position: relative;
+      margin: 0;
+      padding: 0.15rem 0;
+      font-size: clamp(2.1rem, 6vw, 4.2rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 1.05;
+      color: #161513;
     }
-    .story-intro .audience {
-      margin: 0.65rem auto 0;
-      max-width: 30rem;
-      font-family: var(--sans);
-      font-size: 0.9rem;
-      color: var(--muted);
-      line-height: 1.45;
-      opacity: 0.92;
+    .place-list .is-hot {
+      display: inline-flex;
+      align-items: center;
+      margin: 0.35rem 0;
+      padding: 0.04em 0.28em 0.1em 0.34em;
+      background: #161513;
+      color: #fff;
+      overflow: visible;
     }
-    section { margin-top: 3.5rem; }
-    h2 {
-      margin: 0 0 1.25rem;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--muted);
+    .place-list__word { position: relative; z-index: 1; }
+    .place-list__photo {
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 5.2rem;
+      margin: 0 -2.6rem 0 1.25rem;
+      padding: 0.28rem;
+      background: #fff;
+      box-shadow: 0 14px 28px -16px rgba(17, 16, 14, 0.45);
+      transform: rotate(8deg) translateY(-0.15rem);
     }
-    .steps {
+    .place-list__photo img { display: block; width: 100%; height: 3.8rem; object-fit: cover; }
+
+    .how-grid {
+      display: grid;
+      gap: 2rem;
+      align-items: center;
+    }
+    .how-list {
       list-style: none;
       margin: 0;
       padding: 0;
+    }
+    .how-list li {
+      margin: 0;
+      font-size: clamp(2rem, 6vw, 4.4rem);
+      letter-spacing: -0.05em;
+      line-height: 1.02;
+    }
+    .how-list li:nth-child(1) { font-weight: 400; color: #8a847a; }
+    .how-list li:nth-child(2) { font-weight: 500; color: #5c5852; }
+    .how-list li:nth-child(3) { font-weight: 600; color: #2a2824; }
+    .how-list li:nth-child(4) { font-weight: 700; color: #161513; }
+    .how-note {
+      margin: 1.4rem 0 0;
+      max-width: 32rem;
+      color: var(--muted);
+    }
+    .how-note a { color: var(--ink); }
+    .how-visual {
+      position: relative;
+      min-height: 22rem;
+    }
+    .how-visual__photo {
+      width: min(100%, 18rem);
+      margin: 0 0 0 auto;
+      padding: 0.45rem 0.45rem 1.1rem;
+      background: #fff;
+      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.4);
+      transform: rotate(5deg);
+    }
+    .how-visual__photo img { display: block; width: 100%; height: 11rem; object-fit: cover; }
+    .how-visual__card {
+      position: absolute;
+      left: 0;
+      bottom: 0.4rem;
+      width: min(100%, 17.5rem);
+      padding: 1rem 1.05rem 1.1rem;
+      background: #fff;
+      box-shadow: 0 22px 40px -22px rgba(17, 16, 14, 0.45);
+    }
+    .how-visual__card p { margin: 0; }
+    .how-visual__kicker {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .how-visual__title {
+      margin-top: 0.25rem;
+      font-size: 1.25rem;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+    }
+    .how-visual__card ol {
+      margin: 0.75rem 0 0;
+      padding: 0;
+      list-style: none;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.75rem 3rem;
+      gap: 0.35rem;
     }
-    .steps li {
-      margin: 0;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--line);
-    }
-    .steps span {
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.12em;
-      color: var(--muted);
-    }
-    .steps h3 {
-      margin: 0.35rem 0 0.3rem;
-      font-family: var(--sans);
-      font-size: 1.4rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .steps p {
-      margin: 0;
-      color: var(--muted);
-    }
-    @media (min-width: 721px) {
-      .landing-nav-panel { display: none !important; }
-      .nav-toggle { display: none !important; }
-      .landing-top__desktop { display: block; }
-      .landing-top__actions .cntxt-link--cta { display: none; }
-    }
-    @media (max-width: 720px) {
-      .story { width: auto; margin-left: 0; }
-      .nav-toggle { display: inline-flex; }
-      .nav-panel { margin-left: -1.15rem; margin-right: -1.15rem; padding-left: 1.15rem; padding-right: 1.15rem; }
-      .landing-top {
-        transform: translateY(0);
-        opacity: 1;
-        pointer-events: auto;
-      }
-      .hero-shell {
-        min-height: 100svh;
-        min-height: 100dvh;
-        padding: calc(var(--cntxt-top-h) + max(1.15rem, env(safe-area-inset-top))) 1.15rem 0;
-      }
-      .hero-inner {
-        flex: 0 1 auto;
-        min-height: 0;
-        gap: 0.75rem;
-        padding-bottom: 0;
-        justify-content: flex-start;
-      }
-      .hero-copy .cta-row {
-        margin-top: 0.95rem;
-        flex-direction: column;
-        align-items: stretch;
-        width: min(100%, 19.5rem);
-        margin-left: auto;
-        margin-right: auto;
-        gap: 0.75rem;
-      }
-      .hero-copy .btn-play {
-        width: 100%;
-        justify-content: center;
-        box-sizing: border-box;
-      }
-      .hero-copy .kicker { margin-bottom: 0.65rem; }
-      .hero-floor {
-        flex: 0 0 auto;
-        min-height: clamp(8.5rem, 30svh, 12rem);
-        margin-top: 1.1rem;
-      }
-      .hero-floor__spectrum,
-      .hero-floor__particles {
-        height: clamp(9.5rem, 38vw, 14rem);
-      }
-      .hero-brand {
-        font-size: clamp(3.35rem, 24vw, 6.25rem);
-        letter-spacing: -0.052em;
-        padding-left: 0.15rem;
-        padding-right: 0.15rem;
-      }
-      .story {
-        padding: calc(var(--cntxt-top-h) + 0.75rem) 1.15rem 12vh;
-      }
-      .story-intro { margin-bottom: 2.25rem; }
-      .steps { grid-template-columns: 1fr; gap: 1.25rem; }
-      .hero-shell .promise {
-        font-size: clamp(1.55rem, 7vw, 2rem);
-        max-width: 12ch;
-      }
-      .hero-preview {
-        width: min(100%, 22rem);
-        margin-top: 1rem;
-      }
+    .how-visual__card li {
+      padding: 0.4rem 0.5rem;
+      background: #f6f4ef;
+      font-size: 0.82rem;
     }
 
+    .know-grid {
+      display: grid;
+      gap: 2rem;
+      align-items: center;
+    }
+    .know-copy h2 {
+      margin: 0;
+      max-width: 16ch;
+      font-size: clamp(2.1rem, 5vw, 3.5rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+    .know-copy p {
+      margin: 1rem 0 0;
+      max-width: 32rem;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.55;
+    }
+    .know-visual {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 0.85rem 0.95rem;
+      align-items: start;
+      width: min(100%, 34.5rem);
+      margin-left: auto;
+    }
+    .know-inputs,
+    .know-out {
+      display: grid;
+      gap: 0.7rem;
+    }
+    .know-site,
+    .know-pdf,
+    .know-base,
+    .know-cite {
+      position: relative;
+      margin: 0;
+      background: #fff;
+      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.42);
+    }
+    .know-site {
+      width: 100%;
+      padding: 0.7rem 0.75rem 0.8rem;
+      transform: rotate(-2.2deg);
+    }
+    .know-site__bar {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.55rem;
+      color: #6f6a63;
+      font-size: 0.68rem;
+    }
+    .know-site__dot {
+      width: 0.42rem;
+      height: 0.42rem;
+      border-radius: 999px;
+      background: #d8d2c6;
+    }
+    .know-site__nav {
+      display: flex;
+      gap: 0.55rem;
+      margin: 0 0 0.5rem;
+      color: #6f6a63;
+      font-size: 0.62rem;
+      font-weight: 650;
+    }
+    .know-site__hero {
+      height: 3.6rem;
+      background:
+        linear-gradient(180deg, rgba(27, 79, 134, 0.08), transparent 70%),
+        linear-gradient(135deg, #d7e4f2, #f3efe4 62%, #c9d7c4);
+    }
+    .know-site__name {
+      margin: 0.55rem 0 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .know-site__line {
+      margin: 0.2rem 0 0;
+      color: #6f6a63;
+      font-size: 0.72rem;
+    }
+    .know-pdf {
+      width: min(100%, 12.4rem);
+      margin-left: 1.15rem;
+      padding: 0.7rem 0.7rem 0.8rem;
+      transform: rotate(2.4deg);
+      z-index: 2;
+    }
+    .know-pdf__mark {
+      display: inline-block;
+      margin-bottom: 0.45rem;
+      padding: 0.12rem 0.35rem;
+      background: #1b4f86;
+      color: #fff;
+      font-size: 0.62rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+    }
+    .know-pdf p { margin: 0; font-size: 0.78rem; font-weight: 650; line-height: 1.3; }
+    .know-base {
+      width: 100%;
+      padding: 0.85rem 0.9rem 0.95rem;
+      z-index: 1;
+    }
+    .know-base__kicker,
+    .know-cite__kicker {
+      margin: 0;
+      color: #6f6a63;
+      font-size: 0.68rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .know-base__title,
+    .know-cite__title {
+      margin: 0.28rem 0 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .know-base ul {
+      margin: 0.65rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.32rem;
+    }
+    .know-base li {
+      padding: 0.38rem 0.48rem;
+      background: #f3f0e8;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .know-cite {
+      width: 100%;
+      padding: 0.9rem 0.95rem 1rem;
+      background: #1b4f86;
+      color: #fff;
+      z-index: 2;
+      transform: rotate(-1.2deg);
+    }
+    .know-cite__kicker { color: #d5e4f3; }
+    .know-cite p { margin: 0.4rem 0 0; font-size: 0.9rem; line-height: 1.35; font-weight: 600; }
+    .know-cite__source {
+      margin-top: 0.55rem;
+      color: #d5e4f3;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .team-section { padding-top: 2rem; }
+    .team-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.2rem;
+    }
+    .team-section h2 {
+      margin: 0;
+      max-width: 18ch;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+    .team-tools {
+      display: flex;
+      align-items: center;
+      gap: 0.15rem;
+    }
+    .team-kicker {
+      margin: 0 0.4rem 0 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .team-stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #ddd8cf;
+      min-height: 28rem;
+    }
+    .team-canvas { position: relative; }
+    .team-canvas > img,
+    .team-stage > img {
+      display: block;
+      width: 100%;
+      height: 38rem;
+      object-fit: cover;
+      object-position: 50% 6%;
+    }
+    .team-piece {
+      position: absolute;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .team-piece.is-in {
+      opacity: 1;
+      transform: none;
+    }
+    .team-said {
+      max-width: 16.5rem;
+      padding: 0.75rem 0.9rem;
+      background: #fff;
+      color: #161513;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      box-shadow: 0 16px 30px -18px rgba(17, 16, 14, 0.5);
+    }
+    .team-said--a { left: 1.15rem; top: 1.15rem; transform: translateY(14px) rotate(-2deg); }
+    .team-said--a.is-in { transform: rotate(-2deg); }
+    .team-said--b { right: 1.15rem; top: 1.2rem; transform: translateY(14px) rotate(2deg); }
+    .team-said--b.is-in { transform: rotate(2deg); }
+    .team-card {
+      width: min(18.5rem, calc(100% - 2rem));
+      padding: 0.9rem 1rem 1rem;
+      background: #fff;
+      box-shadow: 0 18px 34px -18px rgba(17, 16, 14, 0.48);
+    }
+    .team-card p { margin: 0; }
+    .team-card__label {
+      margin-bottom: 0.28rem;
+      color: #6f6a63;
+      font-size: 0.7rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .team-card__title {
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.28;
+    }
+    .team-card--image {
+      left: 1.2rem;
+      bottom: 10.1rem;
+      width: 12.6rem;
+      padding: 0.4rem 0.4rem 0.7rem;
+      transform: translateY(14px) rotate(-5deg);
+    }
+    .team-card--image.is-in { transform: rotate(-5deg); }
+    .team-card--image img { display: block; width: 100%; height: 7.2rem; object-fit: cover; }
+    .team-card--fact {
+      left: 1.2rem;
+      bottom: 1.15rem;
+      width: 17.6rem;
+      background: #1b4f86;
+      color: #fff;
+    }
+    .team-card--fact .team-card__label { color: #d5e4f3; }
+    .team-card--chart {
+      left: 19.5rem;
+      bottom: 1.15rem;
+      width: 16.4rem;
+      padding: 0.75rem 0.8rem 0.55rem;
+      transform: translateY(14px) rotate(1.5deg);
+    }
+    .team-card--chart.is-in { transform: rotate(1.5deg); }
+    .team-card--chart svg { display: block; width: 100%; height: 7.4rem; }
+    .team-card--source {
+      left: 14.6rem;
+      bottom: 10.35rem;
+      width: 13.4rem;
+      transform: translateY(14px) rotate(-2deg);
+    }
+    .team-card--source.is-in { transform: rotate(-2deg); }
+    .team-deck {
+      right: 1.15rem;
+      bottom: 1.15rem;
+      width: min(19.6rem, calc(100% - 2rem));
+      padding: 1.15rem 1.2rem 1.2rem;
+      background: #fff;
+      color: #161513;
+      box-shadow: 0 24px 44px -20px rgba(17, 16, 14, 0.5);
+      transform: translateY(14px) rotate(1.2deg);
+    }
+    .team-deck.is-in { transform: rotate(1.2deg); }
+    .team-deck .team-card__label { color: #5c5852; }
+    .team-deck .team-card__title {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+    }
+    .team-deck__rule {
+      height: 3px;
+      margin: 0.75rem 0 0.8rem;
+      background: #11100e;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .team-deck.is-in .team-deck__rule { transform: scaleX(1); }
+    .team-deck ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.42rem;
+    }
+    .team-deck li {
+      display: grid;
+      grid-template-columns: 1.5rem minmax(0, 1fr);
+      gap: 0.45rem;
+      align-items: start;
+      padding: 0.48rem 0.55rem;
+      background: #f3f0e8;
+      color: #161513;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.35;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .team-deck li span {
+      color: #b3ada3;
+      font-variant-numeric: tabular-nums;
+      font-weight: 750;
+    }
+    .team-deck.is-in li { opacity: 1; transform: none; }
+    .team-deck.is-in li:nth-child(1) { transition-delay: 0.12s; }
+    .team-deck.is-in li:nth-child(2) { transition-delay: 0.24s; }
+    .team-deck.is-in li:nth-child(3) { transition-delay: 0.36s; }
+
+    @media (min-width: 900px) {
+      .about-grid { grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr); }
+      .how-grid { grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.9fr); }
+      .know-grid { grid-template-columns: minmax(0, 1.02fr) minmax(20rem, 0.98fr); }
+      .place-list__photo { width: 8.4rem; margin: 0 -4.4rem 0 1.4rem; }
+      .place-list__photo img { height: 6.1rem; }
+    }
+    @media (max-width: 899px) {
+      .hero-shell {
+        min-height: 100dvh;
+        justify-content: flex-start;
+        padding: calc(var(--cntxt-top-h) + max(1.5rem, env(safe-area-inset-top))) 0.85rem 1.6rem;
+      }
+      .hero-lockup {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.15rem;
+      }
+      .hero-copy { align-self: stretch; }
+      .hero-wordmark {
+        font-size: clamp(4.4rem, 22vw, 6.4rem);
+      }
+      .hero-tagline { max-width: none; font-size: 1.55rem; }
+      .hero-blurb { font-size: 0.98rem; }
+      .hero-copy { order: 1; }
+      .hero-actions { order: 2; margin-top: 0; }
+      .hero-frame { order: 3; gap: 0.35rem; align-items: center; }
+      .hero-paren { flex: 0 0 auto; width: 2.7rem; height: 26.8rem; }
+      .hero-paren svg { width: 100%; height: 100%; overflow: visible; }
+      .hero-paren path { stroke-width: 7.5px; vector-effect: non-scaling-stroke; }
+      .hero-cycle {
+        width: min(100%, 16.6rem);
+        height: 23.6rem;
+      }
+      .hero-print { width: 14.5rem; top: 1.7rem; right: 0.45rem; }
+      .hero-print img, .hero-print svg { height: 9.7rem; }
+      .hero-slide--chart .hero-print { top: 1.7rem; }
+      .hero-slide--chart .hero-print svg { height: 9.7rem; }
+      .hero-panel {
+        top: 11.5rem;
+        left: 0.15rem;
+        bottom: auto;
+        width: min(15.3rem, calc(100% - 0.3rem));
+        padding: 0.9rem 0.95rem 0.95rem;
+      }
+      .hero-slide--chart .hero-panel { top: 11.4rem; }
+      .hero-panel__said { font-size: 0.76rem; }
+      .hero-panel__fact { margin-top: 0.5rem; font-size: 1.32rem; }
+      .hero-panel__note { margin-top: 0.58rem; font-size: 0.82rem; line-height: 1.45; }
+      .hero-panel__source { margin-top: 0.62rem; }
+      .hero-actions { justify-content: flex-start; }
+      .print-stack { min-height: 20rem; }
+      .place-list { padding-right: 1.4rem; }
+      .how-visual { min-height: 20rem; }
+      .know-visual {
+        grid-template-columns: 1fr;
+        width: 100%;
+        margin-left: 0;
+        gap: 0.75rem;
+      }
+      .know-site,
+      .know-pdf,
+      .know-base,
+      .know-cite {
+        width: 100%;
+        margin-left: 0;
+        transform: none;
+      }
+      .how-visual__photo { margin-left: 0; }
+      .team-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.7rem;
+      }
+      .team-section h2 { max-width: none; }
+      .team-stage {
+        display: block;
+        overflow: visible;
+        background: transparent;
+        min-height: 0;
+        border-radius: 0;
+      }
+      .team-canvas {
+        display: grid;
+        grid-template-columns: 7.6rem minmax(0, 1fr);
+        gap: 0.55rem;
+        overflow: visible;
+        border-radius: 0;
+        background: transparent;
+      }
+      .team-canvas > img {
+        grid-column: 1 / -1;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        object-position: 50% 42%;
+        border-radius: 4px;
+      }
+      .team-piece {
+        position: relative;
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        transform: none;
+      }
+      .team-said--a,
+      .team-said--b {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+      }
+      .team-card--image {
+        order: 4;
+        width: 100%;
+        padding: 0.28rem 0.28rem 0.45rem;
+      }
+      .team-card--image img { height: 4.4rem; }
+      .team-card--source {
+        order: 5;
+        width: 100%;
+        padding: 0.55rem 0.65rem 0.6rem;
+      }
+      .team-card--source .team-card__title { font-size: 0.82rem; }
+      .team-card--fact {
+        order: 6;
+        grid-column: 1 / -1;
+        width: auto;
+      }
+      .team-card--chart,
+      .team-deck {
+        position: relative;
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        width: 100%;
+        margin-top: 0.65rem;
+      }
+      .team-said--a.is-in,
+      .team-said--b.is-in,
+      .team-card--image.is-in,
+      .team-card--chart.is-in,
+      .team-card--source.is-in,
+      .team-deck.is-in { transform: none; }
+      .team-card--chart svg { height: 7.4rem; }
+    }
+    @media (max-width: 379px) {
+      .hero-wordmark { font-size: 4rem; }
+      .hero-tagline { font-size: 1.38rem; }
+      .hero-paren { flex: 0 0 auto; width: 2.45rem; height: 25.8rem; }
+      .hero-cycle { width: min(100%, 15.6rem); height: 22.8rem; }
+      .hero-print { width: 13.7rem; top: 1.55rem; }
+      .hero-print img, .hero-print svg { height: 9.1rem; }
+      .hero-slide--chart .hero-print { top: 1.55rem; }
+      .hero-slide--chart .hero-print svg { height: 9.15rem; }
+      .hero-panel { top: 10.8rem; width: min(14.5rem, calc(100% - 0.25rem)); }
+      .hero-slide--chart .hero-panel { top: 10.75rem; }
+      .hero-panel__fact { font-size: 1.2rem; }
+      .team-canvas { grid-template-columns: 6.8rem minmax(0, 1fr); }
+      .team-card--image img { height: 4rem; }
+    }
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .landing-top {
+      .hero-slide,
+      .hero-piece,
+      .team-piece,
+      .team-deck li,
+      .team-deck__rule {
         transition: none;
       }
-      .hero-enter {
-        animation: none;
-      }
-    }
-    @media (prefers-contrast: more) {
-      .lede, .steps p, .kicker, h2, .audience { color: var(--ink); }
-      .cntxt-top, .steps li, .landing-nav-mobile a { border-color: var(--ink); }
+      .hero-piece,
+      .team-piece,
+      .team-said--a,
+      .team-said--b,
+      .team-card--image { transform: none; }
+      .hero-print { transform: none; }
+      .team-deck.is-in li { opacity: 1; transform: none; }
+      .team-deck.is-in .team-deck__rule { transform: scaleX(1); }
     }
   </style>
 </head>
 <body class="cntxt-shell">
-  <a class="skip" href="#how">Skip to content</a>
+  <a class="skip" href="#about">Skip to content</a>
   <header class="cntxt-top landing-top" id="landing-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="./">CNTXT</a>
-      <div class="landing-top__actions">
-        <a class="cntxt-link cntxt-link--cta" href="sessions/">Sessions</a>
+      <a class="cntxt-brand" href="./">
+        <img class="cntxt-brand__mark" src="favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Primary">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="sessions/1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="sessions/help/faq.html">Questions</a></li>
+        </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="sessions/record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
           <span class="nav-toggle__bars" aria-hidden="true"></span>
         </button>
       </div>
-      <nav class="landing-top__desktop" aria-label="Primary">
-        <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" href="sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions/help/faq.html">Questions</a></li>
-        </ul>
-      </nav>
     </div>
-    <div class="landing-nav-panel" id="nav-panel" hidden>
+    <div class="landing-nav-panel cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="landing-nav-mobile" aria-label="Mobile menu">
         <a href="sessions/">Sessions</a>
+        <a href="sessions/1992-debate/">Demo</a>
         <a href="sessions/help/faq.html">Questions</a>
+        <a class="cntxt-link--cta" href="sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
     </div>
   </header>
   <main id="story">
-    <section class="hero-shell hero-shell--light" aria-labelledby="product">
-      <div class="hero-inner">
+    <section class="hero-shell hero-shell--light" aria-labelledby="hero-title">
+      <div class="hero-lockup">
         <div class="hero-copy">
-          <p class="kicker hero-enter">Intelligence behind what you say</p>
-          <p class="promise hero-enter hero-enter--delay">We see what you mean.</p>
-          <div class="cta-row hero-enter hero-enter--delay">
-            <a class="btn btn-play" href="app/?return=/cntxt/sessions/record/">Start live session</a>
-            <a class="quiet" href="sessions/1992-debate/">Watch the 1992 demo</a>
-          </div>
+          <h1 id="hero-title" class="hero-wordmark">CNTXT</h1>
+          <p class="hero-tagline">We see what you mean.</p>
+          <p class="hero-blurb">CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
         </div>
-        <aside class="hero-preview hero-enter hero-enter--delay" aria-label="Example of sourced context during a live session">
-          <div class="hero-preview__head">
-            <p class="hero-preview__pill"><span class="hero-preview__live" aria-hidden="true"></span> Live session</p>
-            <p class="hero-preview__meta">Meeting · 12:04</p>
+        <div class="hero-frame">
+          <span class="hero-paren" aria-hidden="true">
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M46 8 C4 66 4 214 46 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+          </span>
+          <div class="hero-cycle" id="hero-cycle" data-hero-cycle tabindex="0" aria-roledescription="carousel" aria-label="Spoken examples and the context CNTXT adds">
+            <article class="hero-slide is-active" data-hero-slide>
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/berlin.jpg" alt="The Berlin Wall and a border sign in front of the Brandenburg Gate" width="1400" height="933">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>When did the Berlin Wall open?</p>
+                <p class="hero-panel__fact">9 November 1989</p>
+                <p class="hero-panel__note">Border crossings opened that evening</p>
+                <p class="hero-panel__source">German Federal Government</p>
+              </div>
+            </article>
+            <article class="hero-slide" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/monet.jpg" alt="Claude Monet painting of water lilies on a pond" width="1344" height="832">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>Where did Monet paint the water lilies?</p>
+                <p class="hero-panel__fact">Giverny</p>
+                <p class="hero-panel__note">He worked on the series from the 1890s until 1926</p>
+                <p class="hero-panel__source">Musée Marmottan Monet</p>
+              </div>
+            </article>
+            <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <svg viewBox="0 0 420 252" role="img" aria-label="Bar chart of US annual average inflation: 1.2 percent in 2020, 4.7 percent in 2021, and 8.0 percent in 2022">
+                  <rect width="420" height="252" fill="#f7f5f0"></rect>
+                  <text x="22" y="30" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">US inflation, annual average</text>
+                  <rect x="42" y="132" width="72" height="36" fill="#8f887c"></rect>
+                  <rect x="164" y="96" width="72" height="72" fill="#8a847a"></rect>
+                  <rect x="286" y="52" width="72" height="116" fill="#11100e"></rect>
+                  <text x="50" y="124" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">1.2%</text>
+                  <text x="172" y="88" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">4.7%</text>
+                  <text x="294" y="44" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">8.0%</text>
+                  <text x="56" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2020</text>
+                  <text x="178" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2021</text>
+                  <text x="300" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2022</text>
+                </svg>
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>How hot did prices run in 2022?</p>
+                <p class="hero-panel__fact">8.0 percent</p>
+                <p class="hero-panel__note">CPI-U annual average, up from 4.7 percent in 2021</p>
+                <p class="hero-panel__source">Bureau of Labor Statistics</p>
+              </div>
+            </article>
+            <article class="hero-slide" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/amazon.jpg" alt="Aerial photograph of the Amazon River winding through rainforest" width="1100" height="729">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>Is the Amazon really the biggest river?</p>
+                <p class="hero-panel__fact">Largest flow</p>
+                <p class="hero-panel__note">By discharge, it carries more water than any other river</p>
+                <p class="hero-panel__source">US Geological Survey</p>
+              </div>
+            </article>
+            <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <svg viewBox="0 0 420 252" role="img" aria-label="Distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers, about 874,000 times slower">
+                  <rect width="420" height="252" fill="#f7f5f0"></rect>
+                  <text x="28" y="36" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
+                  <text x="28" y="78" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
+                  <text x="28" y="112" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
+                  <line x1="28" y1="132" x2="392" y2="132" stroke="#ddd6c8" stroke-width="1"></line>
+                  <text x="28" y="160" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
+                  <text x="28" y="194" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
+                  <text x="214" y="192" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
+                </svg>
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>How fast is light, really?</p>
+                <p class="hero-panel__fact">299,792,458 m/s</p>
+                <p class="hero-panel__note">Exact speed of light in a vacuum</p>
+                <p class="hero-panel__source">National Institute of Standards and Technology</p>
+              </div>
+            </article>
+            <p class="sr-only" data-hero-status aria-live="polite"></p>
           </div>
-          <p class="hero-preview__quote">"Infrastructure spend tracked below peer cities for three straight years."</p>
-          <ul class="hero-preview__stack">
-            <li>
-              <span class="hero-preview__tag">Claim</span>
-              <span>Spend compared to a basket of similar metro budgets.</span>
-            </li>
-            <li>
-              <span class="hero-preview__tag">Source</span>
-              <span><span class="hero-preview__source">City audit report, 2024</span> linked on the topic page.</span>
-            </li>
-            <li>
-              <span class="hero-preview__tag">Context</span>
-              <span>You keep judging; CNTXT surfaces citations as people speak.</span>
-            </li>
-          </ul>
-        </aside>
-      </div>
-      <div
-        class="hero-floor hero-stage"
-        id="hero-stage"
-        role="img"
-        aria-label="Full-width audio spectrum on a light surface, overlapping the CNTXT title"
-      >
-        <h1 id="product" class="hero-brand">CNTXT</h1>
-        <canvas
-          class="hero-floor__spectrum"
-          data-hero-spectrum
-          width="1280"
-          height="320"
-          aria-hidden="true"
-        ></canvas>
-        <canvas
-          class="hero-floor__particles"
-          data-hero-particles
-          width="1280"
-          height="320"
-          aria-hidden="true"
-        ></canvas>
+          <span class="hero-paren" aria-hidden="true">
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M10 8 C52 66 52 214 10 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <div class="hero-actions">
+          <a class="cntxt-link cntxt-link--cta hero-cta" href="app/?return=/cntxt/sessions/record/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>
+            <span>Start live session</span>
+          </a>
+          <button class="hero-pause" type="button" data-hero-pause aria-pressed="false" aria-label="Pause examples">
+            <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.2" height="12" fill="currentColor"></rect><rect x="9.8" y="2" width="3.2" height="12" fill="currentColor"></rect></svg>
+            <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"></path></svg>
+          </button>
+        </div>
       </div>
     </section>
-    <div class="story">
-      <section aria-labelledby="how">
-        <div class="story-intro">
-          <p class="lede">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
-          <p class="audience">For listeners, journalists, and teams who think in speech.</p>
+
+    <section class="editorial" id="about" aria-labelledby="about-heading">
+      <div class="editorial__meta">
+        <p>Cited context, while people talk</p>
+        <p class="editorial__mark">(01)</p>
+      </div>
+      <div class="about-grid">
+        <div class="about-copy">
+          <h2 id="about-heading">A spoken question can open a source.</h2>
+          <p>A date, a photograph, a chart, and the citation can land on the page before the next person speaks.</p>
         </div>
-        <h2 id="how">How it works</h2>
-        <ol class="steps">
-          <li>
-            <span>01</span>
-            <h3>Transcribe</h3>
-            <p>Local Whisper, AssemblyAI, or Deepgram.</p>
-          </li>
-          <li>
-            <span>02</span>
-            <h3>Claims</h3>
-            <p>Extract and type claims, then group them into topics.</p>
-          </li>
-          <li>
-            <span>03</span>
-            <h3>Citations</h3>
-            <p>Research checkable claims and keep facts with real source URLs.</p>
-          </li>
-          <li>
-            <span>04</span>
-            <h3>Topic pages</h3>
-            <p>Scrollable pages and a timeline for replay or live listening.</p>
-          </li>
-        </ol>
-      </section>
+        <div class="print-stack" aria-hidden="true">
+          <figure><img src="assets/antarctica.jpg" alt="" width="1100" height="824"></figure>
+          <figure><img src="assets/solar.jpg" alt="" width="1400" height="944"></figure>
+          <figure><img src="assets/meeting.jpg" alt="" width="1280" height="851"></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="editorial" id="places" aria-labelledby="places-heading">
+      <div class="editorial__meta">
+        <p>Built for any spoken setting</p>
+        <p class="editorial__mark">(02)</p>
+      </div>
+      <h2 id="places-heading" class="sr-only">Where CNTXT is used</h2>
+      <ul class="place-list">
+        <li>Lectures</li>
+        <li class="is-hot"><span class="place-list__word">Meetings</span>
+          <span class="place-list__photo"><img src="assets/meeting.jpg" alt="" width="1280" height="851"></span>
+        </li>
+        <li>Interviews</li>
+        <li>Podcasts</li>
+        <li>Briefings</li>
+      </ul>
+    </section>
+
+    <section class="editorial" id="how" aria-labelledby="how-heading">
+      <div class="editorial__meta">
+        <p>Live sessions keep a cited record</p>
+        <p class="editorial__mark">(03)</p>
+      </div>
+      <h2 id="how-heading" class="sr-only">How it works</h2>
+      <div class="how-grid">
+        <div>
+          <ol class="how-list">
+            <li>Listen</li>
+            <li>Transcribe</li>
+            <li>Find context</li>
+            <li>Present</li>
+          </ol>
+          <p class="how-note">Start a live session and speak naturally. Finished sentences become a transcript, checkable claims keep their sources, and the cited pages stay ready for replay. The public 1992 session is open as a <a href="sessions/1992-debate/">demo</a>.</p>
+        </div>
+        <div class="how-visual" aria-hidden="true">
+          <figure class="how-visual__photo"><img src="assets/solar.jpg" alt="" width="1400" height="944"></figure>
+          <article class="how-visual__card">
+            <p class="how-visual__kicker">Presentation ready</p>
+            <p class="how-visual__title">Rooftop solar briefing</p>
+            <ol>
+              <li>Spoken question, kept with the transcript</li>
+              <li>EIA solar share and generation chart</li>
+              <li>Source attached for replay</li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="editorial" id="knowledge" aria-labelledby="knowledge-heading">
+      <div class="editorial__meta">
+        <p>Bring your own sources</p>
+        <p class="editorial__mark">(04)</p>
+      </div>
+      <div class="know-grid">
+        <div class="know-copy">
+          <h2 id="knowledge-heading">Give CNTXT more context by adding your own knowledge base or your company's.</h2>
+          <p>Enter a website address and CNTXT imports its pages, then shows how many were included. You can also upload PDFs.</p>
+          <p>During a conversation, when something related comes up, CNTXT brings up the relevant information and cites the source.</p>
+        </div>
+        <div class="know-visual" aria-hidden="true">
+          <div class="know-inputs">
+            <article class="know-site">
+              <div class="know-site__bar"><span class="know-site__dot"></span><span class="know-site__dot"></span><span class="know-site__dot"></span> northline.example</div>
+              <div class="know-site__nav"><span>Warranty</span><span>Install</span><span>About</span></div>
+              <div class="know-site__hero"></div>
+              <p class="know-site__name">Northline Solar</p>
+              <p class="know-site__line">18 pages included</p>
+            </article>
+            <article class="know-pdf">
+              <span class="know-pdf__mark">PDF</span>
+              <p>Rooftop warranty guide</p>
+            </article>
+          </div>
+          <div class="know-out">
+            <article class="know-base">
+              <p class="know-base__kicker">Knowledge base</p>
+              <p class="know-base__title">Northline Solar</p>
+              <ul>
+                <li>Website import, 18 pages</li>
+                <li>Rooftop warranty guide.pdf</li>
+              </ul>
+            </article>
+            <article class="know-cite">
+              <p class="know-cite__kicker">Cited from your knowledge base</p>
+              <p class="know-cite__title">25-year panel warranty</p>
+              <p>Northline covers materials and workmanship for 25 years on installed arrays.</p>
+              <p class="know-cite__source">northline.example/warranty</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="editorial team-section" id="team" aria-labelledby="team-heading">
+      <div class="editorial__meta">
+        <p>Talk freely. CNTXT keeps the notes.</p>
+        <p class="editorial__mark">(05)</p>
+      </div>
+      <div class="team-head">
+        <h2 id="team-heading">A conversation can stay a conversation.</h2>
+        <div class="team-tools">
+          <p class="team-kicker">Meeting session</p>
+          <button class="team-icon" type="button" data-team-pause aria-pressed="false" aria-label="Pause assembly">
+            <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.2" height="12" fill="currentColor"></rect><rect x="9.8" y="2" width="3.2" height="12" fill="currentColor"></rect></svg>
+            <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"></path></svg>
+          </button>
+          <button class="team-icon" type="button" data-team-replay aria-label="Replay assembly">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.4-3.4" fill="none" stroke="currentColor" stroke-width="1.6"></path><path d="M3 2.8v3.4h3.4" fill="none" stroke="currentColor" stroke-width="1.6"></path></svg>
+          </button>
+        </div>
+      </div>
+      <div class="team-stage" id="team-stage" data-team-step="0">
+        <div class="team-canvas">
+        <img src="assets/team-talk.jpg" alt="Two women and two men talking together around a table in a bright workspace" width="1280" height="720">
+        <p class="team-piece team-said team-said--a" data-team-piece="0">Could the south roof carry a solar array?</p>
+        <p class="team-piece team-said team-said--b" data-team-piece="1">What share of US power is solar now?</p>
+        <figure class="team-piece team-card team-card--image" data-team-piece="2">
+          <img src="assets/solar.jpg" alt="Workers installing solar panels on a commercial roof" width="1400" height="944">
+        </figure>
+        <article class="team-piece team-card team-card--fact" data-team-piece="3">
+          <p class="team-card__label">Cited fact</p>
+          <p class="team-card__title">EIA reports solar supplied about 6.9 percent of US electricity generation in 2024.</p>
+        </article>
+        <article class="team-piece team-card team-card--source" data-team-piece="5">
+          <p class="team-card__label">Source</p>
+          <p class="team-card__title">US Energy Information Administration</p>
+        </article>
+        </div>
+        <article class="team-piece team-card team-card--chart" data-team-piece="4">
+          <p class="team-card__label">Generation</p>
+          <svg viewBox="0 0 280 128" role="img" aria-label="US solar generation rose from 107 terawatthours in 2019 to 304 terawatthours in 2024">
+            <text x="8" y="14" fill="#161513" font-size="11" font-family="Inter, sans-serif" font-weight="700">107 TWh</text>
+            <text x="214" y="14" fill="#161513" font-size="11" font-family="Inter, sans-serif" font-weight="700">304 TWh</text>
+            <rect x="8" y="86" width="28" height="24" fill="#8fb0d0"></rect>
+            <rect x="52" y="76" width="28" height="34" fill="#6f9bc4"></rect>
+            <rect x="96" y="64" width="28" height="46" fill="#4f86b6"></rect>
+            <rect x="140" y="52" width="28" height="58" fill="#3a73a8"></rect>
+            <rect x="184" y="42" width="28" height="68" fill="#2a6298"></rect>
+            <rect x="228" y="24" width="28" height="86" fill="#1b4f86"></rect>
+            <text x="8" y="124" fill="#5c5852" font-size="10" font-family="Inter, sans-serif">2019</text>
+            <text x="226" y="124" fill="#5c5852" font-size="10" font-family="Inter, sans-serif">2024</text>
+          </svg>
+        </article>
+        <article class="team-piece team-card team-deck" data-team-piece="6">
+          <p class="team-card__label">Presentation ready</p>
+          <p class="team-card__title">Rooftop solar briefing</p>
+          <div class="team-deck__rule" aria-hidden="true"></div>
+          <ol>
+            <li><span>01</span> Roof question, kept with the transcript</li>
+            <li><span>02</span> Solar share: about 6.9 percent in 2024</li>
+            <li><span>03</span> Generation: 107 to 304 terawatthours, 2019 to 2024</li>
+          </ol>
+        </article>
+      </div>
+      <p class="sr-only" data-team-status aria-live="polite"></p>
+    </section>
+
+    <div class="story">
       <section id="faq" class="faq-section" aria-labelledby="faq-heading">
         <h2 id="faq-heading">Questions</h2>
         <p class="faq-section__lede">
@@ -706,9 +1267,13 @@
       </section>
     </div>
   </main>
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--brand">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
+        <div class="cntxt-foot__brand">
+          <strong>CNTXT</strong>
+          <p>A context companion for meetings, interviews, classes, and any spoken setting.</p>
+        </div>
         <nav class="cntxt-foot__group" aria-label="Product">
           <p class="cntxt-foot__label" id="foot-product">Product</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
@@ -721,49 +1286,45 @@
           <p class="cntxt-foot__label" id="foot-help">Help</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
             <li><a href="sessions/help/faq.html">Questions</a></li>
+            <li><a href="sessions/help/live-research.html">Live research</a></li>
+            <li><a href="sessions/help/saving-sessions.html">Saving sessions</a></li>
+          </ul>
+        </nav>
+        <nav class="cntxt-foot__group" aria-label="Account">
+          <p class="cntxt-foot__label" id="foot-account">Account</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-account">
+            <li><a href="app/">Sign in</a></li>
+            <li><a href="app/sessions.html">My sessions</a></li>
           </ul>
         </nav>
       </div>
       <div class="cntxt-foot__legal">
         <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="app/privacy.html">Privacy</a> · <a href="app/terms.html">Terms</a></p>
+        <p class="cntxt-foot__copy">Photographs: Monster4711 Berlin Wall, CC0. Claude Monet Water Lilies, public domain. NASA ISS Amazon River, public domain. NSF Josh Landis Antarctica, public domain. Dennis Schroeder, NREL rooftop solar, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain.</p>
       </div>
     </div>
   </footer>
   <script type="module" src="footer.js"></script>
   <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
-    import { mountHeroStage } from "./hero-hub.js"
-
-    const stageRoot = document.getElementById("hero-stage")
-    if (stageRoot) mountHeroStage(stageRoot)
-
+    import { mountHeroCycle } from "./hero-cycle.js"
+    import { mountTeamAssemble } from "./team-assemble.js"
+    const cycle = document.getElementById("hero-cycle")
+    if (cycle) mountHeroCycle(cycle)
+    const team = document.getElementById("team-stage")
+    if (team) mountTeamAssemble(team)
     const topBar = document.getElementById("landing-top")
-    const toggle = document.getElementById("nav-toggle")
-    const panel = document.getElementById("nav-panel")
     if (topBar) topBar.classList.add("is-revealed")
-    if (toggle && panel) {
-      const mqDesktop = window.matchMedia("(min-width: 721px)")
-      const setOpen = (open) => {
-        toggle.setAttribute("aria-expanded", open ? "true" : "false")
-        toggle.querySelector(".sr-only").textContent = open ? "Close menu" : "Open menu"
-        panel.hidden = !open
-        panel.classList.toggle("is-open", open)
-      }
-      toggle.addEventListener("click", () => setOpen(panel.hidden))
-      panel.addEventListener("click", (event) => {
-        if (event.target instanceof HTMLAnchorElement) setOpen(false)
-      })
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !panel.hidden) setOpen(false)
-      })
-      mqDesktop.addEventListener("change", () => {
-        if (mqDesktop.matches) setOpen(false)
-      })
-    }
   </script>
   <script type="module">
     import { runAuthHandoff } from "./app/api-session.js";
     await runAuthHandoff("./app/api-config.json", { signInPath: "./app/index.html" });
+    const { mountAccountChip } = await import("./account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./app/api-config.json",
+      signInPath: "./app/index.html",
+      sessionsHref: "./app/sessions.html",
+    });
   </script>
 </body>
 </html>

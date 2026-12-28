@@ -102,6 +102,45 @@ test("pickBestCitationSentence prefers claim detail over later subject-name repe
   assert.match(florencePick, /city of the Italian region/i);
 });
 
+test("citation text drops pronunciation guides and keeps life dates", () => {
+  const eiffel = pickBestCitationSentence(
+    "The Eiffel Tower ( EYE-fəl; French: Tour Eiffel [tuʁ ɛfɛl] ) is a lattice tower on the Champ de Mars in Paris, France.",
+    "Eiffel Tower",
+    "The Eiffel Tower is in Paris.",
+  );
+  assert.equal(
+    eiffel,
+    "The Eiffel Tower is a lattice tower on the Champ de Mars in Paris, France.",
+  );
+  const monet = pickBestCitationSentence(
+    "Oscar-Claude Monet (UK: , US: ; French: [klod mɔnɛ]; 14 November 1840 – 5 December 1926) was a French painter and founder of Impressionism.",
+    "Claude Monet",
+  );
+  assert.match(monet, /14 November 1840/);
+  assert.doesNotMatch(monet, /klod|UK:|French:/);
+  const florence = pickBestCitationSentence(
+    "Florence (Italian: Firenze) is the capital and most populous city of the Italian region of Tuscany.",
+    "Florence",
+  );
+  assert.match(florence, /Italian: Firenze/);
+  const perot = pickBestCitationSentence(
+    "Henry Ross Perot ( pə-ROH; June 27, 1930 – July 9, 2019) was an American businessman, politician, and philanthropist.",
+    "Ross Perot",
+  );
+  assert.match(perot, /June 27, 1930/);
+  assert.doesNotMatch(perot, /pə-ROH/);
+});
+
+test("pickBestCitationSentence prefers a self-contained sentence over He, She, or It", () => {
+  const picked = pickBestCitationSentence(
+    "Marie Curie won two Nobel Prizes, in Physics and in Chemistry. She was the only person to win a Nobel Prize in two different scientific fields.",
+    "Marie Curie",
+    "Marie Curie won two Nobel Prizes.",
+  );
+  assert.match(picked, /Marie Curie won two Nobel Prizes/);
+  assert.doesNotMatch(picked, /^She /);
+});
+
 test("pickBestCitationSentence skips pronoun-led Wikipedia fragments", () => {
   const raw =
     "... Ross Perot announced a campaign. He ran an independent campaign in 1992 as the nominee.";

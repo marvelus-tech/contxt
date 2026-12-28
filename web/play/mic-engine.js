@@ -575,7 +575,7 @@ function grammaticalSubjectPhrase(claimText) {
   if (!base) return void 0;
   const verb = SUBJECT_VERB.exec(base);
   let nounPhrase = (verb ? base.slice(0, verb.index) : base).trim();
-  nounPhrase = nounPhrase.replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
+  nounPhrase = nounPhrase.replace(/^(?:in|on|by|during)\s+['\u2019]?\d{1,4}\s*,?\s+/i, "").replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
   return nounPhrase;
@@ -945,8 +945,20 @@ function splitSentences(text) {
   );
   return joinAbbreviationParts(parts);
 }
+var LIFE_DATES = /\b(?:c\.\s*)?\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\s*[\u2013-]\s*\d{1,2}\s+[A-Za-z]+\s+\d{3,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\s*[\u2013-]\s*(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{3,4}\b/;
+var PRONUNCIATION_RESPELLING = /\b[A-Z]{2,}(?:-[A-Za-z\u00C0-\u024F\u0250-\u02AF]+)+\b|\b[\p{L}]*[əɪʊɔæɑɒɛθðʃʒŋ][\p{L}]*-[\p{L}]+\b|\b[\p{L}]+-[A-Z]{2,}\b/u;
+function stripPronunciationGuides(text) {
+  return text.replace(/\(([^()]*)\)/g, (full, inner) => {
+    const pronunciation = /\[[^\[\]]+\]/.test(inner) || PRONUNCIATION_RESPELLING.test(inner) || /\b(?:UK|US)\s*:/.test(inner) && /(?:French|pronounced|\[)/i.test(inner);
+    if (!pronunciation) return full;
+    const dates = inner.match(LIFE_DATES)?.[0];
+    return dates ? `(${dates})` : "";
+  }).replace(/\s{2,}/g, " ").replace(/\s+([,.;:!?])/g, "$1").trim();
+}
 function normalizeSnippetInput(content) {
-  return content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim();
+  return stripPronunciationGuides(
+    content.replace(/^(\.\.\.|…)+\s*/u, "").replace(/\s+/g, " ").trim()
+  );
 }
 function isSnippetFragment(sentence) {
   const t = sentence.trim();
@@ -1075,11 +1087,39 @@ function pickBestCitationSentence(text, subjectHint, claimContext) {
     const detail = distinctive.length > 0 ? distinctive : salienceTokensFromClaim(claimContext);
     const bestHits = detail.filter((token) => tokenInText(token, best)).length;
     const firstHits = detail.filter((token) => tokenInText(token, firstMeaningful)).length;
-    if (bestHits <= firstHits) return firstMeaningful;
+    if (bestHits <= firstHits) best = firstMeaningful;
   }
-  if (best) return best;
-  if (firstMeaningful) return firstMeaningful;
-  return sentences[0]?.trim() ?? normalized;
+  const chosen = best || firstMeaningful || sentences[0]?.trim() || normalized;
+  return preferSelfContainedSentence(chosen, sentences, claimContext, hints);
+}
+var SUBJECT_PRONOUN_LEAD = /^(?:He|She|It)\b/;
+function preferSelfContainedSentence(chosen, sentences, claimContext, hints) {
+  if (!chosen || !SUBJECT_PRONOUN_LEAD.test(chosen)) return chosen;
+  let alt = "";
+  let altScore = Number.NEGATIVE_INFINITY;
+  sentences.forEach((raw, index) => {
+    const sentence = raw.trim();
+    if (!sentence || SUBJECT_PRONOUN_LEAD.test(sentence)) return;
+    if (isSnippetFragment(sentence) || !sentenceEndsComplete(sentence)) return;
+    const score = scoreSentenceForClaim(sentence, index, claimContext, hints);
+    if (score > altScore) {
+      altScore = score;
+      alt = sentence;
+    }
+  });
+  if (!alt) return chosen;
+  const chosenIndex = Math.max(0, sentences.findIndex((sentence) => sentence.trim() === chosen));
+  const chosenScore = scoreSentenceForClaim(chosen, chosenIndex, claimContext, hints);
+  const namedHit = hints.length === 0 || hints.some((token) => tokenInText(token, alt));
+  const detail = claimContext ? salienceTokensFromClaim(claimContext).filter(
+    (token) => token.length > 2 && !tokenMatchesHint(token, hints)
+  ) : [];
+  const chosenHits = detail.filter((token) => tokenInText(token, chosen)).length;
+  const altHits = detail.filter((token) => tokenInText(token, alt)).length;
+  const comparableDetail = detail.length === 0 || altHits >= chosenHits;
+  const claimSupported = !claimContext || claimTokenOverlap(claimContext, alt) >= 0.08 || altHits > 0;
+  if (claimSupported && namedHit && comparableDetail && altScore >= chosenScore - 16) return alt;
+  return chosen;
 }
 function cleanWikipediaSnippet(content, subjectHint) {
   const normalized = normalizeSnippetInput(content);
@@ -1146,7 +1186,7 @@ function scaleWordsFromText(text) {
 }
 function researchTokensFromText(text) {
   const tokens = matchTokens(text).filter(
-    (token) => !QUERY_STOP2.has(token) && !isMegaDigitToken(token)
+    (token) => !QUERY_STOP2.has(token) && !isMegaDigitToken(token) && !/^\d+$/.test(token) && !/^(?:19|20)\d{2}$/.test(token)
   );
   for (const scale of scaleWordsFromText(text)) {
     if (!tokens.includes(scale)) tokens.push(scale);
@@ -1648,10 +1688,13 @@ async function disambiguationLinks(title, fetchImpl) {
 function subjectTokens(subject) {
   return subject.toLowerCase().replace(/^the\s+/, "").split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 1);
 }
+function isBareNumberToken(token) {
+  return /^\d+$/.test(token) || /^(?:19|20)\d{2}$/.test(token);
+}
 function remainingClaimTokens(claimText, subject) {
   const subjectSet = new Set(subjectTokens(subject));
   return salienceTokensFromClaim(digitizeNumbers(claimText)).filter(
-    (token) => !subjectSet.has(token) && token.length > 2
+    (token) => !subjectSet.has(token) && token.length > 2 && !isBareNumberToken(token)
   );
 }
 function pageHaystack(page) {
@@ -1721,8 +1764,6 @@ function canonicalSenseIsStrong(page, claimText, subject) {
   if (remaining.length === 0) return true;
   const overlap = senseOverlap(page, claimText, subject);
   if (overlap >= 0.2) return true;
-  const yearFit = claimYearFitsArticle(claimText, pageHaystack(page));
-  if (yearFit === true) return true;
   const distinctive = remaining.filter((token) => token.length > 4);
   return distinctive.length === 0 || overlap > 0;
 }
@@ -1737,6 +1778,10 @@ function pickBestPage(pages, claimText, subject, canonicalTitle) {
     }
   }
   if (!best || bestScore < 12) return null;
+  const subjectHay = `${best.title} ${pageHaystack(best)}`;
+  if (subject && !titleCarriesSubject(best.title, subject) && !phraseInHaystack(subject, subjectHay)) {
+    return null;
+  }
   return best;
 }
 function citationFromExtract(extract, title, subject, claimText) {
@@ -1962,6 +2007,24 @@ function contentTokens(text) {
   return normalizeClaim(text).split(" ").filter((token) => token.length > 2 && !stopWords.has(token));
 }
 var TRAILING_ABBREVIATION2 = /\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Gov|Sen|Rep|Gen|Lt|Col|Prof|Mt|vs)\.$/i;
+var CLAUSE_VERB = /\b(?:is|are|was|were|has|have|had|did|dissolved|ran|lost|won)\b/i;
+function splitMergedUtterance(text) {
+  const parts = [];
+  const pattern = /(?<=\d)\s+(?=(?:The|A|An|[A-Z][\p{L}'-]+)\b)/gu;
+  let start = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    const left = text.slice(start, index).trim();
+    const right = text.slice(index).trim();
+    if (left && right && CLAUSE_VERB.test(left) && CLAUSE_VERB.test(right)) {
+      parts.push(/[.!?]["')\]]?$/.test(left) ? left : `${left}.`);
+      start = index;
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts.length ? parts : [text];
+}
 function joinAbbreviations(parts) {
   const out = [];
   for (const part of parts.filter(Boolean)) {
@@ -1993,7 +2056,7 @@ var HeuristicClaimExtractor = class {
       const combined = `${this.carry} ${segment.text}`.trim();
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim())
-      );
+      ).flatMap((sentence) => splitMergedUtterance(sentence));
       const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
       this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
       this.carrySegment = this.carry ? segment : void 0;
@@ -2267,10 +2330,10 @@ var HtmlPageBuilder = class {
     margin: 0 auto;
     box-sizing: border-box;
   }
-  .deck-page h1 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; margin: 0.35rem 0 0.75rem; }
-  .deck-page h2 { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 1.35rem 0 0.5rem; font-weight: 650; }
-  .deck-page .claim { font-size: clamp(1.15rem, 2.5vw, 1.45rem); max-width: 40rem; line-height: 1.4; }
-  .deck-page .eyebrow { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .deck-page h1 { font-family: var(--display); font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 500; letter-spacing: -0.03em; margin: 0.45rem 0 0.75rem; }
+  .deck-page h2 { font-size: 0.82rem; letter-spacing: 0.02em; text-transform: none; color: var(--accent); margin: 1.35rem 0 0.5rem; font-weight: 700; }
+  .deck-page .claim { font-size: clamp(1.15rem, 2.5vw, 1.45rem); max-width: 42rem; line-height: 1.45; }
+  .deck-page .eyebrow { display: inline-flex; font-size: 0.78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0.2rem 0.65rem; }
   .deck-page .speaker { color: var(--muted); font-weight: 600; margin-top: 0.35rem; }
   .deck-page ul, .deck-page ol { padding-left: 1.15rem; margin: 0.35rem 0; }
   .deck-page li { margin: 0.45rem 0; }
@@ -2286,14 +2349,15 @@ var HtmlPageBuilder = class {
     background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(8px);
   }
-  .deck-nav button { font: inherit; font-weight: 650; min-height: 2.75rem; padding: 0.55rem 1.1rem; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
-  .deck-nav button:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-  .deck-back { font-size: 0.72rem; }
+  .deck-nav { justify-content: space-between; max-width: var(--cntxt-content-max); margin: 0 auto; left: 0; right: 0; }
+  .deck-nav button { font: inherit; font-weight: 650; min-height: 2.75rem; min-width: 2.75rem; width: 2.75rem; padding: 0; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 12px; cursor: pointer; box-shadow: var(--depth-1); }
+  .deck-nav button:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .deck-back { font-size: 0.9rem; }
 </style></head>
 <body class="cntxt-shell deck-shell">
 <header class="cntxt-top">
   <div class="cntxt-top__inner">
-    <a class="cntxt-brand" href="../../">CNTXT</a>
+    <a class="cntxt-brand" href="../../"><img class="cntxt-brand__mark" src="../../favicon.svg" alt="">CNTXT</a>
     <nav aria-label="Deck">
       <ul class="cntxt-top__nav">
         <li><a class="cntxt-link deck-back" href="index.html">\u2190 Workspace</a></li>
@@ -2303,7 +2367,7 @@ var HtmlPageBuilder = class {
 </header>
 <main class="cntxt-main deck-main">${sections || '<section class="deck-page page"><h1>No topics yet</h1></section>'}
 <section class="deck-timeline timeline" aria-labelledby="timeline-heading"><h1 id="timeline-heading">Chronological timeline</h1><ol>${markers}</ol></section></main>
-<nav class="deck-nav" aria-label="Slide navigation"><button type="button" id="deck-prev">Previous</button><button type="button" id="deck-next">Next</button></nav>
+<nav class="deck-nav" aria-label="Slide navigation"><button type="button" class="icon-btn" id="deck-prev" aria-label="Previous insight" title="Previous insight">\u2039</button><button type="button" class="icon-btn" id="deck-next" aria-label="Next insight" title="Next insight">\u203A</button></nav>
 <script>const pages=[...document.querySelectorAll(".deck-page")];let current=0;function activeIndex(){const probe=window.scrollY+window.innerHeight*0.38;let idx=0,dist=Infinity;pages.forEach((el,i)=>{const d=Math.abs(el.offsetTop-probe);if(d<dist){dist=d;idx=i;}});return idx;}function move(step){current=Math.max(0,Math.min(pages.length-1,current+step));const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;pages[current]?.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});}document.getElementById("deck-prev")?.addEventListener("click",()=>move(-1));document.getElementById("deck-next")?.addEventListener("click",()=>move(1));document.addEventListener("keydown",(e)=>{if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();move(1);}if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();move(-1);}});window.addEventListener("scroll",()=>{current=activeIndex();},{passive:true});const rawHash=location.hash.slice(1);if(rawHash){const id=decodeURIComponent(rawHash);const target=document.getElementById(id);if(target&&pages.includes(target)){current=pages.indexOf(target);requestAnimationFrame(()=>target.scrollIntoView({behavior:"auto",block:"start"}));}}<\/script>
 </body></html>`;
   }
@@ -2356,7 +2420,7 @@ function scaleWordsFromText2(text) {
 }
 function researchTokensFromText2(text) {
   const tokens = matchTokens(text).filter(
-    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken2(token)
+    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken2(token) && !/^\d+$/.test(token) && !/^(?:19|20)\d{2}$/.test(token)
   );
   for (const scale of scaleWordsFromText2(text)) {
     if (!tokens.includes(scale)) tokens.push(scale);

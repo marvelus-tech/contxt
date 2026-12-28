@@ -46,7 +46,12 @@ const sharedAssets = [
   { src: join(fromLive, "topic-presentation.js"), dest: "topic-presentation.js" },
   { src: join(fromLive, "fact-repair.js"), dest: "fact-repair.js" },
 ];
-const fontAssets = ["inter-latin-wght-normal.woff2"];
+const fontAssets = [
+  "inter-latin-wght-normal.woff2",
+  "newsreader-latin-wght-normal.woff2",
+  "ibm-plex-mono-latin-400-normal.woff2",
+  "ibm-plex-mono-latin-500-normal.woff2",
+];
 const sharedCssSrc = join(fromWeb, "shared.css");
 
 const playStubPages = ["index.html", "deck.html"];
@@ -63,6 +68,8 @@ async function syncCntxtTokens(cntxtRoot, sessionsDir) {
   }
   await cp(fromFaq, join(cntxtRoot, "faq"), { recursive: true });
   await cp(join(fromWeb, "footer.js"), join(cntxtRoot, "footer.js"));
+  await cp(join(fromWeb, "shell.js"), join(cntxtRoot, "shell.js"));
+  await cp(join(fromWeb, "nav.js"), join(cntxtRoot, "nav.js"));
   await mkdir(join(cntxtRoot, "agent"), { recursive: true });
   await cp(join(fromWeb, "agent/cntxt-agent.js"), join(cntxtRoot, "agent/cntxt-agent.js"));
   await cp(join(root, "web/site/llms.txt"), join(cntxtRoot, "llms.txt"));

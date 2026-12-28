@@ -66,7 +66,11 @@ async function loadSnapshot() {
       back: "share.html?t=" + encodeURIComponent(token),
     };
   }
-  if (!sessionId) throw new Error("Missing session id.");
+  if (!sessionId) {
+    const err = new Error("No session selected.");
+    err.empty = true;
+    throw err;
+  }
   const data = await apiFetch(apiBase, `/api/sessions/${sessionId}`);
   const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
   return {
@@ -89,7 +93,11 @@ try {
   pages.push(...loaded.pages);
   root.innerHTML = html || '<p class="muted present-page">No topics to present yet.</p>';
 } catch (err) {
-  root.innerHTML = `<p class="muted present-page">${escapeHtml(err instanceof Error ? err.message : "Load failed.")}</p>`;
+  const empty = err && typeof err === "object" && "empty" in err;
+  document.querySelector(".present-nav")?.setAttribute("hidden", "");
+  root.innerHTML = empty
+    ? `<section class="present-page"><h1>Nothing to present</h1><p class="muted">Open a saved session or a share link, then choose Present.</p><p><a href="sessions.html">Back to my sessions</a></p></section>`
+    : `<p class="muted present-page">${escapeHtml(err instanceof Error ? err.message : "Load failed.")}</p>`;
 }
 
 function move(step) {

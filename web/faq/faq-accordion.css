@@ -10,8 +10,9 @@
 
 .faq-section > h1,
 .faq-section > h2 {
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-  font-weight: 700;
+  font-family: var(--sans);
+  font-size: clamp(1.85rem, 4vw, 2.4rem);
+  font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
@@ -153,27 +154,22 @@
   display: inline-flex;
   align-items: center;
   margin-top: 1.25rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  padding: 0.55rem 0.95rem;
+  border: 0;
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
   text-decoration: none;
-  color: var(--ink);
-  background: var(--card);
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    border-color 0.2s ease;
+  color: #fff;
+  background: var(--accent);
 }
 
 .faq-accordion__cta:hover {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: var(--accent-hover);
+  color: #fff;
   text-decoration: none;
 }
 

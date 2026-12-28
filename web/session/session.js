@@ -1,16 +1,12 @@
 import { mountAccountChip } from "../account-chip.js";
-import { ensureSignedIn } from "../auth-gate.js";
 import { loadPreloadedSession } from "./ingest.js";
+import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 
-const sessionReturn = `${location.pathname}${location.search}`;
-await ensureSignedIn({
-  apiConfigPath: "../../app/api-config.json",
-  signInPath: "../../app/index.html",
-  returnPath: sessionReturn,
-});
+// Public demo: signed-out visitors can open it. Account chip is optional.
 await mountAccountChip({
   apiConfigPath: "../../app/api-config.json",
   signInPath: "../../app/index.html",
+  sessionsHref: "../../app/sessions.html",
 });
 
 const STAGES = [
@@ -57,7 +53,21 @@ const btnCloseMoments = document.getElementById("btn-close-moments");
 const btnPrev = document.getElementById("btn-prev");
 const btnNext = document.getElementById("btn-next");
 
-const { session, pages, timeline, meta } = await loadPreloadedSession();
+let session;
+let pages;
+let timeline;
+let meta;
+try {
+  ({ session, pages, timeline, meta } = await loadPreloadedSession());
+} catch (err) {
+  const message = err instanceof Error ? err.message : "Could not load this demo.";
+  const banner = document.createElement("div");
+  banner.className = "status-banner is-bad";
+  banner.setAttribute("role", "alert");
+  banner.textContent = message;
+  document.body.prepend(banner);
+  throw err;
+}
 
 const pageById = new Map(pages.map((page) => [page.id, page]));
 const pageOrder = pages.map((p) => p.id);
@@ -74,6 +84,18 @@ function escapeHtml(text) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function sourcePublication(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) return "Wikipedia";
+    if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
+    if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    return host;
+  } catch {
+    return "Source";
+  }
 }
 
 function truncate(text, max) {
@@ -99,7 +121,7 @@ function durationLabel(ms) {
 function insightHeadline(page) {
   if (!page) return "Moment";
   const fact = page.facts?.[0]?.text;
-  if (fact) return truncate(fact, HEADLINE_MAX);
+  if (fact) return fact;
   if (page.title) return truncate(page.title, HEADLINE_MAX);
   return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
 }
@@ -176,19 +198,25 @@ function feedRowLabel(event, page) {
   if (page) return insightHeadline(page);
   if (event.claim) {
     const who = event.speaker ? `${event.speaker}: ` : "";
-    return truncate(`${who}${event.claim}`, HEADLINE_MAX);
+    return `${who}${event.claim}`;
   }
-  return truncate(event.detail || "Moment", HEADLINE_MAX);
+  return event.detail || "Moment";
 }
 
 function renderFeed() {
   const q = searchEl.value.trim().toLowerCase();
   feedEl.replaceChildren();
   feedNodes.length = 0;
+  const seenRows = new Set();
   for (const event of feedEvents) {
     if (!eventMatchesFilter(event)) continue;
     const page = event.refId ? pageById.get(event.refId) : null;
-    const hay = `${feedRowLabel(event, page)} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
+    const speaker = page?.currentSpeaker ?? event.speaker ?? "";
+    let label = feedRowLabel(event, page);
+    if (seenRows.has(label) && page?.currentClaim) label = page.currentClaim;
+    if (seenRows.has(label)) continue;
+    seenRows.add(label);
+    const hay = `${label} ${speaker}`.toLowerCase();
     if (q && !hay.includes(q)) continue;
 
     const li = document.createElement("li");
@@ -196,18 +224,17 @@ function renderFeed() {
     li.dataset.mediaMs = String(event.mediaMs ?? 0);
     li.dataset.refId = event.refId ?? "";
     const badge = TYPE_LABEL[event.type];
-    const speaker = page?.currentSpeaker ?? event.speaker ?? "";
     li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
       badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
     }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
-      feedRowLabel(event, page),
+      label,
     )}</span>`;
     li.tabIndex = 0;
-    li.addEventListener("click", () => selectPage(event.refId, true));
+    li.addEventListener("click", () => openMoment(event.refId, event.mediaMs ?? 0));
     li.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        selectPage(event.refId, true);
+        openMoment(event.refId, event.mediaMs ?? 0);
       }
     });
     feedEl.appendChild(li);
@@ -216,55 +243,42 @@ function renderFeed() {
 }
 
 function renderInsightHero(page) {
-  const facts = (page.facts ?? []).map(
-    (fact, i) => `<li class="fact-card">
-        <div class="fact-card__head">
-          <span class="fact-card__index" aria-hidden="true">${i + 1}</span>
-        </div>
-        <p class="fact-card__text">${escapeHtml(fact.text)}</p>
-        <a class="fact-card__source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>
-      </li>`,
-  );
-  const factsBlock = facts.length
-    ? `<ol class="facts-list" aria-label="Cited facts">${facts.join("")}</ol>`
-    : `<p class="muted">No cited facts on this moment yet.</p>`;
-
-  const claims = (page.claims ?? [])
-    .slice(0, 12)
-    .map(
-      (item) =>
-        `<li><time>${formatClock(item.startMs)}</time> ${
-          item.speaker ? `<strong>${escapeHtml(item.speaker)}:</strong> ` : ""
-        }${escapeHtml(item.text)}</li>`,
-    )
-    .join("");
-
-  const transcriptBlock = claims
-    ? `<details class="transcript-disclosure"><summary>What was said</summary><ul>${claims}</ul></details>`
+  const fact = page.facts?.[0];
+  const image = page.presentation?.heroImageUrl
+    ? `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(page.presentation.heroImageUrl)}" alt="" width="640" height="400"></div>`
     : "";
-
+  const frameClass = image ? "topic-slide__frame topic-slide__frame--present" : "topic-slide__frame topic-slide__frame--present topic-slide__frame--no-image";
+  const source = fact?.sourceUrl
+    ? `<a class="topic-slide__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourcePublication(fact.sourceUrl))}</a>`
+    : "";
   const hook = spokenHook(page);
-  const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
-
   detailEl.innerHTML = `
-    <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-    <h3 class="sr-only">${escapeHtml(insightHeadline(page))}</h3>
-    ${factsBlock}
-    ${hookBlock}
-    ${transcriptBlock}
-    <a class="btn-primary present-link" href="deck.html#${encodeURIComponent(page.id)}">Present this topic</a>
+    <article class="topic-slide is-active">
+      <div class="${frameClass}">
+        ${image}
+        <div class="topic-slide__body">
+          <div class="topic-slide__heading">
+            <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
+            <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
+          </div>
+          ${fact && fact.text !== insightHeadline(page) ? `<p class="topic-slide__fact">${escapeHtml(fact.text)}</p>` : fact ? "" : `<p class="muted">No cited facts on this moment yet.</p>`}
+          ${hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : ""}
+          ${source}
+        </div>
+      </div>
+    </article>
   `;
 }
 
 function updateCarouselChrome() {
   const idx = pageOrder.indexOf(selectedId);
   if (idx < 0) {
-    carouselCount.textContent = "-";
+    carouselCount.textContent = "0 of 0";
     btnPrev.disabled = true;
     btnNext.disabled = true;
     return;
   }
-  carouselCount.textContent = `${idx + 1} of ${pageOrder.length}`;
+  carouselCount.textContent = `Insight ${idx + 1} of ${pageOrder.length}`;
   btnPrev.disabled = idx <= 0;
   btnNext.disabled = idx >= pageOrder.length - 1;
   const page = pageById.get(selectedId);
@@ -272,20 +286,58 @@ function updateCarouselChrome() {
   momentsPeek.textContent = `${pageOrder.length} moments · now at ${at}`;
 }
 
-function selectPage(pageId, seekAudio) {
-  if (!pageId || !pageById.has(pageId)) return;
+function pageIdForRef(refId, mediaMs) {
+  if (refId && pageById.has(refId)) return refId;
+  if (refId) {
+    const owner = pages.find((page) => (page.claimIds ?? []).includes(refId));
+    if (owner) return owner.id;
+  }
+  let chosen = null;
+  let chosenMs = -1;
+  for (const page of pages) {
+    const at = createdAt.get(page.id) ?? page.createdAtMs ?? -1;
+    if (at >= 0 && at <= mediaMs && at >= chosenMs) {
+      chosen = page.id;
+      chosenMs = at;
+    }
+  }
+  return chosen ?? pageOrder[0] ?? null;
+}
+
+function selectPage(pageId, seekAudio, mediaMs) {
+  const at = Number.isFinite(mediaMs) ? mediaMs : (createdAt.get(pageId) ?? 0);
+  const resolved = pageIdForRef(pageId, at);
+  if (!resolved || !pageById.has(resolved)) return;
+  pageId = resolved;
   selectedId = pageId;
   const page = pageById.get(pageId);
   renderInsightHero(page);
 
+  let hotNode = null;
   for (const node of feedNodes) {
-    node.classList.toggle("hot", node.dataset.refId === pageId);
+    const nodeAt = Number(node.dataset.mediaMs);
+    const nodePage = pageIdForRef(node.dataset.refId, nodeAt);
+    node.classList.remove("hot");
+    if (nodePage !== pageId) continue;
+    if (Number.isFinite(mediaMs) && nodeAt !== at) continue;
+    if (!hotNode || nodeAt >= Number(hotNode.dataset.mediaMs)) hotNode = node;
   }
+  if (!hotNode) {
+    for (const node of feedNodes) {
+      if (pageIdForRef(node.dataset.refId, Number(node.dataset.mediaMs)) === pageId) hotNode = node;
+    }
+  }
+  hotNode?.classList.add("hot");
   if (seekAudio && audio && createdAt.has(pageId)) {
     audio.currentTime = createdAt.get(pageId) / 1000;
   }
   history.replaceState(null, "", `#${pageId}`);
   updateCarouselChrome();
+}
+
+function openMoment(refId, mediaMs) {
+  selectPage(refId, false, mediaMs);
+  if (audio) audio.currentTime = mediaMs / 1000;
 }
 
 function moveTopic(delta) {
@@ -309,6 +361,12 @@ for (const chip of document.querySelectorAll("[data-filter]")) {
 searchEl.addEventListener("input", () => renderFeed());
 
 btnBrowse.addEventListener("click", () => setMomentsOpen(!momentsOpen));
+function syncBrowse() {
+  const desktop = window.matchMedia("(min-width: 821px)").matches;
+  btnBrowse.hidden = desktop && !momentsPanel.hidden;
+}
+syncBrowse();
+window.matchMedia("(min-width: 821px)").addEventListener("change", syncBrowse);
 btnCloseMoments.addEventListener("click", () => setMomentsOpen(false));
 btnPrev.addEventListener("click", () => moveTopic(-1));
 btnNext.addEventListener("click", () => moveTopic(1));
@@ -320,17 +378,54 @@ function highlightByAudio(ms) {
     if (at <= ms && (!hottest || at >= Number(hottest.dataset.mediaMs))) hottest = li;
   }
   for (const li of feedNodes) li.classList.toggle("hot", li === hottest);
-  if (hottest?.dataset.refId && hottest.dataset.refId !== selectedId) {
-    selectPage(hottest.dataset.refId, false);
+  const pageId = hottest ? pageIdForRef(hottest.dataset.refId, Number(hottest.dataset.mediaMs)) : null;
+  if (pageId && pageId !== selectedId) {
+    selectPage(pageId, false, Number(hottest.dataset.mediaMs));
   }
 }
 
 audio.addEventListener("timeupdate", () => highlightByAudio(audio.currentTime * 1000));
 audio.addEventListener("seeked", () => highlightByAudio(audio.currentTime * 1000));
 
+const playBtn = document.getElementById("btn-play");
+const seekEl = document.getElementById("player-seek");
+const timeEl = document.getElementById("player-time");
+
+function syncPlayer() {
+  if (!playBtn || !seekEl || !timeEl || !audio) return;
+  const known = Number(session?.ingest?.durationMs ?? 0) / 1000;
+  const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : known;
+  const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+  playBtn.textContent = audio.paused ? "Play" : "Pause";
+  playBtn.setAttribute("aria-label", audio.paused ? "Play debate audio" : "Pause debate audio");
+  seekEl.max = String(Math.max(1, Math.round(duration * 10)));
+  seekEl.value = String(Math.round(current * 10));
+  timeEl.textContent = `${formatClock(current * 1000)} / ${formatClock(duration * 1000)}`;
+}
+
+playBtn?.addEventListener("click", () => {
+  if (!audio) return;
+  if (audio.paused) void audio.play();
+  else audio.pause();
+});
+seekEl?.addEventListener("input", () => {
+  if (!audio || !seekEl) return;
+  audio.currentTime = Number(seekEl.value) / 10;
+  highlightByAudio(audio.currentTime * 1000);
+  syncPlayer();
+});
+audio?.addEventListener("play", syncPlayer);
+audio?.addEventListener("pause", syncPlayer);
+audio?.addEventListener("loadedmetadata", syncPlayer);
+audio?.addEventListener("timeupdate", syncPlayer);
+syncPlayer();
+
 document.addEventListener("keydown", (event) => {
-  if (event.target !== document.body && event.target !== detailEl) return;
-  if (event.code === "Space") {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+  const stage = document.getElementById("insight-stage");
+  if (!stage || !(target === document.body || stage.contains(target))) return;
+  if (event.code === "Space" && target === document.body) {
     event.preventDefault();
     if (audio.paused) audio.play();
     else audio.pause();
@@ -345,6 +440,24 @@ document.addEventListener("keydown", (event) => {
     moveTopic(1);
   }
 });
+
+let touchStartX = 0;
+detailEl.addEventListener("touchstart", (event) => {
+  touchStartX = event.changedTouches[0]?.clientX ?? 0;
+}, { passive: true });
+detailEl.addEventListener("touchend", (event) => {
+  const delta = (event.changedTouches[0]?.clientX ?? 0) - touchStartX;
+  if (Math.abs(delta) < 52) return;
+  moveTopic(delta > 0 ? -1 : 1);
+}, { passive: true });
+
+for (const page of pages) {
+  if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+  enqueuePageEnrichment(page.id, async (signal) => {
+    page.presentation = await enrichPagePresentation(page, { signal });
+    if (page.id === selectedId) renderInsightHero(page);
+  }).catch(() => {});
+}
 
 function renderSteps(activeIndex) {
   stepsEl.replaceChildren();
@@ -384,6 +497,7 @@ function showReady() {
   transportEl.hidden = false;
   renderFeed();
   initMomentsPanel();
+  syncBrowse();
   const fromHash = decodeURIComponent(location.hash.replace(/^#/, ""));
   const firstPage = pages[0]?.id;
   selectPage(pageById.has(fromHash) ? fromHash : firstPage, false);

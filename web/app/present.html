@@ -12,46 +12,79 @@
   <link rel="stylesheet" href="session.css">
   <style>
     body.present-shell { min-height: 100vh; }
-    .present-main { scroll-snap-type: y mandatory; padding: 1rem 0 6rem; }
+    .present-main { scroll-snap-type: y mandatory; padding: 0.5rem 0 7.5rem; }
+    .present-page { scroll-margin-bottom: 6rem; }
     .present-page {
       min-height: 82vh;
       padding: 2rem var(--cntxt-gutter) 4rem;
       scroll-snap-align: start;
-      max-width: var(--cntxt-measure);
+      max-width: var(--cntxt-content-max);
       margin: 0 auto;
       box-sizing: border-box;
     }
-    .present-page h1 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 700; margin: 0.35rem 0 0.75rem; }
-    .present-page .eyebrow { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-    .present-page .claim { font-size: 1.1rem; max-width: 40rem; line-height: 1.4; color: var(--muted); }
-    .present-page ul { padding-left: 1.15rem; }
+    .present-page h1 {
+      font-family: var(--sans);
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 500;
+      margin: 0.45rem 0 0.75rem;
+    }
+    .present-page .eyebrow {
+      display: inline-flex;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 999px;
+      padding: 0.2rem 0.65rem;
+    }
+    .present-page .claim { font-size: 1.12rem; max-width: 42rem; line-height: 1.45; color: var(--muted); }
+    .present-page ul {
+      list-style: none;
+      padding: 1rem 1.1rem;
+      background: var(--surface);
+      border-radius: 18px;
+      box-shadow: var(--depth-2);
+      max-width: 44rem;
+    }
+    .present-page li + li { margin-top: 0.7rem; }
+    .present-nav[hidden] { display: none; }
     .present-nav {
       position: fixed; inset: auto 0 0; z-index: 25;
-      display: flex; justify-content: center; gap: 0.65rem;
-      padding: 0.85rem var(--cntxt-gutter);
+      display: flex; justify-content: space-between; align-items: center;
+      max-width: var(--cntxt-content-max);
+      margin: 0 auto;
+      left: 0; right: 0;
+      padding: 0.85rem var(--cntxt-gutter) calc(0.85rem + env(safe-area-inset-bottom, 0px));
+      background: color-mix(in srgb, var(--raised) 88%, transparent);
+      backdrop-filter: blur(16px);
       border-top: 1px solid var(--line);
-      background: color-mix(in srgb, var(--paper) 94%, transparent);
     }
   </style>
 </head>
 <body class="cntxt-shell present-shell">
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../">CNTXT</a>
-      <nav aria-label="Presentation">
-        <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" id="back-workspace" href="sessions.html">← Back</a></li>
-        </ul>
-      </nav>
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link" id="back-workspace" href="sessions.html">Back</a>
+      </div>
     </div>
   </header>
   <main class="cntxt-main present-main" id="present-root" aria-live="polite">
-    <p class="muted" style="padding: 2rem var(--cntxt-gutter)">Loading presentation…</p>
+    <p class="muted present-page">Loading presentation…</p>
   </main>
   <nav class="present-nav" aria-label="Slide navigation">
-    <button type="button" class="btn-secondary" id="btn-slide-prev">Previous</button>
-    <button type="button" class="btn-secondary" id="btn-slide-next">Next</button>
+    <button type="button" class="icon-btn" id="btn-slide-prev" aria-label="Previous insight" title="Previous insight">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="btn-slide-next" aria-label="Next insight" title="Next insight">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
   </nav>
+  <script type="module" src="../shell.js"></script>
   <script type="module" src="present-view.js"></script>
 </body>
 </html>

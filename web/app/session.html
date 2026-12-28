@@ -6,52 +6,78 @@
   <title>CNTXT | Saved session</title>
   <meta name="description" content="Browse a saved CNTXT session with cited topic cards, moments timeline, and presentation mode.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/session.html">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="record.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body class="cntxt-shell record-shell">
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../">CNTXT</a>
-      <nav aria-label="Session">
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Session">
         <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
           <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
-          <li><a class="cntxt-link" href="../sessions/">Sessions hub</a></li>
-          <li><a class="cntxt-link cntxt-link--cta" id="nav-present" href="#" hidden>Present</a></li>
+          <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../sessions/record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../sessions/">Sessions</a>
+        <a href="sessions.html">My sessions</a>
+        <a href="../sessions/1992-debate/">Demo</a>
+        <a href="../sessions/help/faq.html">Questions</a>
+        <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
     </div>
   </header>
 
-  <main class="cntxt-main session-layout record-layout">
-    <div class="session-head session-head--slim">
-      <p class="session-breadcrumb">
-        <a class="cntxt-link" href="sessions.html">My sessions</a>
-        <span aria-hidden="true">/</span>
-        <span id="session-title" class="session-breadcrumb__current">Saved session</span>
+  <main class="cntxt-main session-layout record-layout saved-layout">
+    <div class="session-head session-head--slim page-head">
+      <p class="page-kicker">
+        <a class="back-link" href="sessions.html">My sessions</a>
       </p>
-      <p class="session-meta" id="session-meta">Read-only · from your account</p>
+      <h1 id="session-title" class="page-title">Saved session</h1>
+      <p class="session-meta" id="session-meta">Read only, from your account</p>
     </div>
 
-    <div id="load-status" class="status-banner app-main" role="status">Loading snapshot…</div>
+    <div id="load-status" class="status-banner cntxt-wrap" role="status">Loading snapshot…</div>
 
     <div class="workspace" id="workspace" hidden>
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head insight-stage__head--live">
           <h2 id="insight-heading" class="sr-only">Topic slides</h2>
           <nav class="carousel-nav" aria-label="Browse moments">
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-prev" aria-label="Previous moment">Prev</button>
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="btn-secondary carousel-nav__btn" id="btn-next" aria-label="Next moment">Next</button>
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next insight" title="Next insight">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
           </nav>
-          <button type="button" class="btn-secondary browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
+          <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
             Browse moments
           </button>
+          <a class="btn-primary" id="nav-present" href="#" hidden>Present</a>
         </div>
         <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite"></article>
       </section>
@@ -60,9 +86,9 @@
         <div class="moments-panel__head">
           <div>
             <h2 id="moments-heading">Moments in this session</h2>
-            <p class="moments-panel__help">Topics from your speech. Tap one to jump the slide deck.</p>
+            <p class="moments-panel__help">Topics from your speech. Select one to open it.</p>
           </div>
-          <button type="button" class="text-btn moments-panel__close" id="btn-close-moments">Close</button>
+          <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
@@ -82,14 +108,14 @@
     </div>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">
           <p class="cntxt-foot__label" id="foot-product">Product</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
             <li><a href="sessions.html">My sessions</a></li>
-            <li><a href="../sessions/">Sessions hub</a></li>
+            <li><a href="../sessions/">Sessions</a></li>
             <li><a href="../sessions/record/">Record</a></li>
           </ul>
         </nav>
@@ -101,11 +127,19 @@
         </nav>
       </div>
       <div class="cntxt-foot__legal">
-        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved.</p>
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
       </div>
     </div>
   </footer>
   <script type="module" src="../footer.js"></script>
   <script type="module" src="session-view.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./api-config.json",
+      signInPath: "index.html",
+      sessionsHref: "sessions.html",
+    });
+  </script>
 </body>
 </html>

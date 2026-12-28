@@ -260,7 +260,12 @@ export function grammaticalSubjectPhrase(claimText: string): string | undefined 
   if (!base) return undefined;
   const verb = SUBJECT_VERB.exec(base);
   let nounPhrase = (verb ? base.slice(0, verb.index) : base).trim();
-  nounPhrase = nounPhrase.replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
+  // Drop a leading date so "In 1992 the federal budget deficit" resolves to the subject.
+  nounPhrase = nounPhrase
+    .replace(/^(?:in|on|by|during)\s+['\u2019]?\d{1,4}\s*,?\s+/i, "")
+    .replace(/^(?:the|a|an)\s+/i, "")
+    .replace(/[,:;]+$/g, "")
+    .trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
   return nounPhrase;

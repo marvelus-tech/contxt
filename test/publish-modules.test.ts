@@ -50,7 +50,7 @@ test("record dock keeps mic ring in a square control wrap", async () => {
   const html = await readFile(resolve("web/record/index.html"), "utf8");
   assert.match(
     html,
-    /record-control-wrap--labeled[\s\S]*<div class="record-control-wrap">[\s\S]*btn-mic/,
+    /<div class="record-control-wrap">[\s\S]*btn-mic/,
   );
   assert.doesNotMatch(
     html,

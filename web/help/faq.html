@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Questions</title>
-  <meta name="description" content="FAQ for CNTXT: account sign-in, private sessions, live Record, Wikipedia research, optional share links, and the gated demo.">
+  <meta name="description" content="FAQ for CNTXT: account sign-in, private sessions, live Record, Wikipedia research, optional share links, and the public demo.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/help/faq.html">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../../shared.css">
@@ -16,13 +16,32 @@
   <a class="skip" href="#faq">Skip to questions</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../../">CNTXT</a>
-      <nav aria-label="Help">
+      <a class="cntxt-brand" href="../../">
+        <img class="cntxt-brand__mark" src="../../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Help">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
-          <li><a class="cntxt-link" href="../record/">Record</a></li>
+          <li><a class="cntxt-link" href="../1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="faq.html" aria-current="page">Questions</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../">Sessions</a>
+        <a href="../1992-debate/">Demo</a>
+        <a href="faq.html" aria-current="page">Questions</a>
+        <a class="cntxt-link--cta" href="../record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
     </div>
   </header>
@@ -45,7 +64,7 @@
     </article>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">
@@ -70,5 +89,13 @@
   </footer>
   <script type="module" src="../../footer.js"></script>
   <script type="module" src="../../faq/faq-mount.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "../../app/api-config.json",
+      signInPath: "../../app/index.html",
+      sessionsHref: "../../app/sessions.html",
+    });
+  </script>
 </body>
 </html>

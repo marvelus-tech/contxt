@@ -12,13 +12,23 @@ async function loadConfig(apiConfigPath) {
   }
 }
 
+function closeMenus(except) {
+  for (const menu of document.querySelectorAll(".account-menu.is-open")) {
+    if (menu !== except) {
+      menu.classList.remove("is-open");
+      menu.querySelector(".account-menu__trigger")?.setAttribute("aria-expanded", "false");
+    }
+  }
+}
+
 /**
- * @param {{ apiConfigPath: string; signInPath: string; rootId?: string }} opts
+ * @param {{ apiConfigPath: string; signInPath: string; rootId?: string; sessionsHref?: string }} opts
  */
 export async function mountAccountChip({
   apiConfigPath,
   signInPath,
   rootId = "account-chip",
+  sessionsHref,
 }) {
   const root = document.getElementById(rootId);
   if (!root) return false;
@@ -37,20 +47,47 @@ export async function mountAccountChip({
   if (!me?.authenticated) return false;
 
   const email = /** @type {string} */ (me.user?.email ?? "your account");
+  const initial = email.trim().charAt(0).toUpperCase() || "A";
   root.replaceChildren();
+  root.classList.add("account-menu");
+  root.hidden = false;
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "account-menu__trigger";
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-haspopup", "menu");
+  trigger.setAttribute("aria-label", `Account menu for ${email}`);
+
+  const avatar = document.createElement("span");
+  avatar.className = "account-menu__avatar";
+  avatar.setAttribute("aria-hidden", "true");
+  avatar.textContent = initial;
 
   const label = document.createElement("span");
   label.className = "account-chip__email";
   label.title = email;
   label.textContent = email;
 
-  const prefix = document.createElement("span");
-  prefix.className = "account-chip__prefix";
-  prefix.textContent = "Signed in as ";
+  trigger.append(avatar, label);
+
+  const panel = document.createElement("div");
+  panel.className = "account-menu__panel";
+  panel.setAttribute("role", "menu");
+
+  const who = document.createElement("p");
+  who.className = "account-menu__who";
+  who.textContent = email;
+
+  const mySessions = document.createElement("a");
+  mySessions.setAttribute("role", "menuitem");
+  mySessions.href = sessionsHref ?? new URL("sessions.html", resolveSignInPageUrl(signInPath, location.href)).href;
+  mySessions.textContent = "My sessions";
 
   const signOut = document.createElement("button");
   signOut.type = "button";
-  signOut.className = "account-chip__signout text-btn";
+  signOut.className = "account-chip__signout";
+  signOut.setAttribute("role", "menuitem");
   signOut.textContent = "Sign out";
   signOut.addEventListener("click", async () => {
     signOut.disabled = true;
@@ -65,8 +102,28 @@ export async function mountAccountChip({
     location.replace(signIn.href);
   });
 
-  root.hidden = false;
-  root.append(prefix, label, document.createTextNode(" · "), signOut);
+  panel.append(who, mySessions, signOut);
+  root.append(trigger, panel);
+
+  trigger.addEventListener("click", () => {
+    const open = !root.classList.contains("is-open");
+    closeMenus(root);
+    root.classList.toggle("is-open", open);
+    trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", (event) => {
+    if (!root.contains(/** @type {Node} */ (event.target))) {
+      root.classList.remove("is-open");
+      trigger.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !root.classList.contains("is-open")) return;
+    event.preventDefault();
+    root.classList.remove("is-open");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus();
+  });
 
   document.querySelectorAll("[data-hide-when-signed-in]").forEach((el) => {
     if (el instanceof HTMLElement) el.hidden = true;
@@ -74,6 +131,7 @@ export async function mountAccountChip({
   document.querySelectorAll("[data-show-when-signed-in]").forEach((el) => {
     if (el instanceof HTMLElement) el.hidden = false;
   });
+  window.dispatchEvent(new Event("cntxt-auth-changed"));
 
   return true;
 }

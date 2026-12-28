@@ -1,31 +1,38 @@
 .app-main {
   width: 100%;
-  max-width: var(--cntxt-measure);
+  max-width: var(--cntxt-content-max);
   margin: 0 auto;
-  padding: 2rem var(--cntxt-gutter) 4rem;
+  padding: 1.75rem var(--cntxt-gutter) 3.5rem;
   box-sizing: border-box;
 }
 
+.sign-in-main {
+  display: flex;
+  justify-content: center;
+}
+
+.sign-in-card {
+  width: min(100%, 32rem);
+  padding: 1.5rem 1.4rem 1.6rem;
+}
+
 .app-card {
-  margin-top: 1.25rem;
-  padding: 1.25rem 1.35rem;
+  margin-top: 1.15rem;
+  padding: 1.1rem 1.15rem;
   border: 1px solid var(--line);
-  background: var(--card);
+  background: var(--raised);
+  border-radius: 16px;
 }
 
 .app-form label {
   display: block;
-  font-weight: 600;
+  font-weight: 650;
   margin-bottom: 0.35rem;
 }
 
 .app-form input[type="email"],
 .app-form input[type="text"] {
   width: 100%;
-  max-width: 22rem;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--line);
-  font: inherit;
 }
 
 .app-actions {
@@ -35,20 +42,163 @@
   margin-top: 1rem;
 }
 
+.sessions-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.sessions-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.25rem;
+}
+
 .session-list {
   list-style: none;
   padding: 0;
-  margin: 1.25rem 0 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.85rem;
+}
+.session-list.is-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
 }
 
-.session-list li {
-  border-top: 1px solid var(--line);
-  padding: 0.85rem 0;
+.session-list li,
+.session-card {
+  background: var(--surface);
+  border: 1px solid rgba(27, 26, 23, 0.05);
+  border-radius: 18px;
+  box-shadow: var(--depth-2);
+  padding: 1.05rem 1.15rem 1.15rem;
+}
+
+.session-card__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.session-card__fallback {
+  position: absolute;
+  inset: 0.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--depth-2);
+  color: var(--ink);
+}
+.session-card__fallback-letter {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.session-card__fallback-label {
+  position: absolute;
+  left: 0.85rem;
+  right: 0.85rem;
+  bottom: 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+  text-align: center;
+}
+.session-card__menu { position: relative; }
+.session-card__menu summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: var(--raised);
+  font-weight: 650;
+}
+.session-card__menu summary::-webkit-details-marker { display: none; }
+.session-card__menu .btn-danger {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 2;
+}
+.session-list .app-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.session-list .app-actions .btn-secondary,
+.session-list .app-actions .btn-tonal,
+.session-list .app-actions .session-card__menu summary {
+  padding-inline: 0.7rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.session-list.is-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+}
+@media (max-width: 420px) {
+  .session-list .app-actions { flex-wrap: wrap; }
+}
+.session-card__preview {
+  position: relative;
+  height: 7.5rem;
+  margin: -0.35rem -0.4rem 0.9rem;
+  border-radius: 14px;
+  background:
+    radial-gradient(rgba(22, 21, 19, 0.12) 1px, transparent 1px),
+    var(--sunken);
+  background-size: 14px 14px, auto;
+  overflow: hidden;
+}
+.session-card__sheet {
+  position: absolute;
+  left: 1.1rem;
+  right: 1.6rem;
+  top: 1.35rem;
+  height: 5.4rem;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--depth-2);
+}
+.session-card__sheet--back {
+  left: 1.7rem;
+  right: 1rem;
+  top: 0.85rem;
+  transform: rotate(3deg);
+  opacity: 0.85;
+}
+.session-card__mark {
+  position: absolute;
+  left: 1.85rem;
+  top: 2.15rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.session-list.is-list .session-card__preview {
+  display: none;
 }
 
 .session-list a {
   font-weight: 650;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 1.05rem;
 }
+.session-list a:hover { color: var(--accent); }
 
 .session-list .meta {
   color: var(--muted);
@@ -56,20 +206,28 @@
   margin-top: 0.25rem;
 }
 
-.status-banner {
-  margin-top: 1rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--line);
-  background: var(--card);
+.account-tools {
+  margin-top: 1.75rem;
+  padding: 1.2rem 1.25rem 1.3rem;
+}
+.account-tools h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin-bottom: 0.35rem;
 }
 
-.status-banner.is-bad {
-  border-color: #c44;
+.status-banner {
+  margin-top: 1rem;
 }
 
 .legal {
-  max-width: 36rem;
   color: var(--ink);
+}
+.legal h1,
+.legal h2,
+.legal p,
+.legal ul {
+  max-width: 42rem;
 }
 
 .legal h2 {
@@ -80,7 +238,7 @@
 .legal ul {
   margin-top: 0.5rem;
   padding-left: 1.25rem;
-  max-width: 36rem;
+  max-width: 42rem;
 }
 
 .legal li + li {
@@ -95,5 +253,15 @@
 .sign-in-legal {
   margin-top: 1.25rem;
   font-size: 0.92rem;
-  max-width: 36rem;
+}
+
+.help {
+  width: 100%;
+  max-width: var(--cntxt-content-max);
+  margin: 0 auto;
+  padding: 1.75rem var(--cntxt-gutter) 3.5rem;
+}
+.help article,
+.help {
+  color: var(--ink);
 }

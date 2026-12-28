@@ -7,6 +7,14 @@ const statusEl = document.getElementById("status");
 const listEl = document.getElementById("session-list");
 const userLine = document.getElementById("user-line");
 
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function showStatus(message, bad = false) {
   statusEl.hidden = false;
   statusEl.textContent = message;
@@ -50,11 +58,29 @@ if (!apiBase) {
     const sessions = data.sessions ?? [];
     if (!sessions.length) {
       const li = document.createElement("li");
+      li.className = "empty-state";
       li.textContent = "No saved sessions yet. Record one and choose Save to my account.";
       listEl.appendChild(li);
     }
     for (const s of sessions) {
       const li = document.createElement("li");
+      li.className = "session-card";
+      const preview = document.createElement("div");
+      preview.className = "session-card__preview";
+      preview.setAttribute("aria-hidden", "true");
+      const letter = escapeHtml((s.title || "S").trim().slice(0, 1).toUpperCase() || "S");
+      preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span><span class="session-card__fallback-label">No image yet</span></span>`;
+      apiFetch(apiBase, `/api/sessions/${s.id}`)
+        .then((detail) => {
+          const pages = detail.snapshot?.pages ?? [];
+          const image = pages.map((page) => page.presentation?.heroImageUrl).find(Boolean);
+          if (!image) return;
+          const img = document.createElement("img");
+          img.src = image;
+          img.alt = "";
+          preview.replaceChildren(img);
+        })
+        .catch(() => {});
       const open = document.createElement("a");
       open.href = `session.html?id=${encodeURIComponent(s.id)}`;
       open.textContent = s.title;
@@ -76,18 +102,24 @@ if (!apiBase) {
         });
         location.reload();
       });
+      const menu = document.createElement("details");
+      menu.className = "session-card__menu";
+      const summary = document.createElement("summary");
+      summary.setAttribute("aria-label", `More actions for ${s.title}`);
+      summary.textContent = "More";
       const del = document.createElement("button");
       del.type = "button";
-      del.className = "btn-secondary";
+      del.className = "btn-danger";
       del.textContent = "Delete";
       del.addEventListener("click", async () => {
         if (!confirm("Delete this session from your account?")) return;
         await apiFetch(apiBase, `/api/sessions/${s.id}`, { method: "DELETE" });
         location.reload();
       });
+      menu.append(summary, del);
       const share = document.createElement("button");
       share.type = "button";
-      share.className = "btn-secondary";
+      share.className = "btn-tonal";
       share.textContent = "Copy share link";
       share.addEventListener("click", async () => {
         try {
@@ -104,11 +136,24 @@ if (!apiBase) {
           showStatus(err instanceof Error ? err.message : "Share link failed.", true);
         }
       });
-      actions.append(rename, share, del);
-      li.append(open, meta, actions);
+      actions.append(rename, share, menu);
+      li.append(preview, open, meta, actions);
       listEl.appendChild(li);
     }
   }
+}
+
+for (const btn of document.querySelectorAll(".view-switch__btn")) {
+  btn.addEventListener("click", () => {
+    const view = btn.getAttribute("data-view") === "list" ? "list" : "cards";
+    listEl.classList.toggle("is-cards", view === "cards");
+    listEl.classList.toggle("is-list", view === "list");
+    for (const other of document.querySelectorAll(".view-switch__btn")) {
+      const on = other === btn;
+      other.classList.toggle("is-on", on);
+      other.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  });
 }
 
 document.getElementById("btn-logout")?.addEventListener("click", async () => {

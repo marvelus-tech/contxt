@@ -90,7 +90,11 @@ function scaleWordsFromText(text: string): string[] {
 
 export function researchTokensFromText(text: string): string[] {
   const tokens = matchTokens(text).filter(
-    (token) => !RESEARCH_QUERY_STOP.has(token) && !isMegaDigitToken(token),
+    (token) =>
+      !RESEARCH_QUERY_STOP.has(token) &&
+      !isMegaDigitToken(token) &&
+      !/^\d+$/.test(token) &&
+      !/^(?:19|20)\d{2}$/.test(token),
   );
   for (const scale of scaleWordsFromText(text)) {
     if (!tokens.includes(scale)) tokens.push(scale);

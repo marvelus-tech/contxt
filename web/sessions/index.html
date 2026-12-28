@@ -10,156 +10,135 @@
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/">
   <meta property="og:title" content="CNTXT | Sessions">
   <meta property="og:description" content="Sign in to start a live session or explore the debate demo with cited Wikipedia facts in your account.">
-  <meta name="theme-color" content="#f7f4ee">
+  <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
   <style>
     .hub {
       width: 100%;
-      max-width: var(--cntxt-measure);
+      max-width: var(--cntxt-content-max);
       margin: 0 auto;
-      padding: 2rem var(--cntxt-gutter) 4rem;
-      box-sizing: border-box;
+      padding: 1.75rem var(--cntxt-gutter) 3.5rem;
     }
-    h1 {
-      font-size: clamp(1.75rem, 4vw, 2.25rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
+    .hub-grid {
+      display: grid;
+      gap: 1.15rem;
+      margin-top: 1.5rem;
     }
-    .lede {
-      margin-top: 0.65rem;
-      color: var(--muted);
-      max-width: 36rem;
+    @media (min-width: 860px) {
+      .hub-grid { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
     }
-    .new-session {
-      margin-top: 2rem;
-      padding: 1.1rem 1.15rem;
-      border: 1px solid var(--line);
-      background: var(--card);
+    .new-session, .account-panel, .demo-panel {
+      padding: 1.25rem 1.3rem 1.35rem;
+      background: var(--surface);
+      border: 1px solid rgba(27, 26, 23, 0.05);
+      border-radius: 20px;
+      box-shadow: var(--depth-2);
     }
     .new-session label {
       display: block;
-      font-family: var(--mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 650;
       margin-bottom: 0.4rem;
     }
-    #session-name {
-      width: 100%;
-      font: inherit;
-      padding: 0.55rem 0.65rem;
-      border: 1px solid var(--line);
-      background: var(--paper);
-      margin-bottom: 0.85rem;
-    }
+    #session-name { width: 100%; margin-bottom: 0.9rem; }
     .new-session__actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.6rem;
-      align-items: center;
     }
     .upload-soon {
       font-size: 0.88rem;
       color: var(--muted);
-      margin: 0.65rem 0 0;
-      max-width: 32rem;
+      margin: 0.75rem 0 0;
     }
-    .session-list {
-      margin-top: 2.5rem;
-      list-style: none;
-      padding: 0;
-    }
-    .session-list h2 {
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      font-weight: 650;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 0.85rem;
-    }
-    .session-card {
-      display: block;
-      padding: 1rem 1.1rem;
-      border: 1px solid var(--line);
-      text-decoration: none;
-      color: inherit;
-      margin-bottom: 0.65rem;
-      background: rgba(255, 255, 255, 0.28);
-    }
-    .session-card:hover {
-      border-color: var(--ink);
-    }
-    .session-card h3 {
+    .demo-panel h2, .account-panel h2 {
       font-size: 1.05rem;
       font-weight: 650;
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.45rem;
     }
-    .session-card p {
-      font-size: 0.88rem;
-      color: var(--muted);
-    }
-    .session-card .kind {
-      font-family: var(--mono);
-      font-size: 0.65rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 0.35rem;
-    }
+    .demo-panel p, .account-panel p { color: var(--muted); }
+    .demo-panel .btn-tonal { margin-top: 0.9rem; }
   </style>
 </head>
 <body class="cntxt-shell">
   <a class="skip" href="#sessions">Skip to sessions</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../">CNTXT</a>
-      <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
-      <nav aria-label="Sessions">
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Sessions">
         <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" href="./1992-debate/">Demo</a></li>
-          <li><a class="cntxt-link" href="./help/live-research.html">Live research</a></li>
           <li><a class="cntxt-link" href="./" aria-current="page">Sessions</a></li>
-          <li data-hide-when-signed-in><a class="cntxt-link" href="../app/">Sign in</a></li>
+          <li><a class="cntxt-link" href="../app/sessions.html">My sessions</a></li>
+          <li><a class="cntxt-link" href="./1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="./help/faq.html">Questions</a></li>
         </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <a class="cntxt-link cntxt-link--cta" href="./record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <span data-hide-when-signed-in><a class="cntxt-link" href="../app/">Sign in</a></span>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="./" aria-current="page">Sessions</a>
+        <a href="./1992-debate/">Demo</a>
+        <a href="../app/sessions.html">My sessions</a>
+        <a href="./help/faq.html">Questions</a>
+        <a class="cntxt-link--cta" href="./record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
     </div>
   </header>
 
-  <main class="cntxt-main hub">
+  <main class="cntxt-main hub" id="sessions">
+    <p class="page-kicker"><span class="meta-chip meta-chip--accent">Live workspace</span></p>
     <h1>Sessions</h1>
-    <p class="lede" id="hub-lede">Sign in to name a session, record live, and browse cited topic pages. The demo uses the same account gate.</p>
+    <p class="lede" id="hub-lede">Name a session, record live, and browse cited topic pages. The demo is public.</p>
 
-    <section class="new-session" aria-labelledby="new-heading">
-      <h2 id="new-heading" class="sr-only">New session</h2>
-      <label for="session-name">Session name</label>
-      <input id="session-name" type="text" name="sessionName" placeholder="e.g. Team standup, Nov 22" autocomplete="off" required>
-      <div class="new-session__actions">
-        <button type="button" class="btn-primary" id="btn-record">Record live</button>
-        <a class="btn-secondary" href="./1992-debate/" style="display:inline-flex;align-items:center;text-decoration:none">Open demo</a>
+    <div class="hub-grid">
+      <section class="new-session" aria-labelledby="new-heading">
+        <h2 id="new-heading" class="sr-only">New session</h2>
+        <label for="session-name">Session name</label>
+        <input id="session-name" type="text" name="sessionName" placeholder="Team standup, Nov 22" autocomplete="off" required>
+        <div class="new-session__actions">
+          <button type="button" class="btn-primary" id="btn-record">Record live</button>
+          <a class="btn-secondary" href="./1992-debate/">Open demo</a>
+        </div>
+        <p class="upload-soon" id="upload-note">Hosted audio upload is coming soon. Until then, use Record or explore the demo.</p>
+        <p class="toast" id="record-toast" hidden role="status"></p>
+      </section>
+
+      <div>
+        <section class="demo-panel" aria-labelledby="demo-heading">
+          <h2 id="demo-heading">1992 demo</h2>
+          <p>Open a finished public session with cited topic pages, audio, and presentation mode.</p>
+          <a class="btn-tonal" href="./1992-debate/">Watch the demo</a>
+        </section>
+        <section class="account-panel" id="account-cta" aria-labelledby="account-heading" style="margin-top:1.15rem">
+          <h2 id="account-heading">Your account</h2>
+          <p class="muted" id="account-cta-copy" data-hide-when-signed-in>
+            Saved sessions are private.
+            <a href="../app/">Sign in</a> to record live, or open the demo without an account.
+          </p>
+          <p class="muted" data-show-when-signed-in hidden>
+            Saved sessions stay private in your account. Open
+            <a href="../app/sessions.html">My sessions</a> to browse or manage them.
+          </p>
+        </section>
       </div>
-      <p class="upload-soon" id="upload-note">Hosted audio upload is coming soon. Until then, use Record or explore the demo.</p>
-      <p class="toast" id="record-toast" hidden role="status"></p>
-    </section>
-
-    <section class="new-session" id="account-cta" aria-labelledby="account-heading" style="margin-top:1.5rem">
-      <h2 id="account-heading" style="font-size:1.05rem;font-weight:650;margin-bottom:0.5rem">Your account</h2>
-      <p class="muted" id="account-cta-copy" style="margin:0;max-width:36rem" data-hide-when-signed-in>
-        Saved sessions are private.
-        <a href="../app/">Sign in</a> to record live, or open the demo without an account.
-      </p>
-      <p class="muted" style="margin:0;max-width:36rem" data-show-when-signed-in hidden>
-        Saved sessions stay private in your account. Open
-        <a href="../app/sessions.html">My sessions</a> to browse or manage them.
-      </p>
-    </section>
+    </div>
   </main>
 
-  <footer class="cntxt-foot">
+  <footer class="cntxt-foot cntxt-foot--compact">
     <div class="cntxt-foot__inner">
       <div class="cntxt-foot__grid">
         <nav class="cntxt-foot__group" aria-label="Product">
@@ -167,6 +146,7 @@
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
             <li><a href="./record/">Record</a></li>
             <li><a href="./1992-debate/">Demo</a></li>
+            <li><a href="../app/sessions.html">My sessions</a></li>
           </ul>
         </nav>
         <nav class="cntxt-foot__group" aria-label="Help">
@@ -183,7 +163,6 @@
     </div>
   </footer>
   <script type="module" src="../footer.js"></script>
-
   <script type="module">
     import { ensureSignedIn } from "../auth-gate.js";
 
@@ -198,6 +177,7 @@
     await mountAccountChip({
       apiConfigPath: "../app/api-config.json",
       signInPath: "../app/index.html",
+      sessionsHref: "../app/sessions.html",
     });
 
     const hubLede = document.getElementById("hub-lede");
@@ -223,7 +203,6 @@
       }
       location.href = `./record/?name=${encodeURIComponent(name)}`;
     });
-
   </script>
 </body>
 </html>
