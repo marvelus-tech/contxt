@@ -42,7 +42,11 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /Bureau of Labor Statistics/);
   assert.match(html, /id="about"/);
   assert.match(html, /We see what you mean\./);
+  assert.match(hero, /We see what you mean\./);
+  assert.match(hero, /CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going\./);
   assert.match(html, /id="places"/);
+  assert.match(html, /id="knowledge"/);
+  assert.match(html, /Give CNTXT more context by adding your own knowledge base or your company's\./);
   assert.match(html, /Lectures/);
   assert.match(html, /Meetings/);
   assert.match(html, /Podcasts/);
@@ -50,7 +54,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /assets\/team-talk\.jpg/);
   assert.match(html, /Presentation ready/);
   assert.match(html, /Could the south roof carry a solar array\?/);
-  assert.match(html, /Example session/);
+  assert.match(html, /Meeting session/);
+  assert.doesNotMatch(html, /Example session/);
   assert.doesNotMatch(html, /not CNTXT customers/);
   assert.match(html, /assets\/berlin\.jpg/);
   assert.match(html, /assets\/monet\.jpg/);
