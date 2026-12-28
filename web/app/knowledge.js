@@ -22,9 +22,16 @@ function showStatus(message, bad = false) {
   statusEl.classList.toggle("is-bad", bad);
 }
 
+function parseUtcTimestamp(iso) {
+  const raw = String(iso ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)) return new Date(`${raw.replace(" ", "T")}Z`);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)) return new Date(`${raw}Z`);
+  return new Date(raw);
+}
+
 function formatUpdatedAt(iso) {
   try {
-    const date = new Date(iso);
+    const date = parseUtcTimestamp(iso);
     if (Number.isNaN(date.getTime())) return String(iso ?? "");
     return new Intl.DateTimeFormat(undefined, {
       dateStyle: "medium",

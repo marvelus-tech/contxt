@@ -10,7 +10,9 @@ import { KNOWLEDGE_LIMITS } from "./knowledge-limits.js";
 import { extractPdfText } from "./knowledge-pdf.js";
 import {
   chunkText,
+  ftsMatchQuery,
   mergeKnowledgeAndPublicFacts,
+  pdfTopicTitle,
   retrieveKnowledgeFacts,
   type KnowledgeChunkRow,
 } from "./knowledge-retrieve.js";
@@ -45,9 +47,17 @@ interface KnowledgeSourceRow {
   pages_included: number;
   pages_skipped: number;
   pages_failed: number;
+  content_generation: number;
+  crawl_generation: number;
+  crawl_lock: string | null;
+  crawl_lock_until: string | null;
   created_at: string;
   updated_at: string;
 }
+
+const SOURCE_COLUMNS = `id, knowledge_base_id, user_id, kind, title, origin_url, filename, status, error, r2_key,
+              crawl_json, pages_discovered, pages_included, pages_skipped, pages_failed,
+              content_generation, crawl_generation, crawl_lock, crawl_lock_until, created_at, updated_at`;
 
 export interface KnowledgeApiDeps {
   fetchImpl?: typeof fetch;
@@ -56,6 +66,7 @@ export interface KnowledgeApiDeps {
 
 function sourceView(row: KnowledgeSourceRow, crawl?: CrawlState | null) {
   const progress = crawl ? crawlProgress(crawl) : null;
+  const refreshing = Boolean(crawl?.refreshing) && row.status === "crawling";
   return {
     id: row.id,
     knowledgeBaseId: row.knowledge_base_id,
@@ -65,10 +76,10 @@ function sourceView(row: KnowledgeSourceRow, crawl?: CrawlState | null) {
     filename: row.filename,
     status: row.status,
     error: row.error,
-    pagesDiscovered: progress?.discovered ?? row.pages_discovered,
-    pagesIncluded: progress?.included ?? row.pages_included,
-    pagesSkipped: progress?.skipped ?? row.pages_skipped,
-    pagesFailed: progress?.failed ?? row.pages_failed,
+    pagesDiscovered: refreshing ? row.pages_discovered : (progress?.discovered ?? row.pages_discovered),
+    pagesIncluded: refreshing ? row.pages_included : (progress?.included ?? row.pages_included),
+    pagesSkipped: refreshing ? row.pages_skipped : (progress?.skipped ?? row.pages_skipped),
+    pagesFailed: refreshing ? row.pages_failed : (progress?.failed ?? row.pages_failed),
     includedLinks: progress?.includedLinks ?? [],
     skippedLinks: progress?.skippedLinks ?? [],
     failedLinks: progress?.failedLinks ?? [],
@@ -84,6 +95,12 @@ function parseCrawl(row: KnowledgeSourceRow): CrawlState | null {
   } catch {
     return null;
   }
+}
+
+function changesOf(result: unknown): number {
+  if (!result || typeof result !== "object") return 0;
+  const meta = (result as { meta?: { changes?: number } }).meta;
+  return Number(meta?.changes ?? 0);
 }
 
 async function listBases(db: ApiEnv["DB"], userId: string): Promise<KnowledgeBaseRow[]> {
@@ -118,8 +135,7 @@ async function listSources(
 ): Promise<KnowledgeSourceRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT id, knowledge_base_id, user_id, kind, title, origin_url, filename, status, error, r2_key,
-              crawl_json, pages_discovered, pages_included, pages_skipped, pages_failed, created_at, updated_at
+      `SELECT ${SOURCE_COLUMNS}
        FROM knowledge_sources WHERE knowledge_base_id = ? AND user_id = ? ORDER BY created_at DESC`,
     )
     .bind(baseId, userId)
@@ -135,8 +151,7 @@ async function getSource(
 ): Promise<KnowledgeSourceRow | null> {
   return db
     .prepare(
-      `SELECT id, knowledge_base_id, user_id, kind, title, origin_url, filename, status, error, r2_key,
-              crawl_json, pages_discovered, pages_included, pages_skipped, pages_failed, created_at, updated_at
+      `SELECT ${SOURCE_COLUMNS}
        FROM knowledge_sources WHERE id = ? AND knowledge_base_id = ? AND user_id = ?`,
     )
     .bind(sourceId, baseId, userId)
@@ -150,18 +165,71 @@ async function touchBase(db: ApiEnv["DB"], baseId: string): Promise<void> {
     .run();
 }
 
+function sourcePrefix(userId: string, baseId: string, sourceId: string): string {
+  return `users/${userId}/knowledge/${baseId}/${sourceId}/`;
+}
+
+function pageKey(userId: string, baseId: string, sourceId: string, generation: number, url: string): string {
+  return `${sourcePrefix(userId, baseId, sourceId)}g${generation}/${encodeURIComponent(url)}.txt`;
+}
+
+async function deletePrefix(env: ApiEnv, prefix: string): Promise<void> {
+  if (!env.SNAPSHOTS.list) return;
+  let cursor: string | undefined;
+  do {
+    const page = await env.SNAPSHOTS.list({ prefix, cursor });
+    for (const obj of page.objects ?? []) await env.SNAPSHOTS.delete(obj.key);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+}
+
+async function deleteChunkRows(
+  env: ApiEnv,
+  userId: string,
+  sourceId: string,
+  generation?: number,
+  url?: string,
+): Promise<void> {
+  const filters = ["source_id = ?", "user_id = ?"];
+  const args: unknown[] = [sourceId, userId];
+  if (generation != null) {
+    filters.push("generation = ?");
+    args.push(generation);
+  }
+  if (url) {
+    filters.push("url = ?");
+    args.push(url);
+  }
+  const where = filters.join(" AND ");
+  const { results } = await env.DB.prepare(`SELECT id FROM knowledge_chunks WHERE ${where}`)
+    .bind(...args)
+    .all<{ id: string }>();
+  for (const row of results ?? []) {
+    await env.DB.prepare("DELETE FROM knowledge_chunks_fts WHERE chunk_id = ?").bind(row.id).run();
+  }
+  await env.DB.prepare(`DELETE FROM knowledge_chunks WHERE ${where}`).bind(...args).run();
+}
+
 async function deleteSourceData(
   env: ApiEnv,
   userId: string,
   source: KnowledgeSourceRow,
 ): Promise<void> {
-  await env.DB.prepare("DELETE FROM knowledge_chunks WHERE source_id = ? AND user_id = ?")
-    .bind(source.id, userId)
-    .run();
+  await deleteChunkRows(env, userId, source.id);
+  await deletePrefix(env, sourcePrefix(userId, source.knowledge_base_id, source.id));
   if (source.r2_key) await env.SNAPSHOTS.delete(source.r2_key);
   await env.DB.prepare("DELETE FROM knowledge_sources WHERE id = ? AND user_id = ?")
     .bind(source.id, userId)
     .run();
+}
+
+async function chunkCount(env: ApiEnv, sourceId: string, generation: number): Promise<number> {
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM knowledge_chunks WHERE source_id = ? AND generation = ?",
+  )
+    .bind(sourceId, generation)
+    .first<{ n: number }>();
+  return Number(row?.n ?? 0);
 }
 
 async function insertChunks(
@@ -169,18 +237,23 @@ async function insertChunks(
   userId: string,
   baseId: string,
   sourceId: string,
+  generation: number,
   chunks: { text: string; url?: string | null; title?: string | null; pageNumber?: number | null }[],
+  limit: number,
 ): Promise<void> {
-  let index = 0;
+  let index = await chunkCount(env, sourceId, generation);
+  let written = 0;
   for (const chunk of chunks) {
+    if (written >= limit) break;
     if (index >= KNOWLEDGE_LIMITS.maxChunksPerSource) break;
+    const id = newId("kch");
     await env.DB.prepare(
       `INSERT INTO knowledge_chunks
-        (id, source_id, knowledge_base_id, user_id, chunk_index, text, url, title, page_number)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, source_id, knowledge_base_id, user_id, chunk_index, text, url, title, page_number, generation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
-        newId("kch"),
+        id,
         sourceId,
         baseId,
         userId,
@@ -189,10 +262,25 @@ async function insertChunks(
         chunk.url ?? null,
         chunk.title ?? null,
         chunk.pageNumber ?? null,
+        generation,
       )
       .run();
+    await env.DB.prepare(
+      `INSERT INTO knowledge_chunks_fts
+        (chunk_id, user_id, knowledge_base_id, source_id, generation, text, title, url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(id, userId, baseId, sourceId, generation, chunk.text, chunk.title ?? "", chunk.url ?? "")
+      .run();
     index += 1;
+    written += 1;
   }
+}
+
+function fairPageBudget(existing: number, pagesAlreadyIncluded: number): number {
+  const remaining = Math.max(0, KNOWLEDGE_LIMITS.maxChunksPerSource - existing);
+  const pagesLeft = Math.max(1, KNOWLEDGE_LIMITS.maxPages - pagesAlreadyIncluded);
+  return Math.max(1, Math.min(remaining, Math.ceil(remaining / pagesLeft) || 1));
 }
 
 async function storePageChunks(
@@ -200,18 +288,75 @@ async function storePageChunks(
   userId: string,
   baseId: string,
   sourceId: string,
+  generation: number,
   pages: { url: string; title: string; text: string }[],
+  pagesAlreadyIncluded: number,
 ): Promise<void> {
+  let included = pagesAlreadyIncluded;
   for (const page of pages) {
-    const key = `users/${userId}/knowledge/${baseId}/${sourceId}/${encodeURIComponent(page.url)}.txt`;
+    await deleteChunkRows(env, userId, sourceId, generation, page.url);
+    const key = pageKey(userId, baseId, sourceId, generation, page.url);
     await env.SNAPSHOTS.put(key, page.text, { httpMetadata: { contentType: "text/plain" } });
-    const pieces = chunkText(page.text).map((text) => ({
+    const existing = await chunkCount(env, sourceId, generation);
+    const budget = fairPageBudget(existing, included);
+    const pieces = chunkText(page.text, KNOWLEDGE_LIMITS.chunkChars, budget).map((text) => ({
       text,
       url: page.url,
       title: page.title,
     }));
-    await insertChunks(env, userId, baseId, sourceId, pieces);
+    await insertChunks(env, userId, baseId, sourceId, generation, pieces, budget);
+    included += 1;
   }
+}
+
+async function loadCandidateChunks(
+  env: ApiEnv,
+  userId: string,
+  owned: string[],
+  query: string,
+): Promise<KnowledgeChunkRow[]> {
+  const placeholders = owned.map(() => "?").join(", ");
+  const match = ftsMatchQuery(query);
+  if (match) {
+    try {
+      const { results } = await env.DB.prepare(
+        `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
+                s.kind AS source_kind, s.title AS source_title, s.filename
+         FROM knowledge_chunks_fts f
+         JOIN knowledge_chunks c ON c.id = f.chunk_id
+         JOIN knowledge_sources s ON s.id = c.source_id
+         WHERE knowledge_chunks_fts MATCH ?
+           AND c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+           AND c.generation = s.content_generation
+         LIMIT 80`,
+      )
+        .bind(match, userId, ...owned)
+        .all<KnowledgeChunkRow>();
+      return results ?? [];
+    } catch {
+      /* fall through to a full scan when FTS is unavailable */
+    }
+  }
+  const collected: KnowledgeChunkRow[] = [];
+  let offset = 0;
+  while (offset < 20_000) {
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
+              s.kind AS source_kind, s.title AS source_title, s.filename
+       FROM knowledge_chunks c
+       JOIN knowledge_sources s ON s.id = c.source_id
+       WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+         AND c.generation = s.content_generation
+       LIMIT 200 OFFSET ?`,
+    )
+      .bind(userId, ...owned, offset)
+      .all<KnowledgeChunkRow>();
+    const batch = results ?? [];
+    collected.push(...batch);
+    if (batch.length < 200) break;
+    offset += 200;
+  }
+  return collected;
 }
 
 export async function retrieveUserKnowledge(
@@ -228,18 +373,8 @@ export async function retrieveUserKnowledge(
     if (base) owned.push(base.id);
   }
   if (!owned.length) return [];
-  const placeholders = owned.map(() => "?").join(", ");
-  const { results } = await env.DB.prepare(
-    `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
-            s.kind AS source_kind, s.title AS source_title, s.filename
-     FROM knowledge_chunks c
-     JOIN knowledge_sources s ON s.id = c.source_id
-     WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
-     LIMIT 800`,
-  )
-    .bind(userId, ...owned)
-    .all<KnowledgeChunkRow>();
-  return retrieveKnowledgeFacts(query, results ?? []);
+  const chunks = await loadCandidateChunks(env, userId, owned, query);
+  return retrieveKnowledgeFacts(query, chunks);
 }
 
 export async function researchWithKnowledge(
@@ -268,6 +403,79 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   } catch {
     return null;
   }
+}
+
+export async function enabledKnowledgeBaseIds(env: ApiEnv, userId: string): Promise<string[]> {
+  const bases = await listBases(env.DB, userId);
+  const disabled = new Set(await readSessionPrefs(env, userId));
+  return bases.map((base) => base.id).filter((id) => !disabled.has(id));
+}
+
+async function readSessionPrefs(env: ApiEnv, userId: string): Promise<string[]> {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT disabled_ids FROM knowledge_session_prefs WHERE user_id = ?",
+    )
+      .bind(userId)
+      .first<{ disabled_ids: string }>();
+    const parsed = row?.disabled_ids ? JSON.parse(row.disabled_ids) : [];
+    return Array.isArray(parsed) ? parsed.map((id) => String(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function claimCrawlLock(env: ApiEnv, sourceId: string, userId: string, token: string): Promise<boolean> {
+  const result = await env.DB.prepare(
+    `UPDATE knowledge_sources
+     SET crawl_lock = ?, crawl_lock_until = datetime('now', ?)
+     WHERE id = ? AND user_id = ? AND status IN ('crawling', 'queued')
+       AND (crawl_lock IS NULL OR crawl_lock_until IS NULL OR crawl_lock_until < datetime('now'))`,
+  )
+    .bind(token, `+${KNOWLEDGE_LIMITS.crawlLockSeconds} seconds`, sourceId, userId)
+    .run();
+  return changesOf(result) > 0;
+}
+
+async function releaseCrawlLock(env: ApiEnv, sourceId: string, userId: string, token: string): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE knowledge_sources SET crawl_lock = NULL, crawl_lock_until = NULL
+     WHERE id = ? AND user_id = ? AND crawl_lock = ?`,
+  )
+    .bind(sourceId, userId, token)
+    .run();
+}
+
+async function finishCrawl(
+  env: ApiEnv,
+  userId: string,
+  source: KnowledgeSourceRow,
+  state: CrawlState,
+): Promise<{ status: string; error: string | null }> {
+  const progress = crawlProgress(state);
+  const generation = state.generation ?? source.crawl_generation ?? 1;
+  if (progress.included > 0) {
+    const previous = source.content_generation ?? 1;
+    await env.DB.prepare(
+      `UPDATE knowledge_sources SET content_generation = ?, crawl_generation = ? WHERE id = ? AND user_id = ?`,
+    )
+      .bind(generation, generation, source.id, userId)
+      .run();
+    if (previous !== generation) {
+      await deleteChunkRows(env, userId, source.id, previous);
+      await deletePrefix(env, `${sourcePrefix(userId, source.knowledge_base_id, source.id)}g${previous}/`);
+    }
+    return { status: "ready", error: null };
+  }
+  if (state.refreshing && (source.pages_included ?? 0) > 0) {
+    await deleteChunkRows(env, userId, source.id, generation);
+    await deletePrefix(env, `${sourcePrefix(userId, source.knowledge_base_id, source.id)}g${generation}/`);
+    return {
+      status: "ready",
+      error: "Refresh did not import new pages. Previous content was kept.",
+    };
+  }
+  return { status: "failed", error: "No pages could be imported from this website." };
 }
 
 export async function handleKnowledgeApi(
@@ -336,6 +544,36 @@ export async function handleKnowledgeApi(
     return respond({ facts }, 200);
   }
 
+  if (url.pathname === "/api/knowledge/session" && request.method === "GET") {
+    const bases = await listBases(env.DB, user.id);
+    const disabled = new Set(await readSessionPrefs(env, user.id));
+    return respond({
+      knowledgeBaseIds: bases.map((base) => base.id).filter((id) => !disabled.has(id)),
+      disabledIds: [...disabled],
+    }, 200);
+  }
+
+  if (url.pathname === "/api/knowledge/session" && request.method === "PUT") {
+    const body = await readJson(request);
+    if (!body) return respond({ error: "Invalid JSON body." }, 400);
+    const bases = await listBases(env.DB, user.id);
+    const owned = new Set(bases.map((base) => base.id));
+    const disabled = Array.isArray(body.disabledIds)
+      ? body.disabledIds.map((id) => String(id)).filter((id) => owned.has(id))
+      : [];
+    await env.DB.prepare(
+      `INSERT INTO knowledge_session_prefs (user_id, disabled_ids, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET disabled_ids = excluded.disabled_ids, updated_at = datetime('now')`,
+    )
+      .bind(user.id, JSON.stringify(disabled))
+      .run();
+    return respond({
+      knowledgeBaseIds: bases.map((base) => base.id).filter((id) => !disabled.includes(id)),
+      disabledIds: disabled,
+    }, 200);
+  }
+
   const baseMatch = url.pathname.match(/^\/api\/knowledge-bases\/([^/]+)(?:\/(.*))?$/);
   if (!baseMatch) return respond({ error: "Not found." }, 404);
   const baseId = baseMatch[1]!;
@@ -384,7 +622,7 @@ export async function handleKnowledgeApi(
     const body = await readJson(request);
     if (!body) return respond({ error: "Invalid JSON body." }, 400);
     const rawUrl = String(body.url ?? "").trim();
-    const created = createCrawlState(rawUrl);
+    const created = createCrawlState(rawUrl, 1);
     if ("error" in created) return respond({ error: created.error }, 400);
     const sources = await listSources(env.DB, user.id, base.id);
     if (sources.length >= KNOWLEDGE_LIMITS.maxSourcesPerBase) {
@@ -394,8 +632,8 @@ export async function handleKnowledgeApi(
     const title = new URL(created.seedUrl).hostname.replace(/^www\./, "");
     await env.DB.prepare(
       `INSERT INTO knowledge_sources
-        (id, knowledge_base_id, user_id, kind, title, origin_url, status, crawl_json)
-       VALUES (?, ?, ?, 'website', ?, ?, 'crawling', ?)`,
+        (id, knowledge_base_id, user_id, kind, title, origin_url, status, crawl_json, content_generation, crawl_generation)
+       VALUES (?, ?, ?, 'website', ?, ?, 'crawling', ?, 1, 1)`,
     )
       .bind(id, base.id, user.id, title, created.seedUrl, JSON.stringify(created))
       .run();
@@ -444,7 +682,7 @@ export async function handleKnowledgeApi(
           user.id,
           filename,
           filename,
-          extracted.error ?? "This PDF has no extractable text. Scanned image PDFs are not supported yet.",
+          extracted.error ?? "This PDF has no readable text. Scanned images and unreadable glyph encodings are not imported.",
           r2Key,
         )
         .run();
@@ -454,19 +692,19 @@ export async function handleKnowledgeApi(
     }
     await env.DB.prepare(
       `INSERT INTO knowledge_sources
-        (id, knowledge_base_id, user_id, kind, title, filename, status, r2_key, pages_discovered, pages_included)
-       VALUES (?, ?, ?, 'pdf', ?, ?, 'ready', ?, ?, ?)`,
+        (id, knowledge_base_id, user_id, kind, title, filename, status, r2_key, pages_discovered, pages_included, content_generation, crawl_generation)
+       VALUES (?, ?, ?, 'pdf', ?, ?, 'ready', ?, ?, ?, 1, 1)`,
     )
       .bind(id, base.id, user.id, filename, filename, r2Key, extracted.pageCount, extracted.pages.length)
       .run();
     const chunkRows = extracted.pages.flatMap((page) =>
-      chunkText(page.text).map((text) => ({
+      chunkText(page.text, KNOWLEDGE_LIMITS.chunkChars, 12).map((text) => ({
         text,
-        title: filename,
+        title: pdfTopicTitle(page.text, page.pageNumber),
         pageNumber: page.pageNumber,
       })),
     );
-    await insertChunks(env, user.id, base.id, id, chunkRows);
+    await insertChunks(env, user.id, base.id, id, 1, chunkRows, KNOWLEDGE_LIMITS.maxChunksPerSource);
     await touchBase(env.DB, base.id);
     const row = await getSource(env.DB, user.id, base.id, id);
     return respond({ source: row ? sourceView(row) : { id } }, 201);
@@ -493,18 +731,17 @@ export async function handleKnowledgeApi(
     if (source.kind !== "website" || !source.origin_url) {
       return respond({ error: "Only website sources can be refreshed." }, 400);
     }
-    const created = createCrawlState(source.origin_url);
+    const nextGen = Math.max(source.content_generation ?? 1, source.crawl_generation ?? 1) + 1;
+    const created = createCrawlState(source.origin_url, nextGen);
     if ("error" in created) return respond({ error: created.error }, 400);
-    await env.DB.prepare("DELETE FROM knowledge_chunks WHERE source_id = ? AND user_id = ?")
-      .bind(source.id, user.id)
-      .run();
+    created.refreshing = true;
     await env.DB.prepare(
       `UPDATE knowledge_sources
-       SET status = 'crawling', error = NULL, crawl_json = ?, pages_discovered = 0, pages_included = 0,
-           pages_skipped = 0, pages_failed = 0, updated_at = datetime('now')
+       SET status = 'crawling', error = NULL, crawl_json = ?, crawl_generation = ?,
+           crawl_lock = NULL, crawl_lock_until = NULL, updated_at = datetime('now')
        WHERE id = ? AND user_id = ?`,
     )
-      .bind(JSON.stringify(created), source.id, user.id)
+      .bind(JSON.stringify(created), nextGen, source.id, user.id)
       .run();
     const row = await getSource(env.DB, user.id, base.id, source.id);
     return respond({ source: row ? sourceView(row, created) : { id: source.id } }, 200);
@@ -514,30 +751,59 @@ export async function handleKnowledgeApi(
     if (source.kind !== "website") {
       return respond({ error: "Only website sources can be crawled." }, 400);
     }
-    const state = parseCrawl(source) ?? (source.origin_url ? createCrawlState(source.origin_url) : null);
+    if (source.status === "ready" || source.status === "failed") {
+      return respond({ source: sourceView(source, parseCrawl(source)), done: true }, 200);
+    }
+    const token = newId("clk");
+    const claimed = await claimCrawlLock(env, source.id, user.id, token);
+    if (!claimed) {
+      const current = await getSource(env.DB, user.id, base.id, source.id);
+      return respond({
+        source: current ? sourceView(current, parseCrawl(current)) : sourceView(source, parseCrawl(source)),
+        done: current?.status !== "crawling",
+        busy: true,
+      }, 200);
+    }
+    const locked = await getSource(env.DB, user.id, base.id, source.id);
+    const state = parseCrawl(locked ?? source) ?? (source.origin_url ? createCrawlState(source.origin_url) : null);
     if (!state || "error" in state) {
+      await releaseCrawlLock(env, source.id, user.id, token);
       return respond({ error: "This website import cannot continue." }, 400);
     }
     try {
-      const step = await runCrawlBatch(state, { fetchImpl, resolveHost });
-      await storePageChunks(env, user.id, base.id, source.id, step.pages);
+      const generation = state.generation ?? locked?.crawl_generation ?? 1;
+      const already = state.included.length;
+      const step = await runCrawlBatch(state, {
+        fetchImpl,
+        resolveHost,
+        tavilyApiKey: env.TAVILY_API_KEY,
+      });
+      await storePageChunks(env, user.id, base.id, source.id, generation, step.pages, already);
       const progress = crawlProgress(step.state);
-      const status = step.done ? (progress.included > 0 ? "ready" : "failed") : "crawling";
-      const error = step.done && progress.included === 0
-        ? "No pages could be imported from this website."
-        : null;
+      let status = "crawling";
+      let error: string | null = null;
+      if (step.done) {
+        const finished = await finishCrawl(env, user.id, locked ?? source, step.state);
+        status = finished.status;
+        error = finished.error;
+      }
       await env.DB.prepare(
         `UPDATE knowledge_sources
          SET status = ?, error = ?, crawl_json = ?, pages_discovered = ?, pages_included = ?,
-             pages_skipped = ?, pages_failed = ?, updated_at = datetime('now')
+             pages_skipped = ?, pages_failed = ?, crawl_lock = NULL, crawl_lock_until = NULL,
+             updated_at = datetime('now')
          WHERE id = ? AND user_id = ?`,
       )
         .bind(
           status,
           error,
           JSON.stringify(step.state),
-          progress.discovered,
-          progress.included,
+          step.done && status === "ready" && step.state.refreshing && progress.included === 0
+            ? (locked ?? source).pages_discovered
+            : progress.discovered,
+          step.done && status === "ready" && step.state.refreshing && progress.included === 0
+            ? (locked ?? source).pages_included
+            : progress.included,
           progress.skipped,
           progress.failed,
           source.id,
@@ -552,6 +818,15 @@ export async function handleKnowledgeApi(
       }, 200);
     } catch (err) {
       console.error(JSON.stringify({ message: "crawl step error", err: String(err) }));
+      await releaseCrawlLock(env, source.id, user.id, token);
+      if (state.refreshing && (source.pages_included ?? 0) > 0) {
+        await env.DB.prepare(
+          `UPDATE knowledge_sources SET status = 'ready', error = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
+        )
+          .bind("The refresh stopped unexpectedly. Previous content was kept.", source.id, user.id)
+          .run();
+        return respond({ error: "The refresh stopped unexpectedly. Previous content was kept." }, 502);
+      }
       await env.DB.prepare(
         `UPDATE knowledge_sources SET status = 'failed', error = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
       )
@@ -570,9 +845,15 @@ export async function deleteUserKnowledge(env: ApiEnv, userId: string): Promise<
     const sources = await listSources(env.DB, userId, base.id);
     for (const source of sources) await deleteSourceData(env, userId, source);
   }
+  await env.DB.prepare("DELETE FROM knowledge_chunks_fts WHERE user_id = ?").bind(userId).run();
   await env.DB.prepare("DELETE FROM knowledge_chunks WHERE user_id = ?").bind(userId).run();
   await env.DB.prepare("DELETE FROM knowledge_sources WHERE user_id = ?").bind(userId).run();
   await env.DB.prepare("DELETE FROM knowledge_bases WHERE user_id = ?").bind(userId).run();
+  try {
+    await env.DB.prepare("DELETE FROM knowledge_session_prefs WHERE user_id = ?").bind(userId).run();
+  } catch {
+    /* prefs table may be absent on older databases */
+  }
 }
 
 export async function exportUserKnowledge(env: ApiEnv, userId: string) {

@@ -7,6 +7,61 @@ import {
 } from "../pipeline/api/knowledge-retrieve.js";
 import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
 
+test("jazz query does not cite unrelated reef portal pages", () => {
+  const facts = retrieveKnowledgeFacts("Tell me about the history of jazz music in New Orleans", [
+    {
+      id: "p1",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "Portal:Current events is a Wikipedia portal with coordinates and community links.",
+      url: "https://en.wikipedia.org/wiki/Portal:Current_events",
+      title: "Portal:Current events",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "p2",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "Geographic coordinates identify a reef location on the map. History of the survey is listed here.",
+      url: "https://en.wikipedia.org/wiki/Geographic_coordinate_system",
+      title: "Geographic coordinate system",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "p3",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "The Great Barrier Reef is the world's largest coral reef system, off Queensland, Australia.",
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 0);
+});
+
+test("PDF facts use a topic title rather than the file name", () => {
+  const facts = retrieveKnowledgeFacts("commissioning report canopy output", [
+    {
+      id: "2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "The commissioning report lists measured canopy output after installation.",
+      url: null,
+      title: "The commissioning report lists measured canopy output",
+      filename: "report.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.doesNotMatch(facts[0]?.sourceTitle ?? "", /\.pdf$/i);
+  assert.match(facts[0]?.citationLabel ?? "", /report\.pdf, page 2/);
+});
+
 test("retrieveKnowledgeFacts cites website URL and PDF page", () => {
   const facts = retrieveKnowledgeFacts("Northwind solar canopies for civic buildings", [
     {
@@ -88,7 +143,7 @@ test("researchWithKnowledge does not send knowledge text into public research", 
                 return null;
               },
               async all() {
-                if (query.includes("FROM knowledge_chunks")) {
+                if (query.includes("FROM knowledge_chunks") || query.includes("knowledge_chunks_fts")) {
                   return {
                     results: [
                       {

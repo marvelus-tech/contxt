@@ -260,3 +260,136 @@ export function extractSitemapLocs(xml: string): string[] {
 export function isSitemapIndex(xml: string): boolean {
   return /<sitemapindex[\s>]/i.test(xml);
 }
+
+export function stripMarkup(text: string): string {
+  return decodeBasicEntities(
+    text
+      .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1")
+      .replace(/\{\{[^}]+\}\}/g, " ")
+      .replace(/'{2,}/g, "")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isCommunityOrUtilityUrl(url: string, title = ""): boolean {
+  let path = "";
+  let host = "";
+  try {
+    const parsed = new URL(url);
+    path = decodeURIComponent(parsed.pathname).toLowerCase();
+    host = parsed.hostname.toLowerCase();
+  } catch {
+    return true;
+  }
+  const hay = `${path} ${title}`.toLowerCase();
+  if (/(^|\/)(talk|user|user_talk|wikipedia|wikipedia_talk|portal|special|file|category|template|help|draft|module|mediawiki)[:/]/i.test(path)) {
+    return true;
+  }
+  if (host.endsWith("wikipedia.org") && /\/wiki\/(talk|user|wikipedia|portal|special|file|category|template|help|draft):/i.test(path)) {
+    return true;
+  }
+  if (/\b(talk page|user page|community portal|coordinate)\b/.test(hay)) return true;
+  if (/\/wiki\/[^/]*coordinates?\b/i.test(path) || /\bcoordinates?\b/.test(title.toLowerCase())) return true;
+  return false;
+}
+
+export function extractMetaDescription(html: string): string {
+  const match = html.match(/<meta\b[^>]*\bname\s*=\s*["']description["'][^>]*>/i)
+    ?? html.match(/<meta\b[^>]*\bcontent\s*=\s*["'][^"']+["'][^>]*\bname\s*=\s*["']description["'][^>]*>/i);
+  if (!match) return "";
+  const content = match[0].match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  return stripMarkup(content?.[1] ?? content?.[2] ?? "").slice(0, 500);
+}
+
+export function extractJsonLdText(html: string): string {
+  const blocks = [...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const parts: string[] = [];
+  const walk = (value: unknown) => {
+    if (!value) return;
+    if (typeof value === "string") {
+      if (value.trim().length >= 24) parts.push(value.trim());
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (typeof value === "object") {
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+        if (/^(name|headline|description|text|articleBody|abstract)$/i.test(key)) walk(item);
+        else if (typeof item === "object") walk(item);
+      }
+    }
+  };
+  for (const block of blocks) {
+    try {
+      walk(JSON.parse(block[1] ?? ""));
+    } catch {
+      /* ignore invalid JSON-LD */
+    }
+  }
+  return stripMarkup(parts.join(". ")).slice(0, 4000);
+}
+
+export function extractEmbeddedJsonText(html: string): string {
+  const parts: string[] = [];
+  const next = html.match(/<script\b[^>]*id\s*=\s*["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  const blobs = [
+    next?.[1],
+    ...[...html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]),
+  ];
+  const walk = (value: unknown, depth: number) => {
+    if (depth > 6 || value == null) return;
+    if (typeof value === "string") {
+      if (value.length >= 40 && /\s/.test(value) && /[A-Za-z]{3,}/.test(value)) parts.push(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value.slice(0, 40)) walk(item, depth + 1);
+      return;
+    }
+    if (typeof value === "object") {
+      for (const item of Object.values(value as Record<string, unknown>).slice(0, 40)) walk(item, depth + 1);
+    }
+  };
+  for (const blob of blobs) {
+    if (!blob) continue;
+    try {
+      walk(JSON.parse(blob), 0);
+    } catch {
+      /* ignore */
+    }
+  }
+  const noscript = [...html.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)]
+    .map((m) => stripMarkup(m[1] ?? ""))
+    .filter((text) => text.length >= 40);
+  return stripMarkup([...parts, ...noscript].join(". ")).slice(0, 12_000);
+}
+
+export function extractScriptSrcs(html: string, baseUrl: string): string[] {
+  const srcs: string[] = [];
+  const re = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html))) {
+    const raw = (match[1] ?? match[2] ?? match[3] ?? "").trim();
+    if (!raw) continue;
+    try {
+      srcs.push(new URL(raw, baseUrl).href);
+    } catch {
+      /* ignore */
+    }
+  }
+  return srcs;
+}
+
+export function looksClientRendered(html: string, readableText: string): boolean {
+  if (readableText.length >= 80) return false;
+  if (/id\s*=\s*["'](?:root|app|__next|___gatsby|__nuxt)["']/i.test(html)) return true;
+  const body = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+  const bodyText = stripMarkup(body.replace(/<script\b[\s\S]*?<\/script>/gi, " "));
+  return bodyText.length < 40 && /<script\b/i.test(html);
+}

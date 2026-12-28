@@ -31,6 +31,11 @@ test("SSRF checks block private hosts, IPs, and credentialed URLs", () => {
   assert.equal(isPrivateAddress("192.168.1.9"), true);
   assert.equal(isPrivateAddress("169.254.169.254"), true);
   assert.equal(isPrivateAddress("8.8.8.8"), false);
+  assert.equal(isPrivateAddress("100.64.1.9"), true);
+  assert.equal(isPrivateAddress("::ffff:127.0.0.1"), true);
+  assert.equal(isPrivateAddress("::ffff:7f00:1"), true);
+  assert.equal(isPrivateAddress("0:0:0:0:0:ffff:7f00:1"), true);
+  assert.equal(isPrivateAddress("64:ff9b::7f00:1"), true);
   const blocked = parsePublicHttpUrl("http://127.0.0.1/admin");
   assert.ok("error" in blocked);
   const creds = parsePublicHttpUrl("https://user:pass@example.com");
@@ -132,4 +137,50 @@ test("website crawl follows internal links, uses sitemap, and reports counts", a
   assert.ok(progress.includedLinks.some((row) => row.url.includes("/services")));
   assert.ok(progress.skippedLinks.some((row) => /robots/i.test(row.reason)));
   assert.equal(progress.includedLinks.some((row) => row.url.includes("other.example")), false);
+  assert.ok(progress.discovered >= 3);
+});
+
+test("client-rendered pages import copy from same-site scripts", async () => {
+  const pages: Record<string, { body: string; type: string }> = {
+    "https://spa.example/robots.txt": { body: "User-agent: *\nDisallow:\n", type: "text/plain" },
+    "https://spa.example/sitemap.xml": { body: "missing", type: "text/plain" },
+    "https://spa.example/": {
+      body: `<html><head><title>Marvel demo</title><meta name="description" content="Short metadata only."><script type="application/ld+json">{"name":"Marvel demo","description":"Ads, search, reception, and review operations for local service businesses."}</script></head><body><div id="root"></div><script src="/assets/index.js"></script></body></html>`,
+      type: "text/html",
+    },
+    "https://spa.example/assets/index.js": {
+      body: `const copy = "MarvelUs runs the client cycle for service businesses with ads, booking, support, and reviews.";
+        const more = "Our support agent answers voice and chat and books the job after a missed call.";`,
+      type: "application/javascript",
+    },
+  };
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const row = pages[url] ?? pages[url.replace(/\/$/, "")];
+    if (!row) return new Response("missing", { status: url.endsWith("sitemap.xml") ? 404 : 404 });
+    return new Response(row.body, { status: 200, headers: { "content-type": row.type } });
+  };
+  const created = createCrawlState("https://spa.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  const step = await runCrawlBatch(created, { fetchImpl, resolveHost: PUBLIC_IP });
+  const progress = crawlProgress(step.state);
+  assert.ok(progress.included >= 1, `included ${progress.included}`);
+  assert.equal(progress.skippedLinks.some((row) => /readable text/i.test(row.reason)), false);
+  assert.match(step.pages[0]?.text ?? "", /support agent answers voice and chat/);
+});
+
+test("pages larger than the old limit still yield extracted text", async () => {
+  const huge = `<html><head><title>Long page</title></head><body><main><p>Northwind Studio designs solar canopies for civic buildings and publishes notes.</p>${"x".repeat(1_600_000)}</main></body></html>`;
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow:\n", { status: 200 });
+    if (url.endsWith("/sitemap.xml")) return new Response("missing", { status: 404 });
+    return new Response(huge, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const created = createCrawlState("https://long.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  const step = await runCrawlBatch(created, { fetchImpl, resolveHost: PUBLIC_IP });
+  assert.ok(crawlProgress(step.state).included >= 1);
 });

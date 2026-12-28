@@ -60,6 +60,8 @@ All routes require a bearer session. Every query is scoped to the signed-in user
 | POST | `/api/knowledge-bases/:id/sources/pdf` | Multipart `file` PDF upload |
 | DELETE | `/api/knowledge-bases/:id/sources/:sourceId` | Remove a source |
 | POST | `/api/knowledge/retrieve` | Body `{ "text", "knowledgeBaseIds" }` |
+| GET | `/api/knowledge/session` | Knowledge bases enabled for live sessions. All are on until the account deselects some. |
+| PUT | `/api/knowledge/session` | Body `{ "disabledIds" }`. Saves which knowledge bases stay off for this account. |
 
 `POST /api/research` accepts optional `knowledgeBaseIds`. Matching private knowledge is preferred and combined with public research. Private document text is not sent to Tavily, Fact Check, or Wikipedia.
 

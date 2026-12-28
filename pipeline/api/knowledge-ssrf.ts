@@ -39,27 +39,80 @@ export function isPrivateIpv4(ip: string): boolean {
   return (
     inCidr(n, "0.0.0.0", 8) ||
     inCidr(n, "10.0.0.0", 8) ||
+    inCidr(n, "100.64.0.0", 10) ||
     inCidr(n, "127.0.0.0", 8) ||
     inCidr(n, "169.254.0.0", 16) ||
     inCidr(n, "172.16.0.0", 12) ||
-    inCidr(n, "192.168.0.0", 16) ||
     inCidr(n, "192.0.0.0", 24) ||
     inCidr(n, "192.0.2.0", 24) ||
+    inCidr(n, "192.88.99.0", 24) ||
+    inCidr(n, "192.168.0.0", 16) ||
+    inCidr(n, "198.18.0.0", 15) ||
     inCidr(n, "198.51.100.0", 24) ||
     inCidr(n, "203.0.113.0", 24) ||
     inCidr(n, "224.0.0.0", 4) ||
-    inCidr(n, "240.0.0.0", 4)
+    inCidr(n, "240.0.0.0", 4) ||
+    n === 0xffffffff
   );
 }
 
+function expandIpv6(ip: string): number[] | null {
+  let host = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  const zone = host.indexOf("%");
+  if (zone >= 0) host = host.slice(0, zone);
+  if (!host.includes(":")) return null;
+
+  const dotted = host.match(/^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dotted) {
+    const v4 = ipv4ToInt(dotted[2]!);
+    if (v4 == null) return null;
+    host = `${dotted[1]}${((v4 >>> 16) & 0xffff).toString(16)}:${(v4 & 0xffff).toString(16)}`;
+  }
+
+  const halves = host.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part: string): number[] | null => {
+    if (!part) return [];
+    const out: number[] = [];
+    for (const piece of part.split(":")) {
+      if (!/^[0-9a-f]{1,4}$/.test(piece)) return null;
+      out.push(Number.parseInt(piece, 16));
+    }
+    return out;
+  };
+  const left = parse(halves[0] ?? "");
+  const right = halves.length === 2 ? parse(halves[1] ?? "") : [];
+  if (!left || !right) return null;
+  if (halves.length === 1) return left.length === 8 ? left : null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  return [...left, ...Array(missing).fill(0), ...right];
+}
+
+function ipv4FromHextets(hi: number, lo: number): string {
+  return `${(hi >>> 8) & 255}.${hi & 255}.${(lo >>> 8) & 255}.${lo & 255}`;
+}
+
 export function isPrivateIpv6(ip: string): boolean {
-  const host = ip.replace(/^\[|\]$/g, "").toLowerCase();
-  if (host === "::" || host === "::1") return true;
-  if (host.startsWith("fc") || host.startsWith("fd")) return true;
-  if (host.startsWith("fe80:")) return true;
-  if (host.startsWith("ff")) return true;
-  const mapped = host.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (mapped?.[1]) return isPrivateIpv4(mapped[1]);
+  const parts = expandIpv6(ip);
+  if (!parts) return true;
+  const [a, b, c, d, e, f, g, h] = parts;
+  if (parts.every((n) => n === 0)) return true;
+  if (a === 0 && b === 0 && c === 0 && d === 0 && e === 0 && f === 0 && g === 0 && h === 1) return true;
+  if ((a! & 0xfe00) === 0xfc00) return true;
+  if ((a! & 0xffc0) === 0xfe80) return true;
+  if ((a! & 0xff00) === 0xff00) return true;
+  if (a === 0x2001 && b === 0x0db8) return true;
+  if (a === 0x0100 && b === 0 && c === 0 && d === 0) return true;
+
+  const mapped =
+    a === 0 && b === 0 && c === 0 && d === 0 && e === 0 && (f === 0xffff || f === 0);
+  if (mapped) return isPrivateIpv4(ipv4FromHextets(g!, h!));
+
+  // NAT64 well-known prefix 64:ff9b::/96
+  if (a === 0x0064 && b === 0xff9b && c === 0 && d === 0 && e === 0 && f === 0) {
+    return isPrivateIpv4(ipv4FromHextets(g!, h!));
+  }
   return false;
 }
 

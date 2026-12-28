@@ -69,7 +69,7 @@ Google OAuth redirect URI (authorized, unchanged):
 
 ## Deploy
 
-After migration **0004_knowledge_bases** is applied on remote D1:
+After migrations **0004_knowledge_bases** and **0005_knowledge_search** are applied on remote D1:
 
 ```bash
 cd workers/api
@@ -91,6 +91,8 @@ npx wrangler d1 migrations apply contxt-api --remote --config wrangler.merged.js
 New table: `auth_exchange_codes` (one-time handoff from API to GitHub Pages).
 
 Migration **0004_knowledge_bases** adds `knowledge_bases`, `knowledge_sources`, and `knowledge_chunks`. Website page text and original PDFs reuse the existing `contxt-snapshots` R2 bucket. No new bindings or secrets.
+
+Migration **0005_knowledge_search** adds FTS5 search over every stored chunk, crawl generations so a refresh keeps the previous pages until the new import succeeds, a short crawl lock, and per-account session choices. Apply it before deploying the Worker that reads those columns. `pdfjs-dist` is a package dependency, not a new binding. Client-rendered pages are read from same-site scripts first. If `TAVILY_API_KEY` is already set, the crawler may call Tavily extract for a public URL that still has no readable text. Private PDF text is not sent to Tavily.
 
 ## GitHub Pages config
 

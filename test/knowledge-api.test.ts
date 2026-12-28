@@ -39,6 +39,7 @@ async function makeEnv(): Promise<ApiEnv> {
     "workers/api/migrations/0002_share_token.sql",
     "workers/api/migrations/0003_auth_exchange_codes.sql",
     "workers/api/migrations/0004_knowledge_bases.sql",
+    "workers/api/migrations/0005_knowledge_search.sql",
   ]) {
     db.exec(await readFile(resolve(file), "utf8"));
   }
@@ -72,8 +73,15 @@ async function makeEnv(): Promise<ApiEnv> {
       async delete(key: string) {
         blobs.delete(key);
       },
+      async list(opts?: { prefix?: string }) {
+        const prefix = opts?.prefix ?? "";
+        return {
+          objects: [...blobs.keys()].filter((key) => key.startsWith(prefix)).map((key) => ({ key })),
+        };
+      },
     },
-  };
+    _blobs: blobs,
+  } as ApiEnv & { _blobs: Map<string, Uint8Array | string> };
 }
 
 const userA: UserRow = { id: "usr_a", email: "a@example.com", google_sub: null, created_at: "" };
@@ -153,7 +161,7 @@ test("PDF upload stores extractable text and reports empty PDFs", async () => {
     body: empty,
   });
   assert.equal(failed.body.source.status, "failed");
-  assert.match(failed.body.source.error, /no extractable text/i);
+  assert.match(failed.body.source.error, /no readable text|could not be read/i);
 
   const retrieve = await call(env, userA, "/api/knowledge/retrieve", {
     method: "POST",
@@ -246,4 +254,70 @@ test("website import crawl-step stays on the owner account", async () => {
   const body = (await step!.json()) as { source: { pagesIncluded: number; includedLinks: { url: string }[] } };
   assert.ok(body.source.pagesIncluded >= 1);
   assert.ok(body.source.includedLinks[0]?.url.includes("client.example"));
+});
+
+test("deleting a website source removes stored page text", async () => {
+  const env = await makeEnv() as ApiEnv & { _blobs: Map<string, unknown> };
+  const created = await call(env, userA, "/api/knowledge-bases", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Site" }),
+  });
+  const id = created.body.knowledgeBase.id as string;
+  const started = await handleKnowledgeApi(
+    new Request(`https://api.example/api/knowledge-bases/${id}/sources/website`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url: "https://client.example/" }),
+    }),
+    env,
+    userA,
+    respond,
+  );
+  const source = (await started!.json()) as { source: { id: string } };
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow:\n", { status: 200 });
+    if (url.endsWith("/sitemap.xml")) return new Response("missing", { status: 404 });
+    return new Response(
+      "<html><head><title>Northwind</title></head><body><main><p>Northwind Studio designs solar canopies for civic buildings and publishes notes.</p></main></body></html>",
+      { status: 200, headers: { "content-type": "text/html" } },
+    );
+  };
+  await handleKnowledgeApi(
+    new Request(`https://api.example/api/knowledge-bases/${id}/sources/${source.source.id}/crawl-step`, {
+      method: "POST",
+      body: "{}",
+    }),
+    env,
+    userA,
+    respond,
+    { resolveHost: async () => ["93.184.216.34"], fetchImpl },
+  );
+  assert.ok([...env._blobs.keys()].some((key) => key.includes(source.source.id)));
+  const removed = await call(
+    env,
+    userA,
+    `/api/knowledge-bases/${id}/sources/${source.source.id}`,
+    { method: "DELETE" },
+  );
+  assert.equal(removed.status, 200);
+  assert.equal([...env._blobs.keys()].some((key) => key.includes(source.source.id)), false);
+});
+
+test("session knowledge bases default to enabled", async () => {
+  const env = await makeEnv();
+  const created = await call(env, userA, "/api/knowledge-bases", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Client site" }),
+  });
+  const session = await call(env, userA, "/api/knowledge/session");
+  assert.deepEqual(session.body.knowledgeBaseIds, [created.body.knowledgeBase.id]);
+  const saved = await call(env, userA, "/api/knowledge/session", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ disabledIds: [created.body.knowledgeBase.id] }),
+  });
+  assert.deepEqual(saved.body.knowledgeBaseIds, []);
 });

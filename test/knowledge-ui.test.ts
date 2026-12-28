@@ -19,6 +19,15 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   assert.match(nav, /id: "knowledge"/);
   const record = await readFile(resolve("web/record/index.html"), "utf8");
   assert.match(record, /Knowledge for this session/);
+  assert.match(record, /id="record-knowledge" open/);
+  assert.equal(record.includes("\u2014") || record.includes("\u2013"), false);
+  const recordJs = await readFile(resolve("web/record/record.js"), "utf8");
+  assert.match(recordJs, /\/api\/knowledge\/session/);
+  const detailJs = await readFile(resolve("web/app/knowledge-base.js"), "utf8");
+  assert.match(detailJs, /included of/);
+  assert.doesNotMatch(detailJs, /i < 24/);
+  const listJs = await readFile(resolve("web/app/knowledge.js"), "utf8");
+  assert.match(listJs, /parseUtcTimestamp/);
   const insight = await readFile(resolve("web/live/insight-workspace.js"), "utf8");
   assert.match(insight, /citationLabel/);
   const worker = await readFile(resolve("workers/api/src/index.ts"), "utf8");

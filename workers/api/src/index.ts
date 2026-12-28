@@ -47,6 +47,7 @@ import {
 import { researchLiveClaim } from "../../../pipeline/api/live-research.js";
 import {
   deleteUserKnowledge,
+  enabledKnowledgeBaseIds,
   exportUserKnowledge,
   handleKnowledgeApi,
   researchWithKnowledge,
@@ -539,7 +540,7 @@ export default {
     const topicTitle = typeof body.topicTitle === "string" ? body.topicTitle.trim() : "";
     const knowledgeBaseIds = Array.isArray(body.knowledgeBaseIds)
       ? body.knowledgeBaseIds.map((id) => String(id)).filter(Boolean)
-      : [];
+      : await enabledKnowledgeBaseIds(env, access.user.id);
     try {
       const facts = await researchWithKnowledge(
         env,

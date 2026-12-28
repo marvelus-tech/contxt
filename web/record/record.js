@@ -538,22 +538,39 @@ function snapshotHasSavableContent(snap) {
 }
 
 const KNOWLEDGE_ACTIVE_KEY = "cntxt_active_knowledge_bases";
+let activeKnowledgeIds = [];
+let knowledgeUserId = "";
+let knowledgePickerReady = false;
+
+function knowledgeStorageKey() {
+  return knowledgeUserId ? `${KNOWLEDGE_ACTIVE_KEY}:${knowledgeUserId}` : KNOWLEDGE_ACTIVE_KEY;
+}
 
 function readActiveKnowledgeIds() {
-  try {
-    const raw = localStorage.getItem(KNOWLEDGE_ACTIVE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.map((id) => String(id)).filter(Boolean) : [];
-  } catch {
-    return [];
-  }
+  if (!knowledgePickerReady) return undefined;
+  return activeKnowledgeIds.slice();
 }
 
 function writeActiveKnowledgeIds(ids) {
+  activeKnowledgeIds = ids;
   try {
-    localStorage.setItem(KNOWLEDGE_ACTIVE_KEY, JSON.stringify(ids));
+    localStorage.setItem(knowledgeStorageKey(), JSON.stringify(ids));
   } catch {
     /* private mode */
+  }
+}
+
+async function persistKnowledgeChoice(apiBase, bases, enabledIds) {
+  const enabled = new Set(enabledIds);
+  const disabledIds = bases.map((base) => base.id).filter((id) => !enabled.has(id));
+  writeActiveKnowledgeIds(enabledIds);
+  try {
+    await apiFetch(apiBase, "/api/knowledge/session", {
+      method: "PUT",
+      body: JSON.stringify({ disabledIds }),
+    });
+  } catch {
+    /* keep the local choice if the account preference cannot be saved */
   }
 }
 
@@ -567,9 +584,28 @@ async function mountKnowledgePicker() {
     return;
   }
   try {
+    const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+    knowledgeUserId = me?.user?.id ? String(me.user.id) : "";
     const data = await apiFetch(apiBase, "/api/knowledge-bases");
     const bases = data.knowledgeBases ?? [];
-    const active = new Set(readActiveKnowledgeIds());
+    let enabled = bases.map((base) => base.id);
+    try {
+      const prefs = await apiFetch(apiBase, "/api/knowledge/session");
+      if (Array.isArray(prefs.knowledgeBaseIds)) enabled = prefs.knowledgeBaseIds.map((id) => String(id));
+    } catch {
+      try {
+        const raw = localStorage.getItem(knowledgeStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) enabled = parsed.map((id) => String(id));
+        }
+      } catch {
+        /* default to every knowledge base */
+      }
+    }
+    const active = new Set(enabled);
+    writeActiveKnowledgeIds(bases.map((base) => base.id).filter((id) => active.has(id)));
+    knowledgePickerReady = true;
     list.replaceChildren();
     if (!bases.length) {
       const empty = document.createElement("p");
@@ -587,7 +623,7 @@ async function mountKnowledgePicker() {
       input.checked = active.has(base.id);
       input.addEventListener("change", () => {
         const next = [...list.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
-        writeActiveKnowledgeIds(next);
+        void persistKnowledgeChoice(apiBase, bases, next);
       });
       const text = document.createElement("span");
       text.textContent = base.name;
@@ -595,6 +631,7 @@ async function mountKnowledgePicker() {
       list.appendChild(label);
     }
   } catch {
+    knowledgePickerReady = true;
     if (help) help.textContent = "Knowledge bases could not be loaded.";
   }
 }

@@ -2990,7 +2990,7 @@ var HybridLiveResearcher = class {
       const url = apiUrl(base, "/api/research");
       try {
         this.trackRequest?.();
-        const knowledgeBaseIds = this.getKnowledgeBaseIds?.() ?? [];
+        const knowledgeBaseIds = this.getKnowledgeBaseIds?.();
         const response = await this.fetchImpl(url, {
           method: "POST",
           credentials: "omit",
@@ -2998,7 +2998,7 @@ var HybridLiveResearcher = class {
           body: JSON.stringify({
             text: claim.text,
             topicTitle: topic.title,
-            ...knowledgeBaseIds.length ? { knowledgeBaseIds } : {}
+            ...Array.isArray(knowledgeBaseIds) ? { knowledgeBaseIds } : {}
           })
         });
         if (responseDisablesApi(url, response.status)) {

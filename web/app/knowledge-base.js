@@ -59,9 +59,10 @@ function renderSources(sources) {
         </div>
       </div>
       ${source.error ? `<p class="knowledge-source__error">${escapeHtml(source.error)}</p>` : ""}
+      <p class="knowledge-included">${Number(source.pagesIncluded ?? 0)} included link${Number(source.pagesIncluded ?? 0) === 1 ? "" : "s"}</p>
       <dl class="knowledge-stats">
-        <div><dt>Discovered</dt><dd>${Number(source.pagesDiscovered ?? 0)}</dd></div>
         <div><dt>Included</dt><dd>${Number(source.pagesIncluded ?? 0)}</dd></div>
+        <div><dt>Discovered</dt><dd>${Number(source.pagesDiscovered ?? 0)}</dd></div>
         <div><dt>Skipped</dt><dd>${Number(source.pagesSkipped ?? 0)}</dd></div>
         <div><dt>Failed</dt><dd>${Number(source.pagesFailed ?? 0)}</dd></div>
       </dl>
@@ -96,7 +97,7 @@ function renderSources(sources) {
 }
 
 async function crawlUntilDone(apiBase, sourceId) {
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 160; i += 1) {
     const step = await apiFetch(
       apiBase,
       `/api/knowledge-bases/${encodeURIComponent(kbId)}/sources/${encodeURIComponent(sourceId)}/crawl-step`,
@@ -104,17 +105,18 @@ async function crawlUntilDone(apiBase, sourceId) {
     );
     const source = step.source;
     showStatus(
-      `Importing ${source?.pagesIncluded ?? 0} included, ${source?.pagesDiscovered ?? 0} discovered.`,
+      `Importing. ${source?.pagesIncluded ?? 0} included of ${source?.pagesDiscovered ?? 0} discovered.`,
     );
     await loadDetail(apiBase);
     if (step.done) {
       showStatus(
-        `Imported ${source?.pagesIncluded ?? 0} pages from ${source?.pagesDiscovered ?? 0} discovered links.`,
+        `Included ${source?.pagesIncluded ?? 0} links from ${source?.pagesDiscovered ?? 0} discovered.`,
       );
       return;
     }
+    if (step.busy) await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  showStatus("Import is still running. Refresh this page to continue.", true);
+  showStatus("Import paused. Reload this page to continue.", false);
 }
 
 async function loadDetail(apiBase) {
