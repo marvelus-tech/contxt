@@ -6,7 +6,7 @@
 export const FACTS_PER_SLIDE = 3;
 
 const SKIP_IMAGE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map|globe|landing[_-]?sites?|site[_-]?selection|photo[_-]?map)(?:$|[\s_./-])/i;
 
 const BOILERPLATE_RE =
   /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i;
@@ -49,7 +49,7 @@ function imageIdentity(url) {
 
 function isMapImage(image) {
   const hay = `${image?.alt ?? ""} ${image?.url ?? ""} ${image?.sourceTitle ?? ""}`;
-  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
+  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map|globe|landing[_-]?sites?|site[_-]?selection|photo[_-]?map)(?:$|[\s_./-])/i.test(hay);
 }
 
 function imageFileHaystack(image) {
@@ -115,7 +115,28 @@ export function collectSlideImages(page) {
       height: presentation.thumbHeight,
     });
   }
-  return out;
+  return rankSlideImages(out, page);
+}
+
+function placeTopic(page) {
+  return /university|college|campus|school|museum|tower|bridge|park|reef|cathedral|station|airport|\bhall\b/i.test(
+    `${page?.title ?? ""} ${page?.currentClaim ?? ""}`,
+  );
+}
+
+function placePhotoScore(image) {
+  const hay = imageFileHaystack(image);
+  let score = 0;
+  if (/campus|hall|building|quad|aerial|exterior|banner|clocktower|danforth|brookings|tower|bridge/i.test(hay)) score += 8;
+  if (isPortraitImage(image)) score -= 5;
+  if (/portrait|painting|bust|statue|president/i.test(hay)) score -= 4;
+  return score;
+}
+
+/** For a place or campus, prefer a building photo over a portrait. */
+export function rankSlideImages(images, page) {
+  if (!placeTopic(page)) return images ?? [];
+  return [...(images ?? [])].sort((a, b) => placePhotoScore(b) - placePhotoScore(a));
 }
 
 export function isWideImage(image) {
@@ -132,21 +153,13 @@ export function isPortraitImage(image) {
   return imageRatio(image) < 0.92;
 }
 
-/** Prefer a portrait or square hero, then secondaries closest to square. */
+/** Keep the ranked lead photo, then secondaries closest to square. */
 export function orderSlideImages(images, layout = "") {
   if (!images?.length) return [];
   if (layout !== "mosaic" && layout !== "gallery" && layout !== "image-pair") return images;
   const ranked = images.map((image, index) => ({ image, index }));
-  if (layout === "image-pair") {
-    return [...ranked]
-      .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index)
-      .map((row) => row.image);
-  }
-  const hero = [...ranked].sort((a, b) => {
-    const aFit = imageRatio(a.image) <= 1.2 ? 0 : 1;
-    const bFit = imageRatio(b.image) <= 1.2 ? 0 : 1;
-    return aFit - bFit || a.index - b.index;
-  })[0];
+  if (layout === "image-pair") return images;
+  const hero = ranked[0];
   const rest = ranked
     .filter((row) => row.index !== hero.index)
     .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index);
@@ -299,12 +312,17 @@ export function chooseSlideLayout(page) {
   if (datapoints.length > 0 && safe.length === 0) return "data";
   if (safe.length === 0) {
     // A wide photo can still lead a wide frame. A wordmark or chart cannot.
-    const wide = images.find((image) => imageFitsTile(image, 16 / 7, 0.55));
-    return wide ? "image-wide" : "text";
+    const wide = images.find((image) => imageFitsTile(image, 16 / 9, 0.55));
+    return wide ? "image-wide" : images.some((image) => imageFitsTile(image, 4 / 3, 0.55)) ? "image-split" : "text";
   }
   if (datapoints.length > 0 && safe.length === 1) return "data";
-  if (safe.length === 1) return isWideImage(safe[0]) && imageFitsTile(safe[0], 16 / 7, 0.55) ? "image-wide" : "image-split";
-  if (safe.length === 2) return "image-pair";
+  if (safe.length === 1) return isWideImage(safe[0]) && imageFitsTile(safe[0], 16 / 9, 0.55) ? "image-wide" : "image-split";
+  if (safe.length === 2) {
+    if (isWideImage(images[0]) && imageFitsTile(images[0], 16 / 9, 0.55)) return "image-wide";
+    return "image-pair";
+  }
+  // A lone landscape lead does not belong in the tall gallery hero.
+  if (safe.length < 3 && isWideImage(images[0]) && imageFitsTile(images[0], 16 / 9, 0.55)) return "image-wide";
   // Real topics often arrive with 8 images. Vary the visible layout and keep the rest in the gallery.
   const pick = layoutSeed(page) % 4;
   const squareCount = safe.filter((image) => Math.abs(imageRatio(image) - 1) <= 0.28).length;
@@ -400,10 +418,12 @@ function mediaFigure(image, { eager = false, extraClass = "" } = {}) {
   const w = image.width || 640;
   const h = image.height || 480;
   const portrait = isPortraitImage(image) ? " is-portrait" : "";
+  const ratio = image.width && image.height ? (image.width / image.height).toFixed(3) : "";
+  const ratioStyle = ratio ? ` style="--photo-ratio:${ratio}"` : "";
   const credit = image.credit
     ? `<figcaption class="topic-slide__credit">${escapeHtml(image.credit)}</figcaption>`
     : "";
-  return `<figure class="slide-media ${extraClass}${portrait}">
+  return `<figure class="slide-media ${extraClass}${portrait}"${ratioStyle}>
     <img class="topic-slide__img" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" width="${w}" height="${h}" loading="${
       eager ? "eager" : "lazy"
     }" decoding="async" data-slide-image="${escapeHtml(image.url)}">
@@ -675,8 +695,9 @@ export function buildSlideModel(page, helpers = {}) {
   const layout = helpers.layout ?? chooseSlideLayout(page);
   const collected = collectSlideImages(page);
   const safe = tileSafeImages(collected);
-  const wideLead = collected.find((image) => imageFitsTile(image, 16 / 7, 0.55));
-  const visible = safe.length ? safe : wideLead ? [wideLead] : [];
+  const frameRatio = layout === "image-wide" ? 16 / 9 : layout === "image-split" || layout === "data" ? 4 / 3 : 1;
+  const fitted = collected.filter((image) => imageFitsTile(image, frameRatio, 0.55));
+  const visible = layout === "gallery" || layout === "mosaic" || layout === "image-pair" ? safe : fitted.length ? fitted : safe;
   const images = orderSlideImages(visible, layout);
   return {
     page: { ...page, facts: page?.facts ?? [] },

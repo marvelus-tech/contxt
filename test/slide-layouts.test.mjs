@@ -10,6 +10,25 @@ import {
 import { extractDatapointsForPage, shouldSkipWikiFile, wikiTitlesForPage } from "../web/live/topic-presentation.js";
 import { shouldSkipWikiFile as skipFromLayouts } from "../web/live/slide-layouts.js";
 
+test("a university slide prefers a campus photo and keeps the face uncropped", () => {
+  const page = {
+    id: "washu-campus",
+    title: "Washington University in St. Louis",
+    facts: [{ text: "Washington University in St. Louis is a private research university." }],
+    presentation: {
+      images: [
+        { url: "https://upload.wikimedia.org/wikipedia/commons/e/e1/WGEliot.jpg", alt: "William Greenleaf Eliot", width: 480, height: 640 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/c/c2/Brookings_Hall_during_sunset.jpg", alt: "Brookings Hall during sunset", width: 1600, height: 900 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/d/d3/WashU_Danforth_Campus.jpg", alt: "Danforth Campus", width: 1200, height: 900 },
+      ],
+    },
+  };
+  const html = renderSlideFrameHtml(page, { title: page.title });
+  const lead = html.match(/<img class="topic-slide__img" src="([^"]+)"/);
+  assert.match(lead?.[1] ?? "", /Brookings_Hall_during_sunset|WashU_Danforth_Campus/);
+  assert.match(html, /--photo-ratio:/);
+});
+
 test("wide wordmarks and charts stay out of square tiles", () => {
   const page = {
     id: "crop",
@@ -173,6 +192,8 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.equal(shouldSkipWikiFile("File:Africa_map.jpg"), true);
   assert.equal(shouldSkipWikiFile("File:WHICH_LOGO_POS_RGB.jpg"), true);
   assert.equal(shouldSkipWikiFile("File:Consumers_Association_chart.png"), true);
+  assert.equal(shouldSkipWikiFile("File:Lunar_site_selection_globe.jpg"), true);
+  assert.equal(shouldSkipWikiFile("File:Apollo_11_Landing_Site_&_West_Crater.png"), true);
   assert.deepEqual(
     collectSlideImages({
       presentation: {

@@ -174,7 +174,19 @@
 }
 
 .slide-media.is-portrait .topic-slide__img {
-  object-position: center 12%;
+  object-position: center 16%;
+}
+
+/* A short wide frame cuts a standing portrait. Keep the photo ratio so the face stays in view. */
+.slide-layout--image-split .slide-media.is-portrait,
+.slide-layout--data .slide-media.is-portrait,
+.slide-layout--image-wide .slide-layout__media--wide .slide-media.is-portrait {
+  width: min(100%, calc(22rem * var(--photo-ratio, 0.75)));
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  aspect-ratio: var(--photo-ratio, 3 / 4);
+  max-height: 22rem;
 }
 
 .slide-media .topic-slide__credit,
@@ -237,23 +249,26 @@
 
 .slide-layout--image-split .slide-layout__media,
 .slide-layout--data .slide-layout__media {
-  min-height: 18rem;
-  height: 100%;
+  min-height: 0;
+  height: auto;
   max-height: none;
   align-self: stretch;
 }
 
 .slide-layout--image-split .slide-media,
 .slide-layout--data .slide-media {
-  height: 100%;
-  min-height: 18rem;
-  max-height: none;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: 22rem;
+  aspect-ratio: var(--photo-ratio, 4 / 3);
 }
 
 .slide-layout--image-wide .slide-layout__media--wide .slide-media {
-  aspect-ratio: 16 / 7;
+  width: 100%;
+  aspect-ratio: var(--photo-ratio, 16 / 9);
   max-height: 18.5rem;
-  min-height: 12.5rem;
+  min-height: 0;
 }
 
 .slide-layout--image-wide .slide-media .topic-slide__img {
@@ -599,14 +614,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .slide-layout--image-split .slide-layout__media {
+  .slide-layout--image-split .slide-layout__media,
+  .slide-layout--image-wide .slide-layout__media--wide,
+  .slide-layout--gallery .slide-gallery,
+  .slide-layout--gallery .slide-gallery__mosaic {
+    width: 100%;
     min-height: 0;
     max-height: none;
   }
 
-  .slide-layout--image-split .slide-media {
-    min-height: 14rem;
+  .slide-layout--image-split .slide-media,
+  .slide-layout--image-wide .slide-layout__media--wide .slide-media,
+  .slide-layout--gallery .slide-gallery__mosaic .slide-media--hero,
+  .slide-layout--mosaic .slide-media--hero {
+    width: 100%;
+    height: auto;
+    min-height: 0;
     max-height: 16.5rem;
+    aspect-ratio: var(--photo-ratio, 4 / 3);
   }
 
   .slide-layout--image-split .slide-gallery,
@@ -635,9 +660,10 @@
   }
 
   .slide-layout--image-wide .slide-layout__media--wide .slide-media {
-    aspect-ratio: 16 / 9;
+    width: 100%;
+    aspect-ratio: var(--photo-ratio, 16 / 9);
     max-height: 16rem;
-    min-height: 11rem;
+    min-height: 0;
   }
 
   .slide-layout--image-split .topic-slide__img,
