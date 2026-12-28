@@ -6,7 +6,7 @@
 export const FACTS_PER_SLIDE = 3;
 
 const SKIP_IMAGE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
 
 const BOILERPLATE_RE =
   /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i;
@@ -36,6 +36,22 @@ function imageUrl(image) {
   return String(image?.url ?? image?.heroImageUrl ?? "").trim();
 }
 
+function imageIdentity(url) {
+  try {
+    const parsed = new URL(url);
+    let path = decodeURIComponent(parsed.pathname);
+    path = path.replace(/\/thumb\//i, "/").replace(/\/\d+px-[^/]+$/i, "");
+    return path.toLowerCase();
+  } catch {
+    return String(url ?? "").toLowerCase();
+  }
+}
+
+function isMapImage(image) {
+  const hay = `${image?.alt ?? ""} ${image?.url ?? ""} ${image?.sourceTitle ?? ""}`;
+  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
+}
+
 export function collectSlideImages(page) {
   const presentation = page?.presentation ?? {};
   const broken = new Set(presentation.brokenImages ?? []);
@@ -43,9 +59,10 @@ export function collectSlideImages(page) {
   const seen = new Set();
   const push = (image) => {
     const url = imageUrl(image);
-    if (!url || seen.has(url) || broken.has(url)) return;
+    const key = imageIdentity(url);
+    if (!url || seen.has(key) || broken.has(url) || isMapImage(image)) return;
     if (!/^https?:\/\//i.test(url)) return;
-    seen.add(url);
+    seen.add(key);
     out.push({
       url,
       alt: String(image.alt ?? image.heroImageAlt ?? page?.title ?? "Topic image"),
@@ -91,7 +108,8 @@ function dropDanglingTitle(text) {
 function titleLooksUnfinished(title) {
   const words = String(title ?? "").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  return TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, "")) || /^it$/i.test(words[words.length - 1]);
+  const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
 }
 
 function contentTitleWindow(text) {
@@ -101,10 +119,13 @@ function contentTitleWindow(text) {
   for (let start = 0; start < words.length; start += 1) {
     for (let count = 2; count <= 6 && start + count <= words.length; count += 1) {
       const slice = dropDanglingTitle(words.slice(start, start + count).join(" ").replace(/[.!?]+$/g, ""));
-      if (slice.length < 8 || slice.length > 72 || titleLooksUnfinished(slice)) continue;
-      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that)\b/i.test(slice)) continue;
+      if (slice.length < 8 || slice.length > 108 || titleLooksUnfinished(slice)) continue;
+      if (/[,:;]/.test(slice) || /against$/i.test(slice)) continue;
+      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|can|will|would|could|should)\b/i.test(slice)) continue;
       const score =
         (/\d/.test(slice) ? 4 : 0) +
+        (/\bown country\b/i.test(slice) ? 8 : 0) +
+        (/\b(?:demonstrate|country|wages|debt|jobs|bankruptcies|economy)\b/i.test(slice) ? 5 : 0) +
         slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
       if (score > bestScore) {
         bestScore = score;
@@ -122,7 +143,7 @@ function shortCompleteTitle(text) {
     .replace(/[.!?]+$/g, "")
     .trim();
   if (!clean) return "";
-  if (clean.length <= 72) {
+  if (clean.length <= 108) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
     return clean;
@@ -130,26 +151,52 @@ function shortCompleteTitle(text) {
   const clauses = clean
     .split(/\s*[,:;]\s*/)
     .map((clause) => dropDanglingTitle(clause))
-    .filter((clause) => clause.length >= 12 && clause.length <= 72 && !titleLooksUnfinished(clause))
-    .filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from)\b/i.test(clause));
-  if (clauses[0]) return clauses[0];
-  const cut = clean.slice(0, 56);
+    .filter((clause) => clause.length >= 12 && clause.length <= 108 && !titleLooksUnfinished(clause))
+    .filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|when)\b/i.test(clause))
+    .filter((clause) => !/^[a-z]/.test(clause));
+  if (clauses[0] && clauses[1]) {
+    const joined = `${clauses[0]}, ${clauses[1]}`;
+    if (joined.length <= 108 && !titleLooksUnfinished(joined)) return joined;
+  }
+  if (clauses[0] && !/^[a-z]/.test(clauses[0])) return clauses[0];
+  const cut = clean.slice(0, 80);
   const at = cut.lastIndexOf(" ");
   const shortened = dropDanglingTitle(at >= 12 ? cut.slice(0, at) : cut);
   if (
     shortened.length >= 8 &&
     !titleLooksUnfinished(shortened) &&
-    !/^(?:i|we|they|he|she|you)\b/i.test(shortened)
+    !/^[a-z]/.test(shortened) &&
+    !/^(?:i|we|they|he|she|you)\b/i.test(shortened) &&
+    shortened.length >= clean.length
   ) {
     return shortened;
   }
-  return contentTitleWindow(clean) || shortened || clean.slice(0, 56);
+  const windowed = contentTitleWindow(clean);
+  if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+  return shortened || clean.slice(0, 80);
 }
 
-function usableSlideTitle(title) {
+function weakSlideTitle(title, claim = "") {
+  const clean = String(title ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  if (/^(?:have|has|had|is|are|was|were|did|do|does|been|being|gone)\b/i.test(clean)) return true;
+  if (/^(?:ross|american|americans|america|united|united states|people|country|bush|reagan|states|hanoi)$/i.test(clean)) return true;
+  if (claim) {
+    const claimClean = claim.replace(/[.!?]+$/g, "").trim();
+    if (
+      claimClean.length > clean.length + 8 &&
+      claimClean.toLowerCase().startsWith(clean.toLowerCase())
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function usableSlideTitle(title, claim = "") {
   const clean = String(title ?? "").trim();
   if (!clean || clean.includes("…") || /[.!?]$/.test(clean)) return false;
-  if (clean.length > 72 || titleLooksUnfinished(clean)) return false;
+  if (clean.length > 108 || titleLooksUnfinished(clean) || weakSlideTitle(clean, claim)) return false;
   return true;
 }
 
@@ -157,12 +204,16 @@ export function slideTitleForPage(page) {
   const facts = page?.facts ?? [];
   const cited = facts.find((fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text));
   const sourceTitle = String(cited?.sourceTitle ?? "").trim();
-  if (sourceTitle && usableSlideTitle(sourceTitle)) return shortCompleteTitle(sourceTitle);
-  const title = String(page?.title ?? "").trim();
-  if (usableSlideTitle(title)) return shortCompleteTitle(title);
-  const claim = String(page?.currentClaim ?? facts[0]?.text ?? title ?? "Topic").trim();
-  if (isBoilerplateFact(claim)) return shortCompleteTitle(title || "Topic") || "Topic";
-  return shortCompleteTitle(claim) || "Topic";
+  const claim = String(page?.claims?.[0]?.text ?? page?.currentClaim ?? facts[0]?.text ?? page?.title ?? "Topic").trim();
+  const chosen =
+    sourceTitle && usableSlideTitle(sourceTitle, claim)
+      ? shortCompleteTitle(sourceTitle)
+      : usableSlideTitle(String(page?.title ?? "").trim(), claim)
+        ? shortCompleteTitle(String(page?.title ?? "").trim())
+        : isBoilerplateFact(claim)
+          ? shortCompleteTitle(String(page?.title ?? "").trim() || "Topic") || "Topic"
+          : shortCompleteTitle(claim) || "Topic";
+  return chosen.charAt(0).toUpperCase() + chosen.slice(1);
 }
 
 export function chooseSlideLayout(page) {
@@ -176,10 +227,12 @@ export function chooseSlideLayout(page) {
   if (datapoints.length > 0 && images.length === 1) return "data";
   if (images.length === 1) return isWideImage(images[0]) ? "image-wide" : "image-split";
   if (images.length === 2) return "image-pair";
-  if (images.length <= 5) return "mosaic";
-  // Keep key figures beside a mosaic, and vary 6+ image topics between mosaic and gallery.
-  if (datapoints.length > 0) return "mosaic";
-  return layoutSeed(page) % 2 === 0 ? "mosaic" : "gallery";
+  // Real topics often arrive with 8 images. Vary the visible layout and keep the rest in the gallery.
+  const pick = layoutSeed(page) % 4;
+  if (pick === 0) return isWideImage(images[0]) ? "image-wide" : "image-split";
+  if (pick === 1) return "image-pair";
+  if (pick === 2) return "mosaic";
+  return "gallery";
 }
 
 function layoutSeed(page) {
@@ -315,7 +368,8 @@ function datapointHtml(datapoints) {
     .map((point, index) => {
       const unit = point.unit ? `<span class="topic-slide__hero-unit">${escapeHtml(point.unit)}</span>` : "";
       const cls = index === 0 ? "topic-slide__hero-stat" : "topic-slide__hero-stat topic-slide__hero-stat--secondary";
-      return `<div class="${cls}"><span class="topic-slide__hero-value">${escapeHtml(point.value)}</span>${unit}<span class="slide-stat__label">${escapeHtml(
+      const long = String(point.value ?? "").length > 8 ? " is-long" : "";
+      return `<div class="${cls}"><span class="topic-slide__hero-value${long}">${escapeHtml(point.value)}</span>${unit}<span class="slide-stat__label">${escapeHtml(
         point.label ?? "",
       )}</span></div>`;
     })
@@ -338,7 +392,7 @@ function datapointHtml(datapoints) {
   return `<div class="slide-data">${cards}${bars}</div>`;
 }
 
-function galleryHtml(images) {
+function gallerySheetHtml(images) {
   const thumbs = images
     .map(
       (image, index) =>
@@ -347,6 +401,19 @@ function galleryHtml(images) {
         }">${mediaFigure(image)}</button>`,
     )
     .join("");
+  return `<button type="button" class="btn-tonal slide-gallery__open" data-gallery-open>View ${images.length} images</button>
+    <div class="slide-gallery__sheet" hidden data-gallery-sheet role="dialog" aria-modal="true" aria-label="Image gallery" tabindex="-1">
+      <div class="slide-gallery__track" data-gallery-track>${thumbs}</div>
+      <div class="slide-gallery__nav">
+        <button type="button" class="icon-btn" data-gallery-prev aria-label="Previous image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <p class="slide-gallery__count" data-gallery-count>1 of ${images.length}</p>
+        <button type="button" class="icon-btn" data-gallery-next aria-label="Next image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button type="button" class="btn-ghost" data-gallery-close>Close gallery</button>
+      </div>
+    </div>`;
+}
+
+function galleryHtml(images) {
   const preview = images.slice(0, 4);
   return `<div class="slide-gallery" data-gallery>
     <div class="slide-gallery__mosaic" data-count="${preview.length}">${preview
@@ -357,16 +424,15 @@ function galleryHtml(images) {
           )}">${mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" })}</button>`,
       )
       .join("")}</div>
-    <button type="button" class="btn-tonal slide-gallery__open" data-gallery-open>View ${images.length} images</button>
-    <div class="slide-gallery__sheet" hidden data-gallery-sheet role="dialog" aria-modal="true" aria-label="Image gallery" tabindex="-1">
-      <div class="slide-gallery__track" data-gallery-track>${thumbs}</div>
-      <div class="slide-gallery__nav">
-        <button type="button" class="icon-btn" data-gallery-prev aria-label="Previous image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <p class="slide-gallery__count" data-gallery-count>1 of ${images.length}</p>
-        <button type="button" class="icon-btn" data-gallery-next aria-label="Next image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
-        <button type="button" class="btn-ghost" data-gallery-close>Close gallery</button>
-      </div>
-    </div>
+    ${gallerySheetHtml(images)}
+  </div>`;
+}
+
+function withGalleryAccess(visibleHtml, images) {
+  if (images.length < 2) return visibleHtml;
+  return `<div class="slide-gallery slide-gallery--compact" data-gallery>
+    ${visibleHtml}
+    ${gallerySheetHtml(images)}
   </div>`;
 }
 
@@ -415,14 +481,21 @@ export function renderSlideFrameHtml(page, helpers = {}) {
       images[0] ? mediaFigure(images[0], { eager: true }) : ""
     }${datapointHtml(model.datapoints)}</div>`;
   } else if (layout === "image-split") {
-    media = images[0] ? `<div class="slide-layout__media">${mediaFigure(images[0], { eager: true })}</div>` : "";
+    media = images[0]
+      ? `<div class="slide-layout__media">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      : "";
   } else if (layout === "image-wide") {
-    media = images[0] ? `<div class="slide-layout__media slide-layout__media--wide">${mediaFigure(images[0], { eager: true })}</div>` : "";
+    media = images[0]
+      ? `<div class="slide-layout__media slide-layout__media--wide">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      : "";
   } else if (layout === "image-pair") {
-    media = `<div class="slide-layout__media slide-layout__media--pair">${images
-      .slice(0, 2)
-      .map((image) => mediaFigure(image, { eager: true }))
-      .join("")}</div>`;
+    media = `<div class="slide-layout__media slide-layout__media--pair">${withGalleryAccess(
+      images
+        .slice(0, 2)
+        .map((image) => mediaFigure(image, { eager: true }))
+        .join(""),
+      images,
+    )}</div>`;
   } else if (layout === "mosaic") {
     media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
   } else if (layout === "gallery") {

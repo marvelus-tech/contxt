@@ -19,7 +19,23 @@ const UNITS_SCALE = {
 };
 
 const SKIP_FILE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+
+export function imageIdentity(url) {
+  try {
+    const parsed = new URL(url);
+    let path = decodeURIComponent(parsed.pathname);
+    path = path.replace(/\/thumb\//i, "/").replace(/\/\d+px-[^/]+$/i, "");
+    return path.toLowerCase();
+  } catch {
+    return String(url ?? "").toLowerCase();
+  }
+}
+
+export function isMapImage(image) {
+  const hay = `${image?.alt ?? ""} ${image?.url ?? ""} ${image?.sourceTitle ?? ""}`;
+  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
+}
 
 function digitizeNumbers(text) {
   let out = String(text)
@@ -69,12 +85,30 @@ function dateDayNumbers(text) {
   return days;
 }
 
+function readableScale(text) {
+  const match = String(text).match(/(\$)?\s*(\d+(?:\.\d+)?)\s+(thousand|million|billion|trillion)\b/i);
+  if (!match) return null;
+  const money = Boolean(match[1]) || /\$|\bdollars?\b|\bdebt\b/i.test(text);
+  const unit = match[3].toLowerCase();
+  return {
+    value: money ? `$${match[2]} ${unit}` : match[2],
+    unit: money ? undefined : unit,
+    raw: match[0].trim(),
+  };
+}
+
 function heroValueMatch(text) {
+  const scaled = readableScale(text);
+  if (scaled) return scaled;
   const digitized = digitizeNumbers(text);
   const pct = digitized.match(/(\d+(?:\.\d+)?)\s*(?:percent|%)/i);
   if (pct) return { value: pct[1], unit: "%", raw: pct[0] };
   const money = digitized.match(/(\d[\d,]*(?:\.\d+)?)\s+dollars\b/i);
-  if (money) return { value: money[1].replace(/,/g, ""), unit: "$", raw: money[0] };
+  if (money) {
+    const n = Number(money[1].replace(/,/g, ""));
+    if (n >= 1e6) return { value: compactMoney(n), raw: money[0] };
+    return { value: `$${money[1].replace(/,/g, "")}`, raw: money[0] };
+  }
   const scale = digitized.match(/\b(\d+(?:\.\d+)?)\s+(thousand|million|billion|trillion)\b/i);
   if (scale) return { value: scale[1], unit: scale[2].toLowerCase(), raw: scale[0] };
   const days = dateDayNumbers(text);
@@ -82,9 +116,23 @@ function heroValueMatch(text) {
     const value = match[1];
     if (YEAR_RE.test(value) || days.has(value)) continue;
     if (DATE_RE.test(text) && Number(value) <= 31) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= 1e6) return { value: compactMoney(n), raw: match[0] };
     return { value, raw: match[0] };
   }
   return null;
+}
+
+function compactMoney(n) {
+  if (n >= 1e12) return `$${trimScale(n / 1e12)} trillion`;
+  if (n >= 1e9) return `$${trimScale(n / 1e9)} billion`;
+  if (n >= 1e6) return `$${trimScale(n / 1e6)} million`;
+  return `$${n}`;
+}
+
+function trimScale(n) {
+  const text = n.toFixed(2);
+  return text.endsWith(".00") ? String(Math.round(n)) : text.replace(/0$/, "");
 }
 
 function labelForFact(text, raw) {
@@ -109,12 +157,15 @@ function scoreProminence(text, match, claimType) {
 }
 
 function numberInTitle(value, titles) {
-  const digits = String(value).replace(/[^\d]/g, "");
+  const raw = String(value ?? "").trim();
+  // Scale phrases such as "$4 trillion" stay visible even when the slide title repeats them.
+  if (/\$|\b(?:thousand|million|billion|trillion)\b/i.test(raw)) return false;
+  const digits = raw.replace(/[^\d]/g, "");
   if (!digits) return false;
   for (const title of titles) {
     const hay = String(title).toLowerCase();
     if (new RegExp(`\\b${digits}\\b`).test(hay)) return true;
-    if (hay.includes(String(value).toLowerCase())) return true;
+    if (hay.includes(raw.toLowerCase())) return true;
   }
   return false;
 }
@@ -135,8 +186,8 @@ export function extractDatapointsForPage(page) {
     if (wikiTitle) skipTitles.push(wikiTitle);
     if (numberInTitle(match.value, skipTitles)) return;
     candidates.push({
-      value: match.unit === "$" ? `$${match.value}` : match.value,
-      unit: match.unit === "$" ? undefined : match.unit,
+      value: match.value,
+      unit: match.unit,
       label: labelForFact(text, match.raw),
       factIndex,
       prominence: scoreProminence(text, match, claimType),
@@ -395,12 +446,17 @@ export async function resolveTopicImages(page, { signal } = {}) {
   }
   const images = [];
   const seen = new Set();
+  const push = (image) => {
+    const key = imageIdentity(image.url);
+    if (!image?.url || seen.has(key) || isMapImage(image)) return;
+    seen.add(key);
+    images.push(image);
+  };
   if (titles.length) {
     const leads = await fetchWikiLeadThumbs(titles, signal);
     leads.forEach((image, index) => {
-      if (!image?.heroImageUrl || seen.has(image.heroImageUrl)) return;
-      seen.add(image.heroImageUrl);
-      images.push({
+      if (!image?.heroImageUrl) return;
+      push({
         url: image.heroImageUrl,
         alt: image.heroImageAlt,
         credit: image.heroImageCredit,
@@ -413,9 +469,7 @@ export async function resolveTopicImages(page, { signal } = {}) {
   if (titles[0]) {
     const extras = await fetchWikiExtraImages(titles[0], signal, 8);
     for (const extra of extras) {
-      if (seen.has(extra.url)) continue;
-      seen.add(extra.url);
-      images.push(extra);
+      push(extra);
       if (images.length >= 8) break;
     }
   }

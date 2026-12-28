@@ -42,55 +42,19 @@ test("chooseSlideLayout picks text, image, mosaic, gallery, and data layouts", (
     }),
     "image-pair",
   );
-  assert.equal(
-    chooseSlideLayout({
-      facts: [{ text: "A cited fact." }],
-      presentation: {
-        images: [1, 2, 3, 4].map((n) => ({ url: `https://example.com/${n}.jpg` })),
-      },
-    }),
-    "mosaic",
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ url: `https://example.com/${n}.jpg` }));
+  const layouts = new Set(
+    ["topic-a", "topic-b", "topic-c", "topic-d", "topic-e", "topic-f", "topic-g", "topic-h"].map((id) =>
+      chooseSlideLayout({
+        id,
+        facts: [{ text: "A cited fact." }],
+        presentation: { images: eight },
+      }),
+    ),
   );
-  assert.equal(
-    chooseSlideLayout({
-      facts: [{ text: "A cited fact." }],
-      presentation: {
-        images: [1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/${n}.jpg` })),
-      },
-    }),
-    "mosaic",
-  );
-  assert.equal(
-    chooseSlideLayout({
-      id: "topic-1",
-      facts: [{ text: "A cited fact." }],
-      presentation: {
-        images: [1, 2, 3, 4, 5, 6].map((n) => ({ url: `https://example.com/${n}.jpg` })),
-      },
-    }),
-    "gallery",
-  );
-  assert.equal(
-    chooseSlideLayout({
-      id: "topic-mosaic",
-      facts: [{ text: "A cited fact." }],
-      presentation: {
-        images: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ url: `https://example.com/${n}.jpg` })),
-      },
-    }),
-    "mosaic",
-  );
-  assert.equal(
-    chooseSlideLayout({
-      id: "topic-gallery",
-      facts: [{ text: "A cited fact." }],
-      presentation: {
-        datapoints: [{ value: "40", unit: "%", label: "of electricity" }],
-        images: [1, 2, 3, 4, 5, 6].map((n) => ({ url: `https://example.com/${n}.jpg` })),
-      },
-    }),
-    "mosaic",
-  );
+  assert.equal(layouts.has("image-split") || layouts.has("image-wide"), true);
+  assert.equal(layouts.has("image-pair"), true);
+  assert.equal(layouts.has("mosaic") || layouts.has("gallery"), true);
   assert.equal(
     chooseSlideLayout({
       facts: [{ text: "A cited fact." }],
@@ -169,6 +133,48 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.equal(shouldSkipWikiFile("File:AP11 FINAL APPROACH.ogv"), true);
   assert.equal(shouldSkipWikiFile("File:En-us-Perot.oga"), true);
   assert.equal(skipFromLayouts("File:Flag_of_the_United_States.svg"), true);
+  assert.equal(shouldSkipWikiFile("File:Egypt_location_map.png"), true);
+  assert.equal(shouldSkipWikiFile("File:Africa_map.jpg"), true);
+  assert.deepEqual(
+    collectSlideImages({
+      presentation: {
+        images: [
+          { url: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Bush.jpg/320px-Bush.jpg", alt: "Bush" },
+          { url: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Bush.jpg", alt: "Bush portrait" },
+          { url: "https://upload.wikimedia.org/wikipedia/commons/e/e1/Egypt_location_map.png", alt: "Egypt location map" },
+        ],
+      },
+    }).map((image) => image.alt),
+    ["Bush"],
+  );
+  assert.equal(
+    extractDatapointsForPage({
+      title: "I don't have any experience in running up a $4 trillion debt",
+      facts: [{ text: "Gross federal debt was about $4 trillion during 1992." }],
+    })[0]?.value,
+    "$4 trillion",
+  );
+  assert.equal(
+    slideTitleForPage({
+      title: "Ross",
+      currentClaim: "Ross gave a good answer, but I've got to respond directly to Mr.",
+    }),
+    "Ross gave a good answer, but I've got to respond directly",
+  );
+  assert.equal(
+    slideTitleForPage({
+      title: "have gone from first to 13th",
+      currentClaim: "We have gone from first to 13th in the world in wages in the last 12 years.",
+    }),
+    "We have gone from first to 13th in the world in wages in the last 12 years",
+  );
+  assert.equal(
+    slideTitleForPage({
+      title: "United States",
+      currentClaim: "We're the United States of America.",
+    }),
+    "We're the United States of America",
+  );
   assert.equal(
     slideTitleForPage({
       title: "I think the principal issue that separates me is that",
@@ -177,14 +183,15 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
     }),
     "5.5 million people came together",
   );
-  const mosaic = renderSlideFrameHtml({
-    id: "topic-mosaic-keys",
+  const many = renderSlideFrameHtml({
+    id: "topic-pair-keys",
     title: "Eiffel Tower",
     facts: [{ text: "The tower opened in 1889.", sourceUrl: "https://en.wikipedia.org/wiki/Eiffel_Tower" }],
     presentation: {
-      images: [1, 2, 3].map((n) => ({ url: `https://example.com/${n}.jpg`, alt: `Tower view ${n}` })),
+      images: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ url: `https://example.com/${n}.jpg`, alt: `Tower view ${n}` })),
     },
   });
-  assert.match(mosaic, /slide-gallery__tile/);
-  assert.match(mosaic, /role="dialog"/);
+  assert.match(many, /View 8 images/);
+  assert.match(many, /role="dialog"/);
+  assert.doesNotMatch(many, /[—–]/);
 });

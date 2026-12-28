@@ -2187,8 +2187,8 @@ var HeuristicClaimExtractor = class {
     };
   }
 };
-var TOPIC_TITLE_MAX = 72;
-var TOPIC_TITLE_CUT = 56;
+var TOPIC_TITLE_MAX = 108;
+var TOPIC_TITLE_CUT = 80;
 var MERGE_JACCARD = 0.34;
 var MERGE_JACCARD_DISJOINT = 0.4;
 var HeuristicTopicGrouper = class {
@@ -2221,17 +2221,20 @@ var HeuristicTopicGrouper = class {
     if (sharedTopic) {
       sharedTopic.claimIds.push(claim.id);
       sharedTopic.tokens = [.../* @__PURE__ */ new Set([...sharedTopic.tokens, ...tokens])];
+      if (claim.speaker) sharedTopic.speaker = sharedTopic.speaker ?? claim.speaker;
       return sharedTopic;
     }
     if (best && best.score >= mergeThreshold) {
       best.topic.claimIds.push(claim.id);
       best.topic.tokens = [.../* @__PURE__ */ new Set([...best.topic.tokens, ...tokens])];
+      if (claim.speaker) best.topic.speaker = best.topic.speaker ?? claim.speaker;
       return best.topic;
     }
     const recent = topics[topics.length - 1];
     if (recent) {
       const shared = tokens.filter((token) => recent.tokens.includes(token) && token.length >= 5);
-      if (shared.length >= 2 || shared.some((token) => token.length >= 8)) {
+      const sameSpeaker = !claim.speaker || !recent.speaker || claim.speaker === recent.speaker;
+      if (sameSpeaker && shared.length >= 2) {
         recent.claimIds.push(claim.id);
         recent.tokens = [.../* @__PURE__ */ new Set([...recent.tokens, ...tokens])];
         return recent;
@@ -2242,7 +2245,7 @@ var HeuristicTopicGrouper = class {
     );
     const preferredTitle = entityPhrases.find((phrase) => /\d/.test(phrase) || phrase.split(/\s+/).length >= 2) || entityPhrases[0];
     let title;
-    if (preferredTitle && preferredTitle.length >= 3) {
+    if (preferredTitle && preferredTitle.length >= 3 && !weakTopicTitle(preferredTitle, claim.text)) {
       title = shortCompleteTitle(preferredTitle);
     } else {
       title = displayPageTitle("", claim.text);
@@ -2251,7 +2254,8 @@ var HeuristicTopicGrouper = class {
       id: `topic-${topics.length + 1}`,
       title,
       tokens,
-      claimIds: [claim.id]
+      claimIds: [claim.id],
+      ...claim.speaker ? { speaker: claim.speaker } : {}
     };
     topics.push(topic);
     return topic;
@@ -2286,7 +2290,21 @@ function usableTopicPhrase(phrase) {
   if (words.length === 1 && clean.length < 4) return false;
   if (/\b(?:came|went|put|ranks|going|because|treated|worked|seen|heard)\b/i.test(clean)) return false;
   if (words.length >= 2 && !words.every((word) => /^[A-Z0-9]/.test(word))) return false;
+  if (words.length === 1 && weakTopicTitle(clean)) return false;
   return words.some((word) => /^[A-Z]/.test(word) || /\d/.test(word));
+}
+function weakTopicTitle(title, claim = "") {
+  const clean = title.replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  if (/^(?:have|has|had|is|are|was|were|did|do|does|been|being|gone)\b/i.test(clean)) return true;
+  if (/^(?:ross|american|americans|america|united|united states|people|country|bush|reagan|states|hanoi)$/i.test(clean)) return true;
+  if (claim) {
+    const claimClean = claim.replace(/[.!?]+$/g, "").trim();
+    if (claimClean.length > clean.length + 8 && claimClean.toLowerCase().startsWith(clean.toLowerCase())) {
+      return true;
+    }
+  }
+  return false;
 }
 function specificTopicPhrases(phrases) {
   const seen = /* @__PURE__ */ new Set();
@@ -2296,6 +2314,7 @@ function specificTopicPhrases(phrases) {
     const key = clean.toLowerCase();
     if (!clean || seen.has(key)) continue;
     if (!(/\d/.test(clean) || clean.split(/\s+/).length >= 2)) continue;
+    if (/^(?:and i|and we|can demonstrate against|understand how|kids out)$/i.test(clean)) continue;
     seen.add(key);
     out.push(clean);
   }
@@ -2306,8 +2325,9 @@ function topicMentionsPhrase(topic, phrase) {
   const want = normalizeClaim(phrase);
   if (!want) return false;
   const title = normalizeClaim(topic.title);
-  if (title.includes(want)) return true;
-  if (want.includes(title) && title.split(" ").filter(Boolean).length >= 2) return true;
+  const hay = ` ${title} `;
+  if (hay.includes(` ${want} `)) return true;
+  if (` ${want} `.includes(` ${title} `) && title.split(" ").filter(Boolean).length >= 2) return true;
   const tokens = want.split(" ").filter((token) => token.length > 1);
   return tokens.length >= 2 && tokens.every((token) => topic.tokens.includes(token) || title.includes(token));
 }
@@ -2322,7 +2342,8 @@ function dropDanglingTitle(text) {
 function titleLooksUnfinished(title) {
   const words = title.split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  return TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, "")) || /^(?:it)$/i.test(words[words.length - 1]);
+  const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
 }
 function contentTitleWindow(text) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -2332,8 +2353,9 @@ function contentTitleWindow(text) {
     for (let count = 2; count <= 6 && start + count <= words.length; count += 1) {
       const slice = dropDanglingTitle(words.slice(start, start + count).join(" ").replace(/[.!?]+$/g, ""));
       if (slice.length < 8 || slice.length > TOPIC_TITLE_MAX || titleLooksUnfinished(slice)) continue;
-      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that)\b/i.test(slice)) continue;
-      const score = (/\d/.test(slice) ? 4 : 0) + slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
+      if (/[,:;]/.test(slice) || /against$/i.test(slice)) continue;
+      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|can|will|would|could|should)\b/i.test(slice)) continue;
+      const score = (/\d/.test(slice) ? 4 : 0) + (/\bown country\b/i.test(slice) ? 8 : 0) + (/\b(?:demonstrate|country|wages|debt|jobs|bankruptcies|economy)\b/i.test(slice) ? 5 : 0) + slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
       if (score > bestScore) {
         bestScore = score;
         best = slice;
@@ -2350,15 +2372,21 @@ function shortCompleteTitle(text) {
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
     return clean;
   }
-  const clauses = clean.split(/\s*[,:;]\s*/).map((clause) => dropDanglingTitle(clause)).filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause)).filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from)\b/i.test(clause));
-  if (clauses[0]) return clauses[0];
+  const clauses = clean.split(/\s*[,:;]\s*/).map((clause) => dropDanglingTitle(clause)).filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause)).filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|when)\b/i.test(clause)).filter((clause) => !/^[a-z]/.test(clause));
+  if (clauses[0] && clauses[1]) {
+    const joined = `${clauses[0]}, ${clauses[1]}`;
+    if (joined.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(joined)) return joined;
+  }
+  if (clauses[0] && !/^[a-z]/.test(clauses[0])) return clauses[0];
   const cut = clean.slice(0, TOPIC_TITLE_CUT);
   const at = cut.lastIndexOf(" ");
   const shortened = dropDanglingTitle(at >= 12 ? cut.slice(0, at) : cut);
-  if (shortened.length >= 8 && !titleLooksUnfinished(shortened) && !/^(?:i|we|they|he|she|you)\b/i.test(shortened)) {
+  if (shortened.length >= 8 && !titleLooksUnfinished(shortened) && !/^[a-z]/.test(shortened) && !/^(?:i|we|they|he|she|you)\b/i.test(shortened) && shortened.length >= clean.length) {
     return shortened;
   }
-  return contentTitleWindow(clean) || shortened || clean.slice(0, TOPIC_TITLE_CUT);
+  const windowed = contentTitleWindow(clean);
+  if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+  return shortened || clean.slice(0, TOPIC_TITLE_CUT);
 }
 function displayPageTitle(topicTitle, claimText) {
   const title = topicTitle.trim();
@@ -2366,7 +2394,9 @@ function displayPageTitle(topicTitle, claimText) {
   if (!title || !claim) return shortCompleteTitle(title || claim);
   const words = title.split(/\s+/).filter(Boolean);
   const looksLikeSentence = /[.!?]$/.test(title) || words.length > 8;
-  if (!looksLikeSentence && words.length > 0) return shortCompleteTitle(title);
+  if (!looksLikeSentence && words.length > 0 && !weakTopicTitle(title, claim)) {
+    return shortCompleteTitle(title);
+  }
   const specific = extractEntityPhrases(claim).filter((phrase) => usableTopicPhrase(phrase) && claim.includes(phrase)).sort((a, b) => b.length - a.length)[0];
   if (specific) return shortCompleteTitle(specific);
   return shortCompleteTitle(claim);

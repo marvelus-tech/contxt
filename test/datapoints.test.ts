@@ -13,6 +13,15 @@ test("extractDatapointsFromFacts ranks percent and money heroes", () => {
   assert.match(points[0]!.value, /73/);
   assert.equal(points[0]!.unit, "%");
   assert.match(points[1]!.value, /\$/);
+  assert.equal(points[1]!.value, "$4 trillion");
+});
+
+test("extractDatapointsFromFacts keeps readable currency for a $4 trillion debt", () => {
+  const points = extractDatapointsFromFacts([
+    { text: "Gross federal debt was about $4 trillion during 1992." },
+  ]);
+  assert.equal(points[0]?.value, "$4 trillion");
+  assert.doesNotMatch(points[0]?.value ?? "", /4000000000000/);
 });
 
 test("extractDatapointsFromFacts skips bare years", () => {

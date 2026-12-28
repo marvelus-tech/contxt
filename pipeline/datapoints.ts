@@ -33,7 +33,21 @@ function dateDayNumbers(text: string): Set<string> {
   return days;
 }
 
+function readableScale(text: string): { value: string; unit?: string; raw: string } | null {
+  const match = text.match(/(\$)?\s*(\d+(?:\.\d+)?)\s+(thousand|million|billion|trillion)\b/i);
+  if (!match) return null;
+  const money = Boolean(match[1]) || /\$|\bdollars?\b|\bdebt\b/i.test(text);
+  const unit = match[3]!.toLowerCase();
+  return {
+    value: money ? `$${match[2]} ${unit}` : match[2]!,
+    unit: money ? undefined : unit,
+    raw: match[0]!.trim(),
+  };
+}
+
 function heroValueMatch(text: string): { value: string; unit?: string; raw: string } | null {
+  const scaled = readableScale(text);
+  if (scaled) return scaled;
   const digitized = digitizeNumbers(text);
   const pct = digitized.match(/(\d+(?:\.\d+)?)\s*(?:percent|%)/i);
   if (pct) {
@@ -43,9 +57,9 @@ function heroValueMatch(text: string): { value: string; unit?: string; raw: stri
   if (money) {
     const n = Number(money[1]!.replace(/,/g, ""));
     if (n >= 1_000_000) {
-      return { value: formatCompact(n), unit: "$", raw: money[0]! };
+      return { value: `$${formatCompact(n)}`, raw: money[0]! };
     }
-    return { value: money[1]!.replace(/,/g, ""), unit: "$", raw: money[0]! };
+    return { value: `$${money[1]!.replace(/,/g, "")}`, raw: money[0]! };
   }
   const scale = digitized.match(
     /\b(\d+(?:\.\d+)?)\s+(thousand|million|billion|trillion)\b/i,
@@ -62,6 +76,11 @@ function heroValueMatch(text: string): { value: string; unit?: string; raw: stri
     const value = match[1]!;
     if (YEAR_RE.test(value) || days.has(value)) continue;
     if (DATE_RE.test(text) && Number(value) <= 31) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n >= 1_000_000) {
+      const money = /\$|\bdollars?\b|\bdebt\b/i.test(text);
+      return { value: money ? `$${formatCompact(n)}` : formatCompact(n), raw: match[0]! };
+    }
     return { value, raw: match[0]! };
   }
   return null;
@@ -106,13 +125,16 @@ function scoreProminence(
 }
 
 function numberInTitle(value: string, titles: string[]): boolean {
-  const digits = value.replace(/[^\d]/g, "");
+  const raw = value.trim();
+  // Scale phrases such as "$4 trillion" stay visible even when the slide title repeats them.
+  if (/\$|\b(?:thousand|million|billion|trillion)\b/i.test(raw)) return false;
+  const digits = raw.replace(/[^\d]/g, "");
   if (!digits) return false;
   for (const title of titles) {
     const hay = title.toLowerCase();
     const re = new RegExp(`\\b${digits}\\b`);
     if (re.test(hay)) return true;
-    if (hay.includes(value.toLowerCase())) return true;
+    if (hay.includes(raw.toLowerCase())) return true;
   }
   return false;
 }
