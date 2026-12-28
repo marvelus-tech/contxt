@@ -31,6 +31,7 @@ const appFiles = [
   "sessions.js",
   "knowledge.js",
   "knowledge-base.js",
+  "pdf-extract.js",
   "session-view.js",
   "share.html",
   "share-view.js",
@@ -49,6 +50,9 @@ for (const dir of new Set([staging, outDir])) {
   for (const file of appFiles) {
     await cp(join(fromApp, file), join(dir, file));
   }
+  await mkdir(join(dir, "vendor/pdfjs"), { recursive: true });
+  await cp(join(fromApp, "vendor/pdfjs/pdf.min.mjs"), join(dir, "vendor/pdfjs/pdf.min.mjs"));
+  await cp(join(fromApp, "vendor/pdfjs/pdf.worker.min.mjs"), join(dir, "vendor/pdfjs/pdf.worker.min.mjs"));
   await cp(join(fromSession, "session.css"), join(dir, "session.css"));
   await cp(join(root, "web/record/record.css"), join(dir, "record.css"));
   await cp(join(fromLive, "insight-workspace.js"), join(dir, "insight-workspace.js"));

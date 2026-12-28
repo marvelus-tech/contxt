@@ -163,6 +163,22 @@ test("PDF upload stores extractable text and reports empty PDFs", async () => {
   assert.equal(failed.body.source.status, "failed");
   assert.match(failed.body.source.error, /no readable text|could not be read/i);
 
+  const browserForm = new FormData();
+  browserForm.set(
+    "file",
+    new File([new TextEncoder().encode("%PDF-1.4\n%%EOF\n")], "browser.pdf", { type: "application/pdf" }),
+  );
+  browserForm.set(
+    "pages",
+    JSON.stringify([{ pageNumber: 1, text: "Northwind commissioning notes for civic solar canopies." }]),
+  );
+  const browserUpload = await call(env, userA, `/api/knowledge-bases/${id}/sources/pdf`, {
+    method: "POST",
+    body: browserForm,
+  });
+  assert.equal(browserUpload.body.source.status, "ready");
+  assert.equal(browserUpload.body.source.pagesIncluded, 1);
+
   const retrieve = await call(env, userA, "/api/knowledge/retrieve", {
     method: "POST",
     headers: { "content-type": "application/json" },

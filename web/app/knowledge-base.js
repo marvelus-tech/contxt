@@ -1,5 +1,6 @@
 import { apiFetch, apiUpload, loadApiConfig } from "./api-client.js";
 import { runAuthHandoff } from "./api-session.js";
+import { extractPdfPagesInBrowser } from "./pdf-extract.js";
 
 await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
 
@@ -45,7 +46,7 @@ function renderSources(sources) {
     card.className = "knowledge-source surface-card";
     const included = source.includedLinks ?? [];
     const failed = source.failedLinks ?? [];
-    const skipped = source.skippedLinks ?? [];
+    const failedCount = Number(source.pagesFailed ?? failed.length ?? 0);
     card.innerHTML = `
       <div class="knowledge-source__head">
         <div>
@@ -60,12 +61,7 @@ function renderSources(sources) {
       </div>
       ${source.error ? `<p class="knowledge-source__error">${escapeHtml(source.error)}</p>` : ""}
       <p class="knowledge-included">${Number(source.pagesIncluded ?? 0)} included link${Number(source.pagesIncluded ?? 0) === 1 ? "" : "s"}</p>
-      <dl class="knowledge-stats">
-        <div><dt>Included</dt><dd>${Number(source.pagesIncluded ?? 0)}</dd></div>
-        <div><dt>Discovered</dt><dd>${Number(source.pagesDiscovered ?? 0)}</dd></div>
-        <div><dt>Skipped</dt><dd>${Number(source.pagesSkipped ?? 0)}</dd></div>
-        <div><dt>Failed</dt><dd>${Number(source.pagesFailed ?? 0)}</dd></div>
-      </dl>
+      ${failedCount ? `<p class="meta">${failedCount} could not be included</p>` : ""}
       ${
         included.length
           ? `<div class="knowledge-links"><p class="knowledge-links__label">Included links</p><ul>${included
@@ -79,14 +75,6 @@ function renderSources(sources) {
       ${
         failed.length
           ? `<div class="knowledge-links knowledge-links--fail"><p class="knowledge-links__label">Could not include</p><ul>${failed
-              .map((row) => `<li><span>${escapeHtml(row.url)}</span><span>${escapeHtml(row.reason)}</span></li>`)
-              .join("")}</ul></div>`
-          : ""
-      }
-      ${
-        skipped.length
-          ? `<div class="knowledge-links"><p class="knowledge-links__label">Skipped</p><ul>${skipped
-              .slice(0, 12)
               .map((row) => `<li><span>${escapeHtml(row.url)}</span><span>${escapeHtml(row.reason)}</span></li>`)
               .join("")}</ul></div>`
           : ""
@@ -105,12 +93,12 @@ async function crawlUntilDone(apiBase, sourceId) {
     );
     const source = step.source;
     showStatus(
-      `Importing. ${source?.pagesIncluded ?? 0} included of ${source?.pagesDiscovered ?? 0} discovered.`,
+      `Importing. ${source?.pagesIncluded ?? 0} included links.`,
     );
     await loadDetail(apiBase);
     if (step.done) {
       showStatus(
-        `Included ${source?.pagesIncluded ?? 0} links from ${source?.pagesDiscovered ?? 0} discovered.`,
+        `Included ${source?.pagesIncluded ?? 0} links.`,
       );
       return;
     }
@@ -178,6 +166,12 @@ document.getElementById("pdf-form")?.addEventListener("submit", async (event) =>
     showStatus("Reading PDF.");
     const body = new FormData();
     body.append("file", file);
+    try {
+      const extracted = await extractPdfPagesInBrowser(file);
+      if (extracted.pages.length) body.append("pages", JSON.stringify(extracted.pages));
+    } catch {
+      // Server extraction remains the fallback for this upload.
+    }
     const uploaded = await apiUpload(
       apiBase,
       `/api/knowledge-bases/${encodeURIComponent(kbId)}/sources/pdf`,

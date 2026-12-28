@@ -1,6 +1,14 @@
 /** Extract text from PDFs with pdf.js, including ToUnicode maps and common filters. */
 
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { WorkerMessageHandler } from "pdfjs-dist/legacy/build/pdf.worker.mjs";
+
+// Workers resolve pdf.js as Node, then the fake worker dynamic-imports ./pdf.worker.mjs
+// from file:///bundle/, which is not packaged. Provide the handler before getDocument.
+const pdfjsGlobal = globalThis as typeof globalThis & {
+  pdfjsWorker?: { WorkerMessageHandler: unknown };
+};
+pdfjsGlobal.pdfjsWorker = { WorkerMessageHandler };
 
 export interface PdfPageText {
   pageNumber: number;
@@ -50,6 +58,35 @@ function joinTextItems(items: { str?: string; hasEOL?: boolean }[]): string {
     if (item.hasEOL) out += "\n";
   }
   return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+const MAX_CLIENT_PDF_PAGES = 80;
+const MAX_CLIENT_PAGE_CHARS = 20_000;
+
+/** Re-check page text extracted in the browser before storing it. */
+export function validateClientPdfPages(raw: unknown): PdfExtractResult {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_CLIENT_PDF_PAGES) {
+    return { pages: [], pageCount: 0, error: "This PDF could not be read." };
+  }
+  const pages: PdfPageText[] = [];
+  let pageCount = 0;
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { pageNumber?: unknown; text?: unknown };
+    const pageNumber = Number(row.pageNumber);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > MAX_CLIENT_PDF_PAGES) continue;
+    pageCount = Math.max(pageCount, pageNumber);
+    const text = String(row.text ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_CLIENT_PAGE_CHARS);
+    if (isReadablePdfText(text)) pages.push({ pageNumber, text });
+  }
+  if (!pages.length) {
+    return {
+      pages: [],
+      pageCount,
+      error: "This PDF has no readable text. Scanned images and unreadable glyph encodings are not imported.",
+    };
+  }
+  return { pages, pageCount };
 }
 
 export async function extractPdfText(bytes: Uint8Array): Promise<PdfExtractResult> {

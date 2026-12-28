@@ -15,7 +15,12 @@ export interface SpaExtractResult {
   text: string;
   title?: string;
   partial: boolean;
+  shared?: boolean;
   links: string[];
+}
+
+export function knowledgeTextFingerprint(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 400);
 }
 
 const CSSISH = /(?:^|\s)(?:[a-z0-9_-]+:)?(?:flex|grid|px-|py-|text-|bg-|border|rounded|hover:|focus:|md:|lg:)/i;
@@ -202,15 +207,33 @@ export async function extractClientRenderedPage(
     if (index >= scriptUrls.length) routeParts.push(extracted.text);
     else mainParts.push(extracted.text);
   });
-  const preferred = routeParts.join(". ").length >= 80 ? routeParts : [...routeParts, ...mainParts];
+  const routeText = routeParts.join(". ");
+  const mainText = mainParts.join(". ");
+  const usedRoute = routeText.length >= 80;
+  const preferred = usedRoute ? routeParts : [...routeParts, ...mainParts];
   const bundled = stripMarkup([embedded, preferred.join(". ")].filter(Boolean).join(". ")).slice(0, 12_000);
-  if (preferred.join(". ").length >= 80) {
+  const thin = bundled.length < 280;
+  const shared = !usedRoute && mainText.length >= 80;
+
+  if (usedRoute && !thin) {
     return { text: bundled, partial: false, links };
   }
 
-  if (deps.tavilyApiKey) {
-    const extracted = await extractWithTavily(pageUrl, deps);
-    if (extracted.length >= 80) return { text: extracted, partial: false, links };
+  if (deps.tavilyApiKey && (thin || shared || !usedRoute)) {
+    const extracted = await extractPublicPageText(pageUrl, deps);
+    if (
+      extracted.length >= 80 &&
+      knowledgeTextFingerprint(extracted) !== knowledgeTextFingerprint(bundled)
+    ) {
+      return { text: extracted, partial: false, links };
+    }
+  }
+
+  if (usedRoute) {
+    return { text: bundled, partial: thin, links };
+  }
+  if (shared) {
+    return { text: bundled, partial: true, shared: true, links };
   }
 
   const meta = metadataOnly(html);
@@ -218,6 +241,14 @@ export async function extractClientRenderedPage(
     return { text: meta, partial: true, links };
   }
   return { text: bundled || embedded, partial: Boolean(bundled || embedded), links };
+}
+
+export async function extractPublicPageText(
+  pageUrl: string,
+  deps: { fetchImpl: typeof fetch; resolveHost: HostResolver; tavilyApiKey?: string },
+): Promise<string> {
+  if (!deps.tavilyApiKey) return "";
+  return extractWithTavily(pageUrl, deps);
 }
 
 async function extractWithTavily(

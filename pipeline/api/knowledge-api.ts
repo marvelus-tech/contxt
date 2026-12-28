@@ -7,7 +7,7 @@ import {
   type CrawlState,
 } from "./knowledge-crawl.js";
 import { KNOWLEDGE_LIMITS } from "./knowledge-limits.js";
-import { extractPdfText } from "./knowledge-pdf.js";
+import { extractPdfText, validateClientPdfPages } from "./knowledge-pdf.js";
 import {
   chunkText,
   ftsMatchQuery,
@@ -650,12 +650,21 @@ export async function handleKnowledgeApi(
     const contentType = request.headers.get("content-type") ?? "";
     let filename = "document.pdf";
     let bytes: Uint8Array;
+    let clientPages: unknown = null;
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
       const file = form.get("file");
       if (!(file instanceof File)) return respond({ error: "Choose a PDF file to upload." }, 400);
       filename = file.name || filename;
       bytes = new Uint8Array(await file.arrayBuffer());
+      const pagesField = form.get("pages");
+      if (typeof pagesField === "string" && pagesField.trim()) {
+        try {
+          clientPages = JSON.parse(pagesField);
+        } catch {
+          clientPages = null;
+        }
+      }
     } else {
       filename = request.headers.get("x-filename")?.trim() || filename;
       bytes = new Uint8Array(await request.arrayBuffer());
@@ -669,7 +678,8 @@ export async function handleKnowledgeApi(
     const id = newId("ksr");
     const r2Key = `users/${user.id}/knowledge/${base.id}/${id}/${filename}`;
     await env.SNAPSHOTS.put(r2Key, bytes, { httpMetadata: { contentType: "application/pdf" } });
-    const extracted = await extractPdfText(bytes);
+    const clientExtract = clientPages ? validateClientPdfPages(clientPages) : null;
+    const extracted = clientExtract?.pages.length ? clientExtract : await extractPdfText(bytes);
     if (extracted.error || !extracted.pages.length) {
       await env.DB.prepare(
         `INSERT INTO knowledge_sources

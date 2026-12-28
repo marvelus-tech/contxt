@@ -19,8 +19,17 @@ const STOP = new Set([
   "the", "and", "for", "that", "with", "this", "from", "your", "have", "was", "were",
   "are", "but", "not", "you", "they", "their", "about", "into", "than", "then", "what",
   "when", "where", "which", "will", "would", "could", "should", "tell", "me", "history",
+  "how", "much", "does", "did", "per", "many", "any", "can",
   "a", "an", "of", "to", "in", "on", "at", "by", "or", "as", "is", "it", "be", "we", "our",
 ]);
+
+const UNITS = new Set([
+  "kilometre", "kilometres", "kilometer", "kilometers", "second", "seconds",
+  "metre", "metres", "meter", "meters", "percent", "mile", "miles",
+  "hour", "hours", "minute", "minutes", "km",
+]);
+
+const PRICE_WORDS = new Set(["cost", "price", "pricing", "fee", "fees", "month", "monthly"]);
 
 export function tokenize(text: string): string[] {
   return text
@@ -28,6 +37,39 @@ export function tokenize(text: string): string[] {
     .replace(/[^a-z0-9\s]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 2 && !STOP.has(w));
+}
+
+export function contentTokens(text: string): string[] {
+  return tokenize(text).filter((token) => !/^\d+$/.test(token) && !UNITS.has(token));
+}
+
+export function cleanKnowledgeSnippet(text: string): string {
+  return stripMarkup(text)
+    .replace(/\[\s*citation needed\s*\]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function looksLikeProse(sentence: string): boolean {
+  const clean = sentence.trim();
+  if (clean.length < 24) return false;
+  if (/[{}]/.test(clean)) return false;
+  if (/\bmay refer to\b/i.test(clean)) return false;
+  const commas = (clean.match(/,/g) ?? []).length;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (commas >= 5 && !/[.!?]/.test(clean)) return false;
+  if (commas >= 4 && commas / Math.max(words.length, 1) > 0.28 && !/\b(is|are|was|were|has|have|costs?|includes?)\b/i.test(clean)) {
+    return false;
+  }
+  return /[A-Za-z]{3,}/.test(clean);
+}
+
+function asksPrice(query: string): boolean {
+  return /\b(cost|price|pricing|fee|how much|per month|monthly)\b/i.test(query);
+}
+
+function hasPrice(text: string): boolean {
+  return /(?:\$|usd|eur|gbp)\s?\d|\d+\s?(?:dollars|usd)|a month|per month|\/mo\b/i.test(text);
 }
 
 export function chunkText(text: string, size = KNOWLEDGE_LIMITS.chunkChars, maxChunks = 40): string[] {
@@ -57,22 +99,25 @@ export function pdfTopicTitle(text: string, pageNumber: number): string {
   return clean.slice(0, 80) || `Page ${pageNumber}`;
 }
 
-function scoreChunk(queryTokens: string[], chunk: KnowledgeChunkRow): { score: number; hits: number } {
+function scoreChunk(queryTokens: string[], chunk: KnowledgeChunkRow, query: string): { score: number; hits: number } {
   if (!queryTokens.length) return { score: 0, hits: 0 };
-  const hay = tokenize(`${chunk.title ?? ""} ${chunk.text}`);
+  const hayText = `${chunk.title ?? ""} ${cleanKnowledgeSnippet(chunk.text)}`;
+  const hay = contentTokens(hayText);
   if (!hay.length) return { score: 0, hits: 0 };
   const set = new Set(hay);
   let hits = 0;
   for (const token of queryTokens) {
     if (set.has(token)) hits += 1;
+    else if (PRICE_WORDS.has(token) && (set.has("price") || set.has("pricing") || hasPrice(hayText))) hits += 1;
   }
+  if (asksPrice(query) && hasPrice(hayText) && hits >= 1) hits += 1;
   const coverage = hits / queryTokens.length;
-  const titleTokens = new Set(tokenize(chunk.title ?? ""));
+  const titleTokens = new Set(contentTokens(chunk.title ?? ""));
   let titleHits = 0;
   for (const token of queryTokens) {
     if (titleTokens.has(token)) titleHits += 1;
   }
-  return { score: coverage + titleHits * 0.08, hits };
+  return { score: Math.min(1.4, coverage + titleHits * 0.08), hits };
 }
 
 function meaningfulMatch(queryTokens: string[], hits: number, score: number): boolean {
@@ -81,25 +126,27 @@ function meaningfulMatch(queryTokens: string[], hits: number, score: number): bo
   return score >= KNOWLEDGE_LIMITS.retrieveMinScore;
 }
 
-function bestSentence(text: string, queryTokens: string[]): string {
-  const sentences = stripMarkup(text).split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
-  if (!sentences.length) return stripMarkup(text).slice(0, 280);
+function bestSentence(text: string, queryTokens: string[], query: string): string {
+  const cleaned = cleanKnowledgeSnippet(text);
+  const sentences = cleaned.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(looksLikeProse);
+  if (!sentences.length) return "";
   let best = sentences[0]!;
   let bestScore = -1;
   for (const sentence of sentences) {
-    const tokens = tokenize(sentence);
+    const tokens = contentTokens(sentence);
     const unique = new Set(tokens);
     let hits = 0;
     for (const q of queryTokens) if (unique.has(q)) hits += 1;
     const complete = /[.!?]["')\]]?$/.test(sentence) ? 2 : 0;
     const lengthBonus = tokens.length >= 8 ? 1 : 0;
-    const score = hits * 3 + complete + lengthBonus;
+    const priceBonus = asksPrice(query) && hasPrice(sentence) ? 6 : 0;
+    const score = hits * 3 + complete + lengthBonus + priceBonus;
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
     }
   }
-  return best.slice(0, 320);
+  return best.replace(/\.{2,}/g, ".").slice(0, 320);
 }
 
 export function pdfCitationUrl(sourceId: string, pageNumber: number | null): string {
@@ -120,15 +167,16 @@ export function retrieveKnowledgeFacts(
   chunks: KnowledgeChunkRow[],
   maxFacts = KNOWLEDGE_LIMITS.retrieveMaxFacts,
 ): Fact[] {
-  const queryTokens = tokenize(query);
+  const queryTokens = contentTokens(query);
   if (!queryTokens.length || !chunks.length) return [];
   const ranked = chunks
     .filter((chunk) => {
       if (chunk.url && isCommunityOrUtilityUrl(chunk.url, chunk.title ?? "")) return false;
       if (chunk.title && isCommunityOrUtilityUrl(chunk.url || "https://knowledge.cntxt.app/", chunk.title)) return false;
+      if (/\(disambiguation\)/i.test(chunk.title ?? "") || /\bmay refer to\b/i.test(chunk.text.slice(0, 180))) return false;
       return true;
     })
-    .map((chunk) => ({ chunk, ...scoreChunk(queryTokens, chunk) }))
+    .map((chunk) => ({ chunk, ...scoreChunk(queryTokens, chunk, query) }))
     .filter((row) => meaningfulMatch(queryTokens, row.hits, row.score))
     .sort((a, b) => b.score - a.score);
 
@@ -145,7 +193,8 @@ export function retrieveKnowledgeFacts(
       : (chunk.url ?? "");
     if (!sourceUrl) continue;
     const label = citationLabelForChunk({ ...chunk, source_kind: isPdf ? "pdf" : chunk.source_kind });
-    let text = bestSentence(chunk.text, queryTokens);
+    let text = bestSentence(chunk.text, queryTokens, query);
+    if (!text) continue;
     const title = String(chunk.title ?? "").trim();
     if (title && text.toLowerCase().startsWith(title.toLowerCase())) {
       const rest = text.slice(title.length).replace(/^[\s.:;-]+/, "").trim();
@@ -206,6 +255,6 @@ export function redactPrivateKnowledgeFromSnapshot(snapshot: unknown): unknown {
 }
 
 export function ftsMatchQuery(query: string): string {
-  const tokens = tokenize(query).slice(0, 8);
+  const tokens = contentTokens(query).slice(0, 8);
   return tokens.map((token) => `"${token.replace(/"/g, "")}"`).join(" OR ");
 }

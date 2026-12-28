@@ -57,7 +57,7 @@ All routes require a bearer session. Every query is scoped to the signed-in user
 | POST | `/api/knowledge-bases/:id/sources/website` | Body `{ "url" }`. Starts an incremental crawl. |
 | POST | `/api/knowledge-bases/:id/sources/:sourceId/crawl-step` | Process the next crawl batch |
 | POST | `/api/knowledge-bases/:id/sources/:sourceId/refresh` | Recrawl a website |
-| POST | `/api/knowledge-bases/:id/sources/pdf` | Multipart `file` PDF upload |
+| POST | `/api/knowledge-bases/:id/sources/pdf` | Multipart `file` PDF upload. The browser may also send validated `pages` JSON. Raw PDF bytes are still extracted on the Worker. |
 | DELETE | `/api/knowledge-bases/:id/sources/:sourceId` | Remove a source |
 | POST | `/api/knowledge/retrieve` | Body `{ "text", "knowledgeBaseIds" }` |
 | GET | `/api/knowledge/session` | Knowledge bases enabled for live sessions. All are on until the account deselects some. |

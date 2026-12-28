@@ -24,8 +24,12 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   const recordJs = await readFile(resolve("web/record/record.js"), "utf8");
   assert.match(recordJs, /\/api\/knowledge\/session/);
   const detailJs = await readFile(resolve("web/app/knowledge-base.js"), "utf8");
-  assert.match(detailJs, /included of/);
+  assert.match(detailJs, /included links/);
   assert.doesNotMatch(detailJs, /i < 24/);
+  assert.doesNotMatch(detailJs, /Skipped/);
+  assert.match(detailJs, /pdf-extract\.js/);
+  const pdfExtract = await readFile(resolve("web/app/pdf-extract.js"), "utf8");
+  assert.match(pdfExtract, /vendor\/pdfjs\/pdf\.worker\.min\.mjs/);
   const listJs = await readFile(resolve("web/app/knowledge.js"), "utf8");
   assert.match(listJs, /parseUtcTimestamp/);
   const insight = await readFile(resolve("web/live/insight-workspace.js"), "utf8");
@@ -33,4 +37,5 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   const worker = await readFile(resolve("workers/api/src/index.ts"), "utf8");
   assert.match(worker, /handleKnowledgeApi/);
   assert.match(worker, /redactPrivateKnowledgeFromSnapshot/);
+  assert.match(worker, /GET, POST, PUT, PATCH, DELETE, OPTIONS/);
 });

@@ -43,6 +43,106 @@ test("jazz query does not cite unrelated reef portal pages", () => {
   assert.equal(facts.length, 0);
 });
 
+test("speed of light does not match pages on units or numbers alone", () => {
+  const facts = retrieveKnowledgeFacts("The speed of light is about 300,000 kilometres per second", [
+    {
+      id: "reef",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "The Great Barrier Reef stretches for 2,300 kilometres and is the world's largest coral reef system.",
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "iss",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "The International Space Station orbits Earth about every 90 minutes at roughly 28,000 kilometres per hour.",
+      url: "https://en.wikipedia.org/wiki/International_Space_Station",
+      title: "International Space Station",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "light",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "In vacuum, the speed of light is about 300,000 kilometres per second.",
+      url: "https://en.wikipedia.org/wiki/Speed_of_light",
+      title: "Speed of light",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.sourceUrl ?? "", /Speed_of_light/);
+  assert.match(facts[0]?.text ?? "", /speed of light/i);
+});
+
+test("pricing questions return the support agent monthly price", () => {
+  const facts = retrieveKnowledgeFacts("How much does the support agent cost per month?", [
+    {
+      id: "price",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "The support agent answers missed calls and books the job. The support agent is $399 a month.",
+      url: "https://marvelus.cc/pricing",
+      title: "Pricing",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /\$399/);
+});
+
+test("retrieved snippets drop wiki noise and keyword lists", () => {
+  const noisy = retrieveKnowledgeFacts("Great Barrier Reef visitor numbers", [
+    {
+      id: "noise",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: 'The Great Barrier Reef is the world\'s largest coral reef system. {"visitation_num": 2000000, "location": "Queensland"} Visitors see the reef each year. [ 1 ] [ 2 ] [ edit ]',
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(noisy.length, 1);
+  assert.doesNotMatch(noisy[0]?.text ?? "", /visitation_num|\[\s*1\s*\]|\[\s*edit\s*\]/i);
+
+  const keywords = retrieveKnowledgeFacts("support agent reviews bookings", [
+    {
+      id: "keys",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "support agent, missed calls, reviews, bookings, seo, ads, local service, aftercare, reputation",
+      url: "https://marvelus.cc/",
+      title: "Home",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(keywords.length, 0);
+
+  const disambig = retrieveKnowledgeFacts("Mercury planet orbit", [
+    {
+      id: "d",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "Mercury may refer to the planet, the element, or the Roman god.",
+      url: "https://en.wikipedia.org/wiki/Mercury_(disambiguation)",
+      title: "Mercury (disambiguation)",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(disambig.length, 0);
+});
+
 test("PDF facts use a topic title rather than the file name", () => {
   const facts = retrieveKnowledgeFacts("commissioning report canopy output", [
     {

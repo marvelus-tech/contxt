@@ -32,6 +32,40 @@ export function extractTitle(html: string): string {
   return match ? stripTags(match[1] ?? "").slice(0, 180) : "";
 }
 
+export function titleFromUrlPath(pageUrl: string): string {
+  try {
+    const path = new URL(pageUrl).pathname.replace(/\/+$/, "");
+    if (!path) return "Home";
+    const slug = decodeURIComponent(path.split("/").filter(Boolean).pop() ?? "");
+    const words = slug.replace(/[-_]+/g, " ").trim();
+    if (!words) return "Home";
+    return words.replace(/\b[a-z]/g, (char) => char.toUpperCase()).slice(0, 120);
+  } catch {
+    return "";
+  }
+}
+
+export function distinctPageTitle(
+  htmlTitle: string,
+  pageUrl: string,
+  text: string,
+  siteTitle = "",
+): string {
+  const pathTitle = titleFromUrlPath(pageUrl);
+  const heading = (text.split(/(?<=[.!?])\s+/)[0] ?? "").replace(/\s+/g, " ").trim();
+  const shortHeading =
+    heading && heading.split(/\s+/).length <= 10 && heading.length <= 80
+      ? heading.replace(/[.:;]+$/, "")
+      : "";
+  if (!pathTitle || pathTitle === "Home") return htmlTitle || pathTitle || pageUrl;
+  const sharedSiteTitle = Boolean(siteTitle && htmlTitle === siteTitle);
+  const htmlHasPath = htmlTitle.toLowerCase().includes(pathTitle.toLowerCase());
+  if (!htmlTitle || sharedSiteTitle || !htmlHasPath) {
+    return shortHeading || pathTitle;
+  }
+  return htmlTitle;
+}
+
 function preferredRegion(html: string): string {
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
   if (main?.[1] && stripTags(main[1]).length > 80) return main[1];
@@ -268,6 +302,11 @@ export function stripMarkup(text: string): string {
       .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
       .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1")
       .replace(/\{\{[^}]+\}\}/g, " ")
+      .replace(/\[\s*edit\s*\]/gi, " ")
+      .replace(/\[\s*\d+\s*\]/g, " ")
+      .replace(/\{(?:[^{}]|"[^"]*"){0,1200}\}/g, (block) =>
+        /"[A-Za-z0-9_]+"\s*:/.test(block) ? " " : block,
+      )
       .replace(/'{2,}/g, "")
       .replace(/<[^>]+>/g, " "),
   )
@@ -294,6 +333,7 @@ export function isCommunityOrUtilityUrl(url: string, title = ""): boolean {
   }
   if (/\b(talk page|user page|community portal|coordinate)\b/.test(hay)) return true;
   if (/\/wiki\/[^/]*coordinates?\b/i.test(path) || /\bcoordinates?\b/.test(title.toLowerCase())) return true;
+  if (/\(disambiguation\)/i.test(path) || /\(disambiguation\)/i.test(title)) return true;
   return false;
 }
 

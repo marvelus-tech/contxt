@@ -2,6 +2,7 @@ import {
   extractLinks,
   extractReadableText,
   extractSitemapLocs,
+  distinctPageTitle,
   extractTitle,
   isCommunityOrUtilityUrl,
   isSitemapIndex,
@@ -15,7 +16,11 @@ import {
   type RobotsRules,
 } from "./knowledge-html.js";
 import { KNOWLEDGE_LIMITS } from "./knowledge-limits.js";
-import { extractClientRenderedPage } from "./knowledge-spa.js";
+import {
+  extractClientRenderedPage,
+  extractPublicPageText,
+  knowledgeTextFingerprint,
+} from "./knowledge-spa.js";
 import {
   assertPublicHostname,
   parsePublicHttpUrl,
@@ -53,6 +58,8 @@ export interface CrawlState {
   startedAt: number;
   generation?: number;
   refreshing?: boolean;
+  seenText?: string[];
+  siteTitle?: string;
 }
 
 export interface FetchedPage {
@@ -200,7 +207,6 @@ function enqueue(
   if (!normalized) return;
   noteDiscovered(state, normalized);
   if (shouldSkipUrl(normalized) || isCommunityOrUtilityUrl(normalized)) {
-    remember(state.skipped, normalized, "Skipped a non-page or community link.");
     return;
   }
   let host = "";
@@ -239,6 +245,7 @@ export function createCrawlState(seedUrl: string, generation = 1): CrawlState | 
     sitemapFetched: false,
     startedAt: Date.now(),
     generation,
+    seenText: [],
   };
 }
 
@@ -302,17 +309,22 @@ async function pageText(
   html: string,
   pageUrl: string,
   deps: CrawlDeps,
-): Promise<{ title: string; text: string; partial: boolean; links: string[] }> {
+  state: CrawlState,
+): Promise<{ title: string; text: string; partial: boolean; links: string[]; duplicate?: boolean }> {
   const htmlLinks = extractLinks(html, pageUrl);
   let text = stripMarkup(extractReadableText(html));
-  let title = extractTitle(html) || pageUrl;
+  const htmlTitle = extractTitle(html);
+  if (!state.siteTitle && htmlTitle) state.siteTitle = htmlTitle;
+  let title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || pageUrl;
   let partial = false;
+  let shared = false;
   const extraLinks: string[] = [];
   if (text.length < 40 || looksClientRendered(html, text)) {
     const fallback = await extractClientRenderedPage(html, pageUrl, deps);
     if (fallback.text.length > text.length) {
       text = fallback.text;
       partial = fallback.partial;
+      shared = Boolean(fallback.shared);
     }
     extraLinks.push(...fallback.links.map((href) => {
       try {
@@ -321,7 +333,29 @@ async function pageText(
         return "";
       }
     }).filter(Boolean));
+    title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
   }
+  if (!state.seenText) state.seenText = [];
+  const fingerprint = knowledgeTextFingerprint(text);
+  const duplicate = Boolean(fingerprint && state.seenText.includes(fingerprint) && pageUrl !== state.seedUrl);
+  const genericShared = shared && pageUrl !== state.seedUrl;
+  if (duplicate || genericShared || (partial && text.length < 280)) {
+    const extracted = await extractPublicPageText(pageUrl, deps);
+    const nextPrint = knowledgeTextFingerprint(extracted);
+    if (extracted.length >= 80 && nextPrint && !state.seenText.includes(nextPrint)) {
+      text = extracted;
+      partial = false;
+      title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
+    } else if (duplicate || genericShared) {
+      return { title, text, partial: true, links: [...htmlLinks, ...extraLinks], duplicate: true };
+    } else {
+      partial = true;
+    }
+  }
+  if (/^.{0,120}may refer to\b/i.test(text) || /\(disambiguation\)/i.test(title)) {
+    return { title, text: "", partial: false, links: [...htmlLinks, ...extraLinks] };
+  }
+  title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
   if (partial && title && !/\(partial\)$/i.test(title)) title = `${title} (partial)`;
   return { title, text, partial, links: [...htmlLinks, ...extraLinks] };
 }
@@ -405,12 +439,17 @@ export async function runCrawlBatch(
       ? fetched.bytes.subarray(0, KNOWLEDGE_LIMITS.maxPageBytes)
       : fetched.bytes;
     const html = new TextDecoder("utf-8", { fatal: false }).decode(htmlBytes);
-    const extracted = await pageText(html, finalUrl, deps);
-    if (extracted.text.length < 40) {
+    const extracted = await pageText(html, finalUrl, deps, state);
+    if (extracted.duplicate) {
+      remember(state.failed, next.url, "This page repeated the same site-wide text.");
+    } else if (extracted.text.length < 40) {
       remember(state.skipped, next.url, "No readable text was found.");
     } else if (isCommunityOrUtilityUrl(finalUrl, extracted.title)) {
       remember(state.skipped, next.url, "Skipped a community or utility page.");
     } else {
+      if (!state.seenText) state.seenText = [];
+      const fingerprint = knowledgeTextFingerprint(extracted.text);
+      if (fingerprint) state.seenText.push(fingerprint);
       state.included.push({ url: finalUrl, title: extracted.title, partial: extracted.partial || undefined });
       pages.push({
         url: finalUrl,

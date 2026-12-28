@@ -170,6 +170,106 @@ test("client-rendered pages import copy from same-site scripts", async () => {
   assert.match(step.pages[0]?.text ?? "", /support agent answers voice and chat/);
 });
 
+test("shared SPA fallback text is not stored as unique page copy", async () => {
+  const shell = (title: string) =>
+    `<html><head><title>${title}</title><meta name="description" content="Short metadata only for this route."></head><body><div id="root"></div><script src="/assets/index.js"></script></body></html>`;
+  const pages: Record<string, { body: string; type: string }> = {
+    "https://spa.example/robots.txt": { body: "User-agent: *\nDisallow:\n", type: "text/plain" },
+    "https://spa.example/sitemap.xml": { body: "missing", type: "text/plain" },
+    "https://spa.example/": {
+      body: shell("Get found, booked, helped, reviewed | MarvelUs"),
+      type: "text/html",
+    },
+    "https://spa.example/revenue-capture-score": {
+      body: shell("Get found, booked, helped, reviewed | MarvelUs"),
+      type: "text/html",
+    },
+    "https://spa.example/assets/index.js": {
+      body: `const copy = "MarvelUs runs the client cycle for service businesses with ads, booking, support, and reviews.";
+        const more = "Our support agent answers voice and chat and books the job after a missed call.";
+        const links = [{ href: "/revenue-capture-score" }];`,
+      type: "application/javascript",
+    },
+  };
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const row = pages[url] ?? pages[url.replace(/\/$/, "")];
+    if (!row) return new Response("missing", { status: 404 });
+    return new Response(row.body, { status: 200, headers: { "content-type": row.type } });
+  };
+  const created = createCrawlState("https://spa.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  const texts: string[] = [];
+  const titles: string[] = [];
+  while (!done) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP });
+    state = step.state;
+    done = step.done;
+    for (const page of step.pages) {
+      texts.push(page.text);
+      titles.push(page.title);
+    }
+  }
+  const progress = crawlProgress(state);
+  assert.equal(progress.included, 1);
+  assert.ok(progress.failedLinks.some((row) => /site-wide text/i.test(row.reason)));
+  assert.equal(new Set(texts).size, texts.length);
+  assert.ok(titles.every((title) => !/Get found, booked, helped, reviewed/i.test(title) || /Home|MarvelUs/i.test(title)));
+});
+
+test("Tavily extract replaces duplicate public page text", async () => {
+  const shell =
+    `<html><head><title>Get found, booked, helped, reviewed | MarvelUs</title></head><body><div id="root"></div><script src="/assets/index.js"></script></body></html>`;
+  const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "https://api.tavily.com/extract") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { urls?: string };
+      const target = String(body.urls ?? "");
+      const raw = target.includes("revenue-capture-score")
+        ? "The revenue capture score shows how many missed calls become booked jobs for a local service business."
+        : "MarvelUs runs the client cycle for service businesses with ads, booking, support, and reviews.";
+      return new Response(JSON.stringify({ results: [{ url: target, raw_content: raw }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow:\n", { status: 200 });
+    if (url.endsWith("/sitemap.xml")) return new Response("missing", { status: 404 });
+    if (url.endsWith("/assets/index.js")) {
+      return new Response(
+        `const copy = "MarvelUs runs the client cycle for service businesses with ads, booking, support, and reviews.";
+         const more = "Our support agent answers voice and chat and books the job after a missed call.";
+         const links = [{ href: "/revenue-capture-score" }];`,
+        { status: 200, headers: { "content-type": "application/javascript" } },
+      );
+    }
+    return new Response(shell, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const created = createCrawlState("https://spa.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  const pages: { url: string; title: string; text: string }[] = [];
+  while (!done) {
+    const step = await runCrawlBatch(state, {
+      fetchImpl,
+      resolveHost: PUBLIC_IP,
+      tavilyApiKey: "tvly-test",
+    });
+    state = step.state;
+    done = step.done;
+    pages.push(...step.pages);
+  }
+  const revenue = pages.find((page) => page.url.includes("revenue-capture-score"));
+  assert.ok(revenue, "revenue page included");
+  assert.match(revenue?.text ?? "", /revenue capture score/);
+  assert.match(revenue?.title ?? "", /Revenue capture score|revenue capture score/i);
+});
+
 test("pages larger than the old limit still yield extracted text", async () => {
   const huge = `<html><head><title>Long page</title></head><body><main><p>Northwind Studio designs solar canopies for civic buildings and publishes notes.</p>${"x".repeat(1_600_000)}</main></body></html>`;
   const fetchImpl = async (input: RequestInfo | URL) => {
