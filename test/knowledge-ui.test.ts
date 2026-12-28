@@ -16,6 +16,8 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   assert.match(settings, /id="knowledge"/);
   assert.match(settings, /New knowledge base/);
   assert.doesNotMatch(settings, />Knowledge<\/a>/);
+  assert.doesNotMatch(settings, /live session/i);
+  assert.doesNotMatch(list, /live session/i);
   const chip = await readFile(resolve("web/account-chip.js"), "utf8");
   assert.match(chip, /settings\.html/);
   assert.match(chip, /Settings/);

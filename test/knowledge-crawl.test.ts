@@ -216,7 +216,8 @@ test("shared SPA fallback text is not stored as unique page copy", async () => {
   }
   const progress = crawlProgress(state);
   assert.equal(progress.included, 1);
-  assert.ok(progress.failedLinks.some((row) => /site-wide text/i.test(row.reason)));
+  assert.ok(progress.skippedLinks.some((row) => /site-wide text/i.test(row.reason)));
+  assert.equal(progress.failedLinks.some((row) => /site-wide text/i.test(row.reason)), false);
   assert.equal(new Set(texts).size, texts.length);
   assert.ok(titles.every((title) => !/Get found, booked, helped, reviewed/i.test(title) || /Home|MarvelUs/i.test(title)));
 });
@@ -427,6 +428,45 @@ test("queued malformed addresses are skipped and redirected copies are not faile
   assert.ok(progress.skippedLinks.some((row) => row.url.includes("%22") && /malformed/i.test(row.reason)));
   assert.ok(progress.includedLinks.some((row) => row.url.endsWith("/home")));
   assert.equal(progress.includedLinks.filter((row) => row.url.endsWith("/home")).length, 1);
+});
+
+test("duplicate page text is retried and kept when the extract is distinct", async () => {
+  const shared = "Liberty Mutual publishes the same long public introduction on several pages before the page copy begins.";
+  const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "https://api.tavily.com/extract") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { urls?: string };
+      const target = String(body.urls ?? "");
+      const raw = target.includes("/about")
+        ? "The about page explains how Liberty Mutual started and which states it serves today."
+        : shared;
+      return new Response(JSON.stringify({ results: [{ url: target, raw_content: raw }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow:\n", { status: 200 });
+    if (url.endsWith("/sitemap.xml")) return new Response("missing", { status: 404 });
+    if (url.includes("/about")) {
+      return new Response(html("Liberty", shared, ["/about"]), { status: 200, headers: { "content-type": "text/html" } });
+    }
+    return new Response(html("Liberty", shared, ["/about"]), { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const created = createCrawlState("https://retry.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  const pages: { url: string; text: string }[] = [];
+  while (!done) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP, tavilyApiKey: "tvly-test" });
+    state = step.state;
+    done = step.done;
+    pages.push(...step.pages);
+  }
+  const about = pages.find((page) => page.url.includes("/about"));
+  assert.ok(about, "about page included after retry");
+  assert.match(about?.text ?? "", /about page explains/);
 });
 
 test("pages larger than the old limit still yield extracted text", async () => {

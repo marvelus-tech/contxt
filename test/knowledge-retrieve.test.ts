@@ -5,6 +5,7 @@ import {
   redactPrivateKnowledgeFromSnapshot,
   ftsMatchQuery,
   retrieveKnowledgeFacts,
+  selectKnowledgeCandidates,
 } from "../pipeline/api/knowledge-retrieve.js";
 import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
 
@@ -337,7 +338,8 @@ test("large insurance corpus cites the matching page and ignores unrelated topic
     },
   ]);
   assert.ok(driving.some((fact) => /righttrack/i.test(fact.sourceUrl ?? "")));
-  assert.ok(driving.some((fact) => /safe driving|RightTrack|price/i.test(fact.text)));
+  assert.match(driving[0]?.text ?? "", /safe driving/i);
+  assert.doesNotMatch(driving[0]?.text ?? "", /go up or down/i);
 });
 
 test("Saturday opening hours cite the PDF page with the hours", () => {
@@ -472,6 +474,43 @@ test("public snapshots drop private knowledge citations", () => {
   assert.equal(redacted.pages[0]?.facts[0]?.text, "Public solar fact");
 });
 
+test("large corpus scan keeps a late matching chunk without holding every row", async () => {
+  const rows = Array.from({ length: 240 }, (_, i) => ({
+    id: `c${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: i === 220
+      ? "Safe driving can bring the car policy price down through RightTrack."
+      : `State page ${i} lists local office hours and a mailing address for policy questions.`,
+    url: i === 220 ? "https://www.libertymutual.com/righttrack" : `https://www.libertymutual.com/state/s${i}`,
+    title: i === 220 ? "RightTrack" : `State ${i}`,
+    page_number: null,
+    source_kind: "website",
+  }));
+  let peakHeld = 0;
+  const selected = await selectKnowledgeCandidates(
+    "Can safe driving bring the car policy price down?",
+    "Can safe driving bring the car policy price down?",
+    async (offset, limit) => {
+      const batch = rows.slice(offset, offset + limit);
+      peakHeld = Math.max(peakHeld, batch.length);
+      return batch;
+    },
+    rows.length,
+  );
+  assert.ok(peakHeld <= 200);
+  assert.ok(selected.chunks.length <= 60);
+  assert.ok(selected.chunks.some((chunk) => /righttrack/.test(chunk.url ?? "")));
+  const facts = retrieveKnowledgeFacts(
+    "Can safe driving bring the car policy price down?",
+    selected.chunks,
+    undefined,
+    "Can safe driving bring the car policy price down?",
+    selected,
+  );
+  assert.match(facts[0]?.text ?? "", /safe driving/i);
+});
+
 test("researchWithKnowledge does not send knowledge text into public research", async () => {
   let publicQuery = "";
   const env = {
@@ -484,6 +523,7 @@ test("researchWithKnowledge does not send knowledge text into public research", 
                 if (query.includes("FROM knowledge_bases")) {
                   return { id: "kb1", user_id: "usr_1", name: "Client", created_at: "", updated_at: "", deleted_at: null };
                 }
+                if (query.includes("COUNT(*)")) return { n: 1 };
                 return null;
               },
               async all() {

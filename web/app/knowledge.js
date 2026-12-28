@@ -58,7 +58,10 @@ function renderList(bases) {
     const ready = Number(base.readyCount ?? 0);
     li.innerHTML = `
       <a class="knowledge-card__title" href="knowledge-base.html?id=${encodeURIComponent(base.id)}">${escapeHtml(base.name)}</a>
-      <p class="meta">${sources} source${sources === 1 ? "" : "s"} · ${ready} ready · Updated ${escapeHtml(formatUpdatedAt(base.updatedAt))}</p>
+      <p class="knowledge-card__meta">
+        <span>${sources} source${sources === 1 ? "" : "s"} · ${ready} ready</span>
+        <time datetime="${escapeHtml(base.updatedAt ?? "")}">Updated ${escapeHtml(formatUpdatedAt(base.updatedAt))}</time>
+      </p>
     `;
     listEl.appendChild(li);
   }

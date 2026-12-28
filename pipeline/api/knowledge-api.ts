@@ -11,10 +11,10 @@ import { extractPdfText, validateClientPdfPages } from "./knowledge-pdf.js";
 import {
   chunkText,
   contentTokens,
-  ftsMatchQuery,
   mergeKnowledgeAndPublicFacts,
   pdfTopicTitle,
   retrieveKnowledgeFacts,
+  selectKnowledgeCandidates,
   type KnowledgeChunkRow,
 } from "./knowledge-retrieve.js";
 import { resolveHostViaDoh } from "./knowledge-ssrf.js";
@@ -310,90 +310,6 @@ async function storePageChunks(
   }
 }
 
-async function loadCandidateChunks(
-  env: ApiEnv,
-  userId: string,
-  owned: string[],
-  query: string,
-): Promise<KnowledgeChunkRow[]> {
-  const placeholders = owned.map(() => "?").join(", ");
-  const counted = await env.DB.prepare(
-    `SELECT COUNT(*) AS n
-     FROM knowledge_chunks c
-     JOIN knowledge_sources s ON s.id = c.source_id
-     WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
-       AND c.generation = s.content_generation`,
-  )
-    .bind(userId, ...owned)
-    .first<{ n: number }>();
-  const total = Number(counted?.n ?? 0);
-  // A large site still fits in one account scan. FTS top-N can drop the page that answers a paraphrase.
-  if (total > 0 && total <= 8000) {
-    const collected: KnowledgeChunkRow[] = [];
-    let offset = 0;
-    while (offset < total) {
-      const { results } = await env.DB.prepare(
-        `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
-                s.kind AS source_kind, s.title AS source_title, s.filename
-         FROM knowledge_chunks c
-         JOIN knowledge_sources s ON s.id = c.source_id
-         WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
-           AND c.generation = s.content_generation
-         LIMIT 400 OFFSET ?`,
-      )
-        .bind(userId, ...owned, offset)
-        .all<KnowledgeChunkRow>();
-      const batch = results ?? [];
-      collected.push(...batch);
-      if (batch.length < 400) break;
-      offset += 400;
-    }
-    return collected;
-  }
-  const match = ftsMatchQuery(query);
-  if (match) {
-    try {
-      const { results } = await env.DB.prepare(
-        `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
-                s.kind AS source_kind, s.title AS source_title, s.filename
-         FROM knowledge_chunks_fts f
-         JOIN knowledge_chunks c ON c.id = f.chunk_id
-         JOIN knowledge_sources s ON s.id = c.source_id
-         WHERE knowledge_chunks_fts MATCH ?
-           AND c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
-           AND c.generation = s.content_generation
-         ORDER BY rank
-         LIMIT 240`,
-      )
-        .bind(match, userId, ...owned)
-        .all<KnowledgeChunkRow>();
-      if (results?.length) return results;
-    } catch {
-      /* fall through to a full scan when FTS is unavailable */
-    }
-  }
-  const collected: KnowledgeChunkRow[] = [];
-  let offset = 0;
-  while (offset < 20_000) {
-    const { results } = await env.DB.prepare(
-      `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
-              s.kind AS source_kind, s.title AS source_title, s.filename
-       FROM knowledge_chunks c
-       JOIN knowledge_sources s ON s.id = c.source_id
-       WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
-         AND c.generation = s.content_generation
-       LIMIT 200 OFFSET ?`,
-    )
-      .bind(userId, ...owned, offset)
-      .all<KnowledgeChunkRow>();
-    const batch = results ?? [];
-    collected.push(...batch);
-    if (batch.length < 200) break;
-    offset += 200;
-  }
-  return collected;
-}
-
 export async function retrieveUserKnowledge(
   env: ApiEnv,
   userId: string,
@@ -409,8 +325,39 @@ export async function retrieveUserKnowledge(
     if (base) owned.push(base.id);
   }
   if (!owned.length) return [];
-  const chunks = await loadCandidateChunks(env, userId, owned, query);
-  return retrieveKnowledgeFacts(query, chunks, undefined, focus);
+  const placeholders = owned.map(() => "?").join(", ");
+  const counted = await env.DB.prepare(
+    `SELECT COUNT(*) AS n
+     FROM knowledge_chunks c
+     JOIN knowledge_sources s ON s.id = c.source_id
+     WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+       AND c.generation = s.content_generation`,
+  )
+    .bind(userId, ...owned)
+    .first<{ n: number }>();
+  const total = Number(counted?.n ?? 0);
+  if (!total) return [];
+  const readBatch = async (offset: number, limit: number) => {
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
+              s.kind AS source_kind, s.title AS source_title, s.filename
+       FROM knowledge_chunks c
+       JOIN knowledge_sources s ON s.id = c.source_id
+       WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+         AND c.generation = s.content_generation
+       LIMIT ? OFFSET ?`,
+    )
+      .bind(userId, ...owned, limit, offset)
+      .all<KnowledgeChunkRow>();
+    return results ?? [];
+  };
+  // Small corpora stay in one read. Larger ones are scored in batches so the Worker does not hold every chunk.
+  if (total <= 80) {
+    const chunks = await readBatch(0, 80);
+    return retrieveKnowledgeFacts(query, chunks, undefined, focus);
+  }
+  const selected = await selectKnowledgeCandidates(query, focus, readBatch, Math.min(total, 20_000));
+  return retrieveKnowledgeFacts(query, selected.chunks, undefined, focus, selected);
 }
 
 export async function researchWithKnowledge(

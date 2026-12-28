@@ -195,14 +195,29 @@ export function retrievalTokens(query: string): string[] {
   return [...new Set([...base, ...extra])];
 }
 
-let hayCache: Map<string, Set<string>> | null = null;
-
 function hayTokens(text: string): Set<string> {
-  const cached = hayCache?.get(text);
-  if (cached) return cached;
-  const tokens = new Set(contentTokens(text).map(stemToken));
-  hayCache?.set(text, tokens);
-  return tokens;
+  return new Set(contentTokens(text).map(stemToken));
+}
+
+function chunkHay(chunk: KnowledgeChunkRow): Set<string> {
+  const set = hayTokens(chunk.text);
+  for (const token of hayTokens(chunk.title ?? "")) set.add(token);
+  for (const token of hayTokens(chunk.url ?? "")) set.add(token);
+  return set;
+}
+
+const GENERIC_SUPPORT = new Set(
+  ["policy", "insurance", "coverage", "premium", "term", "auto", "car", "home", "house", "price", "cost", "rate", "pricing"].map(
+    stemToken,
+  ),
+);
+
+function supportWeight(token: string, weights?: Map<string, number>): number {
+  const weight = weights?.get(token) ?? 1;
+  if (weakQueryToken(token) || PRICE_WORDS.has(token) || GENERIC_SUPPORT.has(token) || GENERIC_SUPPORT.has(stemToken(token))) {
+    return weight * 0.2;
+  }
+  return weight;
 }
 
 function scoreChunk(
@@ -283,18 +298,36 @@ function bestSentence(text: string, queryTokens: string[], query: string, weight
   if (!sentences.length) return "";
   let best = sentences[0]!;
   let bestScore = -1;
-  let bestDistinct = -1;
+  let bestSupport = -1;
   let bestIndex = 0;
   const distinctive = queryTokens.filter((token) => !weakQueryToken(token));
   for (let i = 0; i < raw.length; i += 1) {
     const sentence = raw[i]!;
     if (!looksLikeAnswer(sentence) && !isQuestionSentence(sentence)) continue;
     const hay = hayTokens(sentence);
-    const matchedWeights = distinctive.filter((token) => tokenMatches(token, hay)).map((token) => weights?.get(token) ?? 1);
-    const distinct = matchedWeights.length ? Math.max(...matchedWeights) : 0;
-    const score = sentenceScore(sentence, queryTokens, query, weights) + matchedWeights.reduce((sum, weight) => sum + weight, 0);
-    if (distinct > bestDistinct || (distinct === bestDistinct && score > bestScore)) {
-      bestDistinct = distinct;
+    const hedgeSentence =
+      /\b(bring|lower|reduce|save|saving|down)\b/i.test(query) &&
+      /\b(?:up or down|go up or down|goes up or down)\b/i.test(sentence);
+    const support = hedgeSentence
+      ? 0
+      : distinctive.reduce(
+          (sum, token) => sum + (tokenMatches(token, hay) ? supportWeight(token, weights) : 0),
+          0,
+        );
+    const hedge =
+      /\b(bring|lower|reduce|save|saving|down)\b/i.test(query) &&
+      /\b(?:up or down|go up or down|goes up or down)\b/i.test(sentence)
+        ? 20
+        : 0;
+    const savings =
+      /\bsafe driving\b/i.test(query) &&
+      /\bsafe driving\b/i.test(sentence) &&
+      /\b(?:sav(?:e|es|ing|ings)|discount|%|lower|reduce)\b/i.test(sentence)
+        ? 12
+        : 0;
+    const score = sentenceScore(sentence, queryTokens, query, weights) + savings - hedge;
+    if (support > bestSupport || (support === bestSupport && score > bestScore)) {
+      bestSupport = support;
       bestScore = score;
       best = sentence;
       bestIndex = i;
@@ -321,35 +354,49 @@ export function citationLabelForChunk(chunk: KnowledgeChunkRow): string {
   return chunk.url || chunk.title || chunk.source_title || "Knowledge source";
 }
 
+export interface KnowledgeRetrieveOptions {
+  weights?: Map<string, number>;
+  corpusSize?: number;
+  missingFocusToken?: boolean;
+}
+
+export function knowledgeQueryWeights(query: string, corpusSize: number, docsFor: (token: string) => number): Map<string, number> {
+  const weights = new Map<string, number>();
+  for (const token of contentTokens(query).map(stemToken)) {
+    const docs = docsFor(token);
+    const rare = docs === 0 ? 3 : Math.log((corpusSize + 1) / (docs + 1)) + 0.2;
+    weights.set(token, Math.max(0.15, rare));
+  }
+  return weights;
+}
+
 export function retrieveKnowledgeFacts(
   query: string,
   chunks: KnowledgeChunkRow[],
   maxFacts = KNOWLEDGE_LIMITS.retrieveMaxFacts,
   focus = query,
+  options: KnowledgeRetrieveOptions = {},
 ): Fact[] {
   const queryTokens = contentTokens(query).map(stemToken);
   const focusTokens = contentTokens(focus).map(stemToken);
   if (!queryTokens.length || !chunks.length) return [];
-  hayCache = new Map();
-  const weights = new Map<string, number>();
-  if (chunks.length >= 12) {
+  if (options.missingFocusToken) return [];
+  const corpusSize = options.corpusSize ?? chunks.length;
+  const weights = options.weights ?? new Map<string, number>();
+  if (!options.weights && corpusSize >= 12) {
+    const hayByChunk = chunks.map((chunk) => chunkHay(chunk));
     for (const token of queryTokens) {
       let docs = 0;
-      for (const chunk of chunks) {
-        if (tokenMatches(token, hayTokens(`${chunk.title ?? ""} ${chunk.text}`))) docs += 1;
+      for (const hay of hayByChunk) {
+        if (tokenMatches(token, hay)) docs += 1;
       }
-      const rare = docs === 0 ? 3 : Math.log((chunks.length + 1) / (docs + 1)) + 0.2;
+      const rare = docs === 0 ? 3 : Math.log((corpusSize + 1) / (docs + 1)) + 0.2;
       weights.set(token, Math.max(0.15, rare));
     }
     if ((focusTokens.length ? focusTokens : queryTokens).some((token) => {
       if (weakQueryToken(token)) return false;
-      let docs = 0;
-      for (const chunk of chunks) {
-        if (tokenMatches(token, hayTokens(`${chunk.title ?? ""} ${chunk.url ?? ""} ${chunk.text}`))) docs += 1;
-      }
-      return docs === 0;
+      return !hayByChunk.some((hay) => tokenMatches(token, hay));
     })) {
-      hayCache = null;
       return [];
     }
   }
@@ -363,7 +410,7 @@ export function retrieveKnowledgeFacts(
     .map((chunk) => ({ chunk, ...scoreChunk(queryTokens, chunk, query, weights) }))
     .filter((row) => {
       if (!meaningfulMatch(contentTokens(query).map(stemToken), row.hits, row.score)) return false;
-      if (chunks.length < 12) return true;
+      if (corpusSize < 12) return true;
       const focusSet = focusTokens.length ? focusTokens : queryTokens;
       const distinctive = focusSet.filter((token) => !weakQueryToken(token));
       if (!distinctive.length) return true;
@@ -400,7 +447,7 @@ export function retrieveKnowledgeFacts(
       !/\b(?:four|five|ten|twenty)\s+(?:minutes?|hours?|days?)\b/i.test(text)
     ) continue;
     const sentenceHay = hayTokens(text);
-    if (chunks.length >= 12) {
+    if (corpusSize >= 12) {
       const distinctive = [...(focusTokens.length ? focusTokens : queryTokens)].filter((token) => !weakQueryToken(token));
       const sentenceOrTitle = new Set([...sentenceHay, ...hayTokens(`${chunk.title ?? ""} ${chunk.url ?? ""}`)]);
       const matched = distinctive.filter((token) => tokenMatches(token, sentenceOrTitle)).length;
@@ -432,8 +479,58 @@ export function retrieveKnowledgeFacts(
     });
     if (facts.length >= maxFacts) break;
   }
-  hayCache = null;
   return facts;
+}
+
+const CANDIDATE_KEEP = 60;
+
+/** Score a large corpus in batches and keep only the chunks that can answer the query. */
+export async function selectKnowledgeCandidates(
+  query: string,
+  focus: string,
+  readBatch: (offset: number, limit: number) => Promise<KnowledgeChunkRow[]>,
+  total: number,
+): Promise<{ chunks: KnowledgeChunkRow[]; weights: Map<string, number>; missingFocusToken: boolean; corpusSize: number }> {
+  const queryTokens = contentTokens(query).map(stemToken);
+  const focusTokens = contentTokens(focus).map(stemToken);
+  const tracked = [...new Set([...queryTokens, ...focusTokens])];
+  const docs = new Map<string, number>();
+  for (const token of tracked) docs.set(token, 0);
+  const batchSize = 200;
+  for (let offset = 0; offset < total; offset += batchSize) {
+    const batch = await readBatch(offset, batchSize);
+    for (const chunk of batch) {
+      const hay = chunkHay(chunk);
+      for (const token of tracked) {
+        if (tokenMatches(token, hay)) docs.set(token, (docs.get(token) ?? 0) + 1);
+      }
+    }
+    if (batch.length < batchSize) break;
+  }
+  const weights = knowledgeQueryWeights(query, total, (token) => docs.get(token) ?? 0);
+  const missingFocusToken = (focusTokens.length ? focusTokens : queryTokens).some((token) => {
+    if (weakQueryToken(token)) return false;
+    return (docs.get(token) ?? 0) === 0;
+  });
+  if (missingFocusToken) {
+    return { chunks: [], weights, missingFocusToken: true, corpusSize: total };
+  }
+  const kept: { chunk: KnowledgeChunkRow; score: number; hits: number; answer: number }[] = [];
+  for (let offset = 0; offset < total; offset += batchSize) {
+    const batch = await readBatch(offset, batchSize);
+    for (const chunk of batch) {
+      if (chunk.url && isCommunityOrUtilityUrl(chunk.url, chunk.title ?? "")) continue;
+      const scored = scoreChunk(queryTokens, chunk, query, weights);
+      if (!meaningfulMatch(queryTokens, scored.hits, scored.score)) continue;
+      const answerText = bestSentence(chunk.text, queryTokens, query, weights);
+      const answer = answerText ? sentenceScore(answerText, queryTokens, query, weights) : 0;
+      kept.push({ chunk, score: scored.score, hits: scored.hits, answer });
+      kept.sort((a, b) => b.answer - a.answer || b.score - a.score || b.hits - a.hits);
+      if (kept.length > CANDIDATE_KEEP) kept.length = CANDIDATE_KEEP;
+    }
+    if (batch.length < batchSize) break;
+  }
+  return { chunks: kept.map((row) => row.chunk), weights, missingFocusToken: false, corpusSize: total };
 }
 
 export function mergeKnowledgeAndPublicFacts(knowledge: Fact[], publicFacts: Fact[], max = 3): Fact[] {

@@ -223,12 +223,24 @@ export async function fetchPublicUrl(
   return { error: "The site redirected too many times." };
 }
 
+function withSeedHost(state: CrawlState, url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (sameSiteHost(parsed.hostname, state.host) && parsed.hostname !== state.host) {
+      parsed.hostname = state.host;
+    }
+    return normalizeCrawlUrl(parsed.href) ?? url;
+  } catch {
+    return url;
+  }
+}
+
 function enqueue(
   state: CrawlState,
   raw: string,
   depth: number,
 ): void {
-  const normalized = normalizeCrawlUrl(raw);
+  const normalized = withSeedHost(state, normalizeCrawlUrl(raw) ?? "");
   if (!normalized) return;
   noteDiscovered(state, normalized);
   const trap = crawlTrap(normalized);
@@ -382,11 +394,44 @@ async function pageText(
     title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
   }
   if (!state.seenText) state.seenText = [];
-  const fingerprint = knowledgeTextFingerprint(text);
-  const duplicate = Boolean(fingerprint && state.seenText.includes(fingerprint) && pageUrl !== state.seedUrl);
-  const genericShared = shared && pageUrl !== state.seedUrl;
-  if ((duplicate || genericShared) && pageUrl !== state.seedUrl) {
-    return { title, text, partial: true, links: [...htmlLinks, ...extraLinks], duplicate: true };
+  let fingerprint = knowledgeTextFingerprint(text);
+  let duplicate = Boolean(fingerprint && state.seenText.includes(fingerprint) && pageUrl !== state.seedUrl);
+  let genericShared = shared && pageUrl !== state.seedUrl;
+  // A repeated shell can hide page copy. Retry the client extract and the public extract before giving up.
+  if ((duplicate || genericShared || (partial && text.length < 280)) && pageUrl !== state.seedUrl) {
+    if (duplicate || genericShared || text.length < 40 || looksClientRendered(html, text)) {
+      const fallback = await extractClientRenderedPage(html, pageUrl, deps);
+      const fallbackPrint = knowledgeTextFingerprint(fallback.text);
+      if (
+        fallback.text.length >= 80 &&
+        fallbackPrint &&
+        !state.seenText.includes(fallbackPrint) &&
+        fallback.text.length > text.length
+      ) {
+        text = fallback.text;
+        partial = fallback.partial;
+        shared = Boolean(fallback.shared);
+        fingerprint = fallbackPrint;
+        duplicate = false;
+        genericShared = false;
+        title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
+      }
+    }
+    if (duplicate || genericShared || (partial && text.length < 280)) {
+      const extracted = await extractPublicPageText(pageUrl, deps);
+      const nextPrint = knowledgeTextFingerprint(extracted);
+      if (extracted.length >= 80 && nextPrint && !state.seenText.includes(nextPrint)) {
+        text = extracted;
+        partial = false;
+        duplicate = false;
+        genericShared = false;
+        title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
+      } else if (duplicate || genericShared) {
+        return { title, text, partial: true, links: [...htmlLinks, ...extraLinks], duplicate: true };
+      } else {
+        partial = true;
+      }
+    }
   }
   if (partial && text.length < 280) partial = true;
   if (/^.{0,120}may refer to\b/i.test(text) || /\(disambiguation\)/i.test(title)) {
@@ -461,7 +506,7 @@ export async function runCrawlBatch(
       remember(state.failed, next.url, fetched.error);
       continue;
     }
-    const finalUrl = normalizeCrawlUrl(fetched.url) ?? next.url;
+    const finalUrl = withSeedHost(state, normalizeCrawlUrl(fetched.url) ?? next.url);
     let finalHost = "";
     try {
       finalHost = new URL(finalUrl).hostname;
@@ -492,7 +537,7 @@ export async function runCrawlBatch(
     const html = new TextDecoder("utf-8", { fatal: false }).decode(htmlBytes);
     const extracted = await pageText(html, finalUrl, deps, state);
     if (extracted.duplicate) {
-      remember(state.failed, next.url, "This page repeated the same site-wide text.");
+      remember(state.skipped, next.url, "Skipped a page that repeated the same site-wide text.");
     } else if (extracted.text.length < 40) {
       remember(state.skipped, next.url, "No readable text was found.");
     } else if (isCommunityOrUtilityUrl(finalUrl, extracted.title)) {

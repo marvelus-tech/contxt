@@ -83,10 +83,18 @@ try {
     await page.locator(".knowledge-card__title").waitFor({ timeout: 10000 });
     assert.equal(await page.locator(".knowledge-card__title").innerText(), "Liberty Mutual");
     assert.equal(await page.locator("#create-heading").innerText(), "New knowledge base");
+    assert.equal(/live session/i.test(await page.locator("body").innerText()), false);
+    const formBox = await page.locator("#create-form").boundingBox();
+    const cardBox = await page.locator(".knowledge-card").boundingBox();
+    assert.ok(formBox && cardBox, `${viewport.name} missing card or form`);
+    assert.ok(Math.abs(formBox.width - cardBox.width) <= 2, `${viewport.name} card width ${cardBox.width} form ${formBox.width}`);
+    const dateBox = await page.locator(".knowledge-card__meta time").boundingBox();
+    assert.ok(dateBox && dateBox.height < 28, `${viewport.name} date wrapped`);
 
     await page.goto("http://127.0.0.1:4197/cntxt/app/knowledge.html", { waitUntil: "domcontentloaded" });
     await page.locator("#kb-list .knowledge-card__title").waitFor({ timeout: 10000 });
     assert.equal(await page.locator("h1").innerText(), "Knowledge");
+    assert.equal(/live session/i.test(await page.locator("body").innerText()), false);
     await context.close();
   }
   await browser.close();
