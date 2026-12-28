@@ -4,12 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Presentation</title>
-  <meta name="description" content="Slide-style presentation of cited facts from a CNTXT session.">
+  <meta name="description" content="Present cited topic slides from a saved CNTXT session, with sources, images, and the spoken transcript.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
   <style>
     body.present-shell { min-height: 100vh; }
     .present-main { scroll-snap-type: y mandatory; padding: 0.5rem 0 7.5rem; }
@@ -21,6 +23,11 @@
       max-width: var(--cntxt-content-max);
       margin: 0 auto;
       box-sizing: border-box;
+    }
+    @media (max-width: 820px) {
+      .present-page {
+        padding-bottom: 7.5rem;
+      }
     }
     .present-page h1 {
       font-family: var(--sans);
@@ -69,7 +76,8 @@
         CNTXT
       </a>
       <div class="cntxt-top__end">
-        <a class="cntxt-link" id="back-workspace" href="sessions.html">Back</a>
+        <a class="cntxt-link" id="back-workspace" href="../sessions/">Exit</a>
+        <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript"><span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span><span>Transcript</span></button>
       </div>
     </div>
   </header>
@@ -77,10 +85,10 @@
     <p class="muted present-page">Loading presentation…</p>
   </main>
   <nav class="present-nav" aria-label="Slide navigation">
-    <button type="button" class="icon-btn" id="btn-slide-prev" aria-label="Previous insight" title="Previous insight">
+    <button type="button" class="icon-btn" id="btn-slide-prev" aria-label="Previous slide" title="Previous slide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
-    <button type="button" class="icon-btn" id="btn-slide-next" aria-label="Next insight" title="Next insight">
+    <button type="button" class="icon-btn" id="btn-slide-next" aria-label="Next slide" title="Next slide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
     </button>
   </nav>

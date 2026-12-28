@@ -8,6 +8,7 @@ import {
   titleMatchesEntityPhrase,
 } from "./article-match.js";
 import {
+  extractEntityPhrases,
   grammaticalSubjectPhrase,
   subjectLookupPhrases,
 } from "./entities.js";
@@ -617,12 +618,14 @@ async function resolveSubjectPage(
     [...direct.values()].map((page) => [page.title.toLowerCase(), page]),
   ).values()];
 
+  const specificEarly = specificNumberedEntity(claimText);
   if (
     subjectPage &&
     !subjectPage.disambiguation &&
+    !(specificEarly && pageMissesSpecificEntity(subjectPage, specificEarly)) &&
     canonicalSenseIsStrong(subjectPage, claimText, subject || subjectPage.title)
   ) {
-    return { page: subjectPage, subject: subject || subjectPage.title };
+    return { page: subjectPage, subject: specificEarly || subject || subjectPage.title };
   }
 
   const prefixSeed = subject || phrases[0] || "";
@@ -688,8 +691,59 @@ async function resolveSubjectPage(
   if (!picked && subjectPage && !subjectPage.disambiguation) {
     picked = subjectPage;
   }
+  const specific = specificNumberedEntity(claimText);
+  if (specific && (!picked || pageMissesSpecificEntity(picked, specific))) {
+    const specificPages = await fetchPagesByTitles([specific], fetchImpl, true);
+    const specificPage = [...specificPages.values()].find(
+      (page) => !page.missing && !page.disambiguation,
+    );
+    if (specificPage) picked = specificPage;
+    else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
+  }
   if (!picked) return null;
-  return { page: picked, subject: subject || picked.title };
+  const spoken = specific || subject || prefixSeed;
+  if (spoken && !pageMatchesSpokenTopic(picked, spoken)) return null;
+  return { page: picked, subject: spoken || picked.title };
+}
+
+function pageMatchesSpokenTopic(page: WikiPage, spoken: string): boolean {
+  if (!spoken.trim()) return true;
+  if (titleCarriesSubject(page.title, spoken)) return true;
+  const opening = `${page.title} ${page.extract.slice(0, 320)}`;
+  if (phraseInHaystack(spoken, opening)) return true;
+  const tokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  if (tokens.length === 0) return false;
+  const hay = normalizeMatchHaystack(opening);
+  const hits = tokens.filter((token) => hay.includes(token)).length;
+  return hits >= Math.ceil(tokens.length / 2);
+}
+
+function citationMatchesPage(text: string, pageTitle: string, spoken: string, claimText: string): boolean {
+  const hay = normalizeMatchHaystack(text);
+  const titleTokens = subjectTokens(pageTitle).filter((token) => token.length > 3);
+  const spokenTokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  const claimTokens = subjectTokens(claimText).filter((token) => token.length > 3);
+  const namesPage = titleTokens.some((token) => hay.includes(token));
+  const namesSpoken = spokenTokens.some((token) => hay.includes(token));
+  const sharesClaim = claimTokens.some((token) => hay.includes(token));
+  // The page gate already checked the article. Reject only a pronoun sentence
+  // that names neither the article nor the spoken claim.
+  if (/^(?:he|she|they|it|this|that)\b/i.test(text.trim()) && !namesPage && !namesSpoken && !sharesClaim) return false;
+  return true;
+}
+
+function specificNumberedEntity(claimText: string): string | undefined {
+  return extractEntityPhrases(claimText).find(
+    (phrase) => /\b\d{1,3}\b/.test(phrase) && !/\b(?:1\d{3}|20\d{2})\b/.test(phrase),
+  );
+}
+
+function pageMissesSpecificEntity(page: WikiPage, specific: string): boolean {
+  const title = page.title.toLowerCase();
+  const want = specific.toLowerCase();
+  if (title.includes(want)) return false;
+  const head = want.replace(/\s+\d+\s*$/, "").trim();
+  return Boolean(head) && (title === head || title.startsWith(`${head} `));
 }
 
 /** Resolve spoken subject to a single Wikipedia article title (redirects + disambiguation). */
@@ -909,6 +963,7 @@ export async function citeWikipediaClaim(
     fetchImpl,
   );
   if (!text || !isMeaningfulFactText(text, resolved.page.title)) return null;
+  if (!citationMatchesPage(text, resolved.page.title, resolved.subject, claimText)) return null;
   return {
     text,
     sourceUrl: wikipediaUrlForTitle(resolved.page.title),

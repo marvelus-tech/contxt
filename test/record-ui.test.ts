@@ -19,12 +19,13 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-button/);
   assert.match(html, /speech-teaser/);
   assert.match(html, /id="btn-timeline"/);
-  assert.match(html, /Moments in this session/);
+  assert.match(html, /Topics in this session/);
   assert.match(html, /record-dock--instrument/);
   assert.match(html, /id="record-spectrum"/);
   assert.match(html, /record-spectrum__cols/);
   assert.match(html, /record-dock__bar/);
   assert.match(html, /record-rail/);
+  assert.match(html, /id="btn-transcript"/);
   assert.match(html, /id="record-timer"/);
   assert.match(html, /id="btn-record-stop"/);
   assert.match(html, /id="btn-record-pause"/);
@@ -86,11 +87,13 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordCss, /\.record-layout\.is-post-session/);
   assert.match(recordJs, /is-post-session/);
   assert.match(recordHtml, /record-coach/);
-  assert.match(recordHtml, /app\/sessions\.html/);
+  assert.match(recordHtml, /href="\.\.\/">Sessions/);
+  assert.doesNotMatch(recordHtml, /app\/sessions\.html/);
 
   const workspace = await readRecord("web/live/insight-workspace.js");
   assert.match(workspace, /applySnapshot/);
-  assert.match(workspace, /present-link/);
+  assert.doesNotMatch(workspace, /Present this topic/);
+  assert.doesNotMatch(workspace, /deck\.html/);
   assert.match(workspace, /formatSpeaker/);
   assert.match(workspace, /return "You"/);
   assert.match(workspace, /looksLikeTokenTitle/);
@@ -100,10 +103,19 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(workspace, /insight-deck/);
   assert.match(workspace, /btnBrowse\.hidden = live/);
   assert.match(workspace, /patchPagePresentation/);
-  assert.match(workspace, /topic-slide__frame--present/);
+  assert.match(workspace, /slide-layouts\.js/);
+  const layouts = await readRecord("web/live/slide-layouts.js");
+  assert.match(layouts, /chooseSlideLayout/);
+  assert.match(layouts, /image-split/);
+  assert.match(layouts, /gallery/);
+  assert.match(layouts, /topic-slide__frame--present/);
+  const transcriptPanel = await readRecord("web/live/transcript-panel.js");
+  assert.match(transcriptPanel, /Escape/);
+  assert.match(recordJs, /mountTranscriptPanel/);
 
   assert.match(recordHtml, /data-presentation="v1"/);
-  assert.match(recordCss, /\.topic-slide__hero-stat/);
+  const layoutCss = await readRecord("web/live/slide-layouts.css");
+  assert.match(layoutCss, /\.topic-slide__hero-stat/);
   assert.match(recordJs, /topic-presentation\.js/);
   assert.match(recordJs, /schedulePresentationEnrichment/);
   assert.match(recordJs, /btn-record-stop/);

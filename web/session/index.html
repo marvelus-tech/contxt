@@ -3,21 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CNTXT | 1992 debate session</title>
-  <meta name="description" content="Browse cited topic pages from the 1992 presidential debate opening segment. Public-domain demo session.">
+  <title>CNTXT | 1992 demo session</title>
+  <meta name="description" content="Browse cited topic slides from the public 1992 demo session, with sources and a transcript.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/1992-debate/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/1992-debate/">
-  <meta property="og:title" content="CNTXT | 1992 debate session">
-  <meta property="og:description" content="Cited topics from the 1992 debate, browsable like a presentation.">
+  <meta property="og:title" content="CNTXT | 1992 demo session">
+  <meta property="og:description" content="Cited topic slides from the public 1992 demo session.">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
 </head>
-<body class="cntxt-shell">
-  <a class="skip" href="#insight-stage">Skip to insights</a>
+<body class="cntxt-shell saved-layout">
+  <a class="skip" href="#insight-stage">Skip to slides</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../../">
@@ -27,7 +29,6 @@
       <nav class="cntxt-top__desktop" aria-label="Session">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
-          <li><a class="cntxt-link" href="../../app/sessions.html">My sessions</a></li>
           <li><a class="cntxt-link" href="./" aria-current="page">Demo</a></li>
           <li><a class="cntxt-link" href="../help/faq.html">Questions</a></li>
         </ul>
@@ -44,7 +45,6 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="../">Sessions</a>
-        <a href="../../app/sessions.html">My sessions</a>
         <a href="./" aria-current="page">Demo</a>
         <a href="../help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="../record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
@@ -55,7 +55,6 @@
   <main class="cntxt-main session-layout saved-layout">
     <div class="session-head page-head">
       <p class="page-kicker">
-        <a class="back-link" href="../">Sessions</a>
         <span class="meta-chip">Public demo</span>
       </p>
       <h1 id="session-title" class="page-title">Loading session…</h1>
@@ -68,8 +67,8 @@
         <p>Your browser does not support Opus audio.</p>
       </audio>
       <div class="player" id="player">
-        <button type="button" class="player__play" id="btn-play" aria-label="Play debate audio">Play</button>
-        <label class="sr-only" for="player-seek">Seek debate audio</label>
+        <button type="button" class="player__play" id="btn-play" aria-label="Play demo audio">Play</button>
+        <label class="sr-only" for="player-seek">Seek demo audio</label>
         <input class="player__seek" id="player-seek" type="range" min="0" max="1000" value="0" step="1">
         <p class="player__time" id="player-time">0:00 / 0:00</p>
       </div>
@@ -87,39 +86,43 @@
     <div class="workspace" id="workspace" hidden>
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head">
-          <h2 id="insight-heading" class="sr-only">Current insight</h2>
-          <nav class="carousel-nav" aria-label="Browse moments">
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+          <h2 id="insight-heading" class="sr-only">Current slide</h2>
+          <nav class="carousel-nav" aria-label="Browse slides">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous slide" title="Previous slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next insight" title="Next insight">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next slide" title="Next slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </nav>
           <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
-            Browse moments
+            Topics
           </button>
-          <a class="btn-primary" href="deck.html">Present</a>
+          <a class="btn-primary btn-slideshow" href="deck.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5v11l9-5.5-9-5.5z"/></svg><span>Play slideshow</span></a>
+          <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
+            <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Transcript</span>
+          </button>
         </div>
-        <article id="topic-detail" class="insight-hero" tabindex="-1">
+        <article id="topic-detail" class="insight-hero insight-deck" data-presentation="v1" tabindex="-1">
           <p class="muted">Loading…</p>
         </article>
       </section>
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
-          <h2 id="moments-heading">Moments</h2>
+          <h2 id="moments-heading">Topics</h2>
           <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
-          <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search insights or speakers" autocomplete="off">
+          <label class="sr-only" for="topic-search">Search topics</label>
+          <input id="topic-search" type="search" placeholder="Search topics" autocomplete="off">
 
           <details class="refine">
-            <summary>Filter timeline</summary>
-            <div class="refine__body filters" role="group" aria-label="Timeline filters">
+            <summary>Filter topics</summary>
+            <div class="refine__body filters" role="group" aria-label="Topic filters">
               <button type="button" class="chip is-on" data-filter="all">All</button>
               <button type="button" class="chip" data-filter="page-updated">Updated</button>
               <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
@@ -150,7 +153,7 @@
       </div>
       <div class="cntxt-foot__legal">
         <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="../../app/privacy.html">Privacy</a> · <a href="../../app/terms.html">Terms</a></p>
-        <p class="cntxt-foot__note" id="foot-note">Demo uses a public-domain 1992 debate clip.</p>
+        <p class="cntxt-foot__note" id="foot-note">Demo uses a public recording.</p>
       </div>
     </div>
   </footer>

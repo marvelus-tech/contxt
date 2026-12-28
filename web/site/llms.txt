@@ -1,13 +1,13 @@
 # CNTXT (live site)
 
-CNTXT is a general-purpose spoken-context companion for meetings, conversations, and debates. It is not debate technology and it does not rank speakers or declare outcomes. It transcribes speech, groups spoken claims into topics, and surfaces cited facts with source URLs while you talk or replay audio.
+CNTXT is a general-purpose spoken-context companion for meetings, conversations, and any spoken setting. It does not rank speakers or declare outcomes. It transcribes speech, groups spoken claims into topics, and surfaces cited facts with source URLs while you talk or replay audio.
 
 Canonical site: https://marvelus-tech.github.io/cntxt/
 
 ## What it does
 
 - Live Record: microphone audio through a short-lived transcription grant, same claim and research pipeline as offline replay.
-- Topic pages: each insight combines the spoken claim, speaker context, and cited facts that pass URL validation.
+- Topic slides: each slide combines the spoken claim, speaker context, and cited facts that pass URL validation.
 - Account sessions: private saves via the Cloudflare Worker API (sign in at app/).
 - Public hub: human-reviewed static sessions under sessions/ with a sessions.json manifest.
 
@@ -23,7 +23,8 @@ Checkable statistic and factual claims can trigger research. Cited facts must in
 - /cntxt/sessions/<slug>/ published session players (see sessions.json)
 - /cntxt/sessions/1992-debate/ sample preloaded session
 - /cntxt/app/ sign in
-- /cntxt/app/sessions.html private session list (auth required)
+- /cntxt/sessions/ private session list (auth required). /cntxt/app/sessions.html redirects here.
+- /cntxt/app/knowledge.html private knowledge bases (auth required)
 - /cntxt/sessions/help/faq.html help
 - /cntxt/llms.txt this file
 
@@ -37,6 +38,10 @@ Tools (also callable through window.__cntxtAgent.invokeTool):
 - cntxt_list_public_sessions: read sessions/sessions.json
 - cntxt_inspect_session: input { slug } returns topics, claims, cited facts for a public session
 - cntxt_resolve_route: input { key } returns URL for keys such as landing, sessions_hub, record_live, demo_1992, app_sign_in, site_llms
+- cntxt_list_knowledge_bases: signed-in list of private knowledge bases
+- cntxt_create_knowledge_base: input { name }
+- cntxt_import_website: input { knowledgeBaseId, url } crawls the same site and returns included links
+- cntxt_retrieve_knowledge: input { text, knowledgeBaseIds } returns cited private passages
 
 JavaScript fallback:
 

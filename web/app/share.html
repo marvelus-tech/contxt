@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Shared session</title>
-  <meta name="description" content="Read-only view of a shared CNTXT session with cited topic pages.">
+  <meta name="description" content="View a shared CNTXT session with cited topic slides, sources, and the spoken transcript from the conversation.">
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/share.html">
   <meta name="theme-color" content="#f6f4ef">
@@ -14,9 +14,11 @@
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="record.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
 </head>
-<body class="cntxt-shell record-shell">
-  <a class="skip" href="#insight-stage">Skip to insights</a>
+<body class="cntxt-shell record-shell saved-layout">
+  <a class="skip" href="#insight-stage">Skip to slides</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">
@@ -26,7 +28,6 @@
       <nav class="cntxt-top__desktop" aria-label="Shared session">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
           <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
         </ul>
@@ -42,7 +43,6 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="../sessions/">Sessions</a>
-        <a href="sessions.html">My sessions</a>
         <a href="../sessions/1992-debate/">Demo</a>
         <a href="../sessions/help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
@@ -53,10 +53,10 @@
   <main class="cntxt-main session-layout record-layout saved-layout">
     <div class="session-head session-head--slim page-head">
       <p class="page-kicker">
-        <span class="meta-chip meta-chip--lock">Shared link, read only</span>
+        <span class="meta-chip">Shared session</span>
       </p>
       <h1 id="session-title" class="page-title">Shared session</h1>
-      <p class="session-meta" id="session-meta">Read only, shared link</p>
+      <p class="session-meta" id="session-meta"></p>
     </div>
 
     <div id="load-status" class="status-banner cntxt-wrap" role="status">Loading…</div>
@@ -65,29 +65,33 @@
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head insight-stage__head--live">
           <h2 id="insight-heading" class="sr-only">Topic slides</h2>
-          <nav class="carousel-nav" aria-label="Browse moments">
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+          <nav class="carousel-nav" aria-label="Browse slides">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous slide" title="Previous slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next insight" title="Next insight">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next slide" title="Next slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </nav>
-          <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">Browse moments</button>
-          <a class="btn-primary" id="btn-present" href="#" hidden>Present</a>
+          <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">Topics</button>
+          <a class="btn-primary btn-slideshow" id="btn-present" href="#" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5v11l9-5.5-9-5.5z"/></svg><span>Play slideshow</span></a>
+          <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
+            <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Transcript</span>
+          </button>
         </div>
         <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite"></article>
       </section>
 
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
-          <h2 id="moments-heading">Moments</h2>
+          <h2 id="moments-heading">Topics</h2>
           <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
-        <label class="sr-only" for="topic-search">Search moments</label>
-        <input id="topic-search" type="search" placeholder="Search moments" autocomplete="off">
+        <label class="sr-only" for="topic-search">Search topics</label>
+        <input id="topic-search" type="search" placeholder="Search topics" autocomplete="off">
         <ol id="feed" class="feed"></ol>
       </aside>
     </div>
@@ -106,7 +110,7 @@
       </div>
       <div class="cntxt-foot__legal">
         <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
-        <p class="cntxt-foot__note">Read-only share link.</p>
+        
       </div>
     </div>
   </footer>
@@ -117,7 +121,7 @@
     await mountAccountChip({
       apiConfigPath: "./api-config.json",
       signInPath: "index.html",
-      sessionsHref: "sessions.html",
+      sessionsHref: "../sessions/",
     });
   </script>
 </body>

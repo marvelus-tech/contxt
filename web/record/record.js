@@ -1,6 +1,6 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
-import { createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
+import { apiFetch, createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
@@ -12,7 +12,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
-  sessionsHref: "../../app/sessions.html",
+  sessionsHref: "../../sessions/",
 });
 const recordApiConfig = await loadApiConfig();
 import { repairCitationFactsInPages } from "./fact-repair.js";
@@ -23,6 +23,7 @@ import {
   enqueuePageEnrichment,
   extractDatapointsForPage,
 } from "./topic-presentation.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 const partialEl = document.getElementById("partial");
 const heardNow = document.getElementById("heard-now");
@@ -122,25 +123,22 @@ btnDismissCoach?.addEventListener("click", dismissRecordCoach);
 initRecordCoach();
 
 const recordRail = document.getElementById("record-rail");
-const btnRailTranscript = document.getElementById("btn-rail-transcript");
 const btnTimeline = document.getElementById("btn-timeline");
+const transcriptUi = mountTranscriptPanel({
+  trigger: document.getElementById("btn-transcript"),
+  sourceList: document.getElementById("transcript"),
+  mode: "live",
+});
 
 function syncRecordRail() {
   const moments = btnTimeline?.getAttribute("aria-expanded") === "true";
   recordRail?.classList.toggle("is-moments", moments);
-  btnRailTranscript?.classList.toggle("is-on", !moments);
-  btnRailTranscript?.setAttribute("aria-selected", moments ? "false" : "true");
-  btnTimeline?.classList.toggle("is-on", moments);
-  btnTimeline?.setAttribute("aria-selected", moments ? "true" : "false");
+  document.body.classList.toggle("topics-open", moments);
+  btnTimeline?.classList.toggle("is-on", true);
+  btnTimeline?.setAttribute("aria-selected", "true");
 }
 
-btnRailTranscript?.addEventListener("click", () => {
-  if (btnTimeline?.getAttribute("aria-expanded") === "true") btnTimeline.click();
-  syncRecordRail();
-});
 btnTimeline?.addEventListener("click", () => {
-  // Workspace toggles aria-expanded in its own click listener. A microtask can
-  // run between those listeners, so sync on the next task after both have run.
   window.setTimeout(syncRecordRail, 0);
 });
 document.getElementById("btn-close-moments")?.addEventListener("click", () => {
@@ -161,7 +159,7 @@ function renderSessionOutcome(snapshot) {
   ).length;
   sessionOutcomeStats.replaceChildren();
   const rows = [
-    ["Insights", String(withFacts.length)],
+    ["Cited topics", String(withFacts.length)],
     ["Topics", String(pages.length)],
     ["Wikipedia lookups", String(lookups)],
     ["Skipped claims", String(skipped)],
@@ -421,26 +419,34 @@ function schedulePresentationEnrichment(snapshot) {
   for (const page of snapshot?.pages ?? []) {
     const factCount = page.facts?.length ?? 0;
     if (factCount === 0) continue;
-  const hasPresentation =
+    const hasPresentation =
       page.presentation?.imageStatus === "ready" ||
       page.presentation?.imageStatus === "miss";
     if (hasPresentation && (page.presentation?.datapoints?.length ?? 0) > 0) continue;
+    if (page.presentation?.imageStatus === "retry" && page.presentation?.retryAt > Date.now()) continue;
     if (!page.presentation?.datapoints?.length) {
       workspace.patchPagePresentation(page.id, {
         datapoints: extractDatapointsForPage(page),
-        imageStatus: page.presentation?.heroImageUrl ? "ready" : "loading",
+        imageStatus: page.presentation?.images?.length || page.presentation?.heroImageUrl ? "ready" : "loading",
       });
     } else if (!hasPresentation) {
       workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
     }
     enqueuePageEnrichment(page.id, async (signal) => {
       const presentation = await enrichPagePresentation(page, { signal });
+      if (presentation.imageStatus === "retry") {
+        workspace.patchPagePresentation(page.id, { ...presentation, retryAt: Date.now() + 1500 });
+        window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
+        return;
+      }
       workspace.patchPagePresentation(page.id, presentation);
     }).catch(() => {
       workspace.patchPagePresentation(page.id, {
-        imageStatus: "miss",
+        imageStatus: "retry",
+        retryAt: Date.now() + 1500,
         datapoints: extractDatapointsForPage(page),
       });
+      window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
     });
   }
 }
@@ -486,6 +492,9 @@ function updateMicChrome(phase) {
     recordPhase: postSession ? "stopped" : paused ? "paused" : capturing ? "live" : "idle",
     isLive: live,
   });
+  if (paused) transcriptUi?.setListening("paused");
+  else if (live) transcriptUi?.setListening("listening");
+  else transcriptUi?.setListening("idle");
   updatePauseTransport(phase);
   if (phase === "live") {
     statusEl.dataset.live = "true";
@@ -506,6 +515,7 @@ function syncTranscriptPanel() {
   if (!transcriptEl || !transcriptPanel) return;
   const count = transcriptEl.querySelectorAll("li").length;
   transcriptPanel.classList.toggle("has-lines", count > 0);
+  transcriptUi?.refresh();
 }
 
 const TRANSCRIPT_ORPHAN_RE =
@@ -537,9 +547,111 @@ function snapshotHasSavableContent(snap) {
   return false;
 }
 
+const KNOWLEDGE_ACTIVE_KEY = "cntxt_active_knowledge_bases";
+let activeKnowledgeIds = [];
+let knowledgeUserId = "";
+let knowledgePickerReady = false;
+
+function knowledgeStorageKey() {
+  return knowledgeUserId ? `${KNOWLEDGE_ACTIVE_KEY}:${knowledgeUserId}` : KNOWLEDGE_ACTIVE_KEY;
+}
+
+function readActiveKnowledgeIds() {
+  if (!knowledgePickerReady) return undefined;
+  return activeKnowledgeIds.slice();
+}
+
+function writeActiveKnowledgeIds(ids) {
+  activeKnowledgeIds = ids;
+  try {
+    localStorage.setItem(knowledgeStorageKey(), JSON.stringify(ids));
+  } catch {
+    /* private mode */
+  }
+}
+
+async function persistKnowledgeChoice(apiBase, bases, enabledIds) {
+  const enabled = new Set(enabledIds);
+  const disabledIds = bases.map((base) => base.id).filter((id) => !enabled.has(id));
+  writeActiveKnowledgeIds(enabledIds);
+  try {
+    await apiFetch(apiBase, "/api/knowledge/session", {
+      method: "PUT",
+      body: JSON.stringify({ disabledIds }),
+    });
+  } catch {
+    /* keep the local choice if the account preference cannot be saved */
+  }
+}
+
+async function mountKnowledgePicker() {
+  const list = document.getElementById("record-knowledge-list");
+  const help = document.getElementById("record-knowledge-help");
+  if (!list) return;
+  const apiBase = recordApiConfig.apiBaseUrl?.trim() ?? "";
+  if (!apiBase) {
+    if (help) help.textContent = "Knowledge bases need the account API on this site.";
+    return;
+  }
+  try {
+    const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+    knowledgeUserId = me?.user?.id ? String(me.user.id) : "";
+    const data = await apiFetch(apiBase, "/api/knowledge-bases");
+    const bases = data.knowledgeBases ?? [];
+    let enabled = bases.map((base) => base.id);
+    try {
+      const prefs = await apiFetch(apiBase, "/api/knowledge/session");
+      if (Array.isArray(prefs.knowledgeBaseIds)) enabled = prefs.knowledgeBaseIds.map((id) => String(id));
+    } catch {
+      try {
+        const raw = localStorage.getItem(knowledgeStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) enabled = parsed.map((id) => String(id));
+        }
+      } catch {
+        /* default to every knowledge base */
+      }
+    }
+    const active = new Set(enabled);
+    writeActiveKnowledgeIds(bases.map((base) => base.id).filter((id) => active.has(id)));
+    knowledgePickerReady = true;
+    list.replaceChildren();
+    if (!bases.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/knowledge.html">Add a website or PDF</a>.';
+      list.appendChild(empty);
+      return;
+    }
+    for (const base of bases) {
+      const label = document.createElement("label");
+      label.className = "record-knowledge__item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = base.id;
+      input.checked = active.has(base.id);
+      input.addEventListener("change", () => {
+        const next = [...list.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
+        void persistKnowledgeChoice(apiBase, bases, next);
+      });
+      const text = document.createElement("span");
+      text.textContent = base.name;
+      label.append(input, text);
+      list.appendChild(label);
+    }
+  } catch {
+    knowledgePickerReady = true;
+    if (help) help.textContent = "Knowledge bases could not be loaded.";
+  }
+}
+
+void mountKnowledgePicker();
+
 const micControl = bindMicrophone({
   researchApiBase: recordApiConfig.apiBaseUrl,
   authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,
@@ -640,10 +752,14 @@ const micControl = bindMicrophone({
       setSpeechTeaser(text);
       setHeardNow(text);
       workspace.updateLiveContext({ partialText: lastPartialForWorkspace, isLive: isRecordLive() });
+      transcriptUi?.setPartial(lastPartialForWorkspace);
+      transcriptUi?.setListening("hearing");
     } else if (isRecordLive()) {
       setSpeechTeaser("");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: true });
+      transcriptUi?.setPartial("");
+      transcriptUi?.setListening("listening");
     } else if (resumeArmPending || prepPhases.has(lastMicPhase)) {
       setSpeechTeaser("");
       setHeardNow("");
@@ -663,6 +779,8 @@ const micControl = bindMicrophone({
     heardLive.textContent = text;
     appendTranscriptLine(text);
     transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    transcriptUi?.setPartial("");
+    transcriptUi?.refresh();
   },
   onLevel(rms) {
     if (lastMicPhase !== "live") return;
@@ -675,8 +793,9 @@ const micControl = bindMicrophone({
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
-    schedulePresentationEnrichment(snapshot);
-    void repairSnapshotCitationFacts(snapshot);
+    void repairSnapshotCitationFacts(snapshot).finally(() => {
+      schedulePresentationEnrichment(snapshot);
+    });
   },
 });
 
@@ -707,10 +826,10 @@ btnSaveAccount?.addEventListener("click", async () => {
     const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
       lastSavedSessionId = res.session.id;
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
       if (sessionShareRow) sessionShareRow.hidden = false;
     } else if (res) {
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
     }
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
@@ -727,7 +846,7 @@ btnCopyShare?.addEventListener("click", async () => {
     const link = await createShareLink(lastSavedSessionId);
     if (!link) return;
     await navigator.clipboard.writeText(link);
-    statusEl.textContent = "Share link copied. Anyone with the link can view read-only.";
+    statusEl.textContent = "Share link copied. Anyone with the link can view this session.";
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not create share link.";
     statusEl.classList.add("is-bad");

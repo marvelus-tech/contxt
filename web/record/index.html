@@ -4,24 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Live session</title>
-  <meta name="description" content="Record a live CNTXT session on the web. Finished sentences become cited insights with Wikipedia facts while you speak.">
+  <meta name="description" content="Record a live CNTXT session. Finished sentences become cited topic slides with Wikipedia facts while you speak.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/record/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/record/">
   <meta property="og:title" content="CNTXT | Live session">
-  <meta property="og:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
+  <meta property="og:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT | Live session">
-  <meta name="twitter:description" content="Speak checkable claims and see cited Wikipedia facts appear as you talk.">
+  <meta name="twitter:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="record.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
 </head>
 <body class="cntxt-shell record-shell record-live">
-  <a class="skip" href="#insight-stage">Skip to insights</a>
+  <a class="skip" href="#insight-stage">Skip to slides</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../../">
@@ -31,7 +33,6 @@
       <nav class="cntxt-top__desktop" aria-label="Record">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../">Sessions</a></li>
-          <li><a class="cntxt-link" href="../../app/sessions.html">My sessions</a></li>
           <li><a class="cntxt-link" href="../1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="../help/faq.html">Questions</a></li>
         </ul>
@@ -48,7 +49,6 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="../">Sessions</a>
-        <a href="../../app/sessions.html">My sessions</a>
         <a href="../1992-debate/">Demo</a>
         <a href="../help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="./" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
@@ -59,20 +59,24 @@
   <main class="cntxt-main session-layout record-layout">
     <aside class="record-coach" id="record-coach" hidden aria-labelledby="record-coach-heading">
       <div class="record-coach__inner">
-        <h2 id="record-coach-heading" class="record-coach__title">Try a checkable claim</h2>
-        <p class="record-coach__body">Say something Wikipedia can verify, with a name, date, or number. Example: “In 1992 the federal budget deficit was over $300 billion.”</p>
+        <h2 id="record-coach-heading" class="record-coach__title">Try a fact Wikipedia can check</h2>
+        <p class="record-coach__body">Say something Wikipedia can verify, with a name, date, or number. Example: "In 1992 the federal budget deficit was over $300 billion."</p>
         <button type="button" class="btn-tonal record-coach__dismiss" id="btn-dismiss-coach">Got it</button>
       </div>
     </aside>
 
     <div class="session-head session-head--slim page-head">
       <p class="page-kicker">
-        <a class="back-link" href="../">Sessions</a>
         <span class="meta-chip meta-chip--live" id="live-chip" hidden>Live</span>
       </p>
       <h1 id="session-title" class="page-title">Live session</h1>
       <p class="session-meta" id="session-meta">Tap Record when you are ready to speak</p>
       <p class="session-research-info__body sr-only" id="research-note" aria-hidden="true">Wikipedia · 0 lookups</p>
+      <details class="record-knowledge" id="record-knowledge">
+        <summary>Knowledge for this session</summary>
+        <p class="muted" id="record-knowledge-help">Your knowledge bases are on for this session. Untick any you want to leave out. Public research still runs.</p>
+        <div id="record-knowledge-list" class="record-knowledge__list"></div>
+      </details>
     </div>
 
     <div class="record-body">
@@ -81,21 +85,25 @@
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head insight-stage__head--live">
           <h2 id="insight-heading" class="sr-only">Topic slides</h2>
-          <nav class="deck-nav" id="deck-nav" aria-label="Browse insights" hidden>
-            <button type="button" class="icon-btn deck-nav__btn deck-nav__btn--prev" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+          <nav class="deck-nav" id="deck-nav" aria-label="Browse slides" hidden>
+            <button type="button" class="icon-btn deck-nav__btn deck-nav__btn--prev" id="btn-prev" aria-label="Previous slide" title="Previous slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <p class="deck-nav__count" id="carousel-count" aria-live="polite">1 of 1</p>
-            <button type="button" class="icon-btn deck-nav__btn deck-nav__btn--next" id="btn-next" aria-label="Next insight" title="Next insight">
+            <button type="button" class="icon-btn deck-nav__btn deck-nav__btn--next" id="btn-next" aria-label="Next slide" title="Next slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </nav>
           <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel" hidden>
-            Moments
+            Topics
+          </button>
+          <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-controls="cntxt-transcript-sheet" aria-label="Open transcript">
+            <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Transcript</span>
           </button>
         </div>
         <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite">
-          <p class="muted insight-deck__empty">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>
+          <p class="muted insight-deck__empty">Speak naturally. Cited context appears here as you talk.</p>
         </article>
       </section>
     </div>
@@ -103,7 +111,7 @@
     <section class="session-actions surface-card" id="session-actions" hidden aria-label="After recording">
       <div class="session-outcome" id="session-outcome" aria-live="polite">
         <h2 class="session-outcome__title">Session complete</h2>
-        <p class="session-outcome__lede">Save these insights to your account, or record again.</p>
+        <p class="session-outcome__lede">Save these slides to your account, or record again.</p>
         <dl class="session-outcome__stats" id="session-outcome-stats"></dl>
       </div>
       <div class="session-actions__primary">
@@ -111,7 +119,7 @@
         <a class="btn-tonal" id="link-demo-after" href="../1992-debate/">Explore the demo</a>
       </div>
       <p class="session-share-row" id="session-share-row" hidden>
-        <span class="muted">Share a read-only link</span>
+        <span class="muted">Share this session</span>
         <button type="button" class="btn-tonal" id="btn-copy-share">Copy link</button>
       </p>
       <details class="session-save">
@@ -120,7 +128,7 @@
           <p class="session-save__lede">Download a JSON backup on this device, or open help for saving to your account.</p>
           <button type="button" class="btn-secondary" id="btn-download-snapshot">Download JSON</button>
           <p class="muted session-save__link">
-            <a href="../../app/sessions.html">My sessions</a> ·
+            <a href="../">Sessions</a> ·
             <a href="../../app/index.html" data-hide-when-signed-in>Sign in</a> ·
             <a href="../../app/privacy.html">Privacy</a> ·
             <a href="../../app/terms.html">Terms</a>
@@ -135,29 +143,28 @@
 
     <aside class="record-rail" id="record-rail">
       <div class="record-rail__switch" role="tablist" aria-label="Session panels">
-        <button type="button" class="record-rail__tab is-on" id="btn-rail-transcript" role="tab" aria-selected="true" aria-controls="record-transcript-panel">Transcript</button>
-        <button type="button" class="record-rail__tab record-timeline-toggle" id="btn-timeline" role="tab" aria-selected="false" aria-expanded="false" aria-controls="moments-panel">Moments</button>
+        <button type="button" class="record-rail__tab record-timeline-toggle is-on" id="btn-timeline" role="tab" aria-selected="true" aria-expanded="false" aria-controls="moments-panel">Topics</button>
       </div>
-      <section class="record-transcript-panel surface-card" id="record-transcript-panel" aria-labelledby="record-transcript-heading">
+      <section class="record-transcript-panel sr-only" id="record-transcript-panel" hidden aria-hidden="true">
         <h2 class="record-transcript-panel__title" id="record-transcript-heading">What you said</h2>
         <p class="record-transcript-panel__empty muted" id="transcript-empty">Your finished sentences appear here while you speak.</p>
-        <ol id="transcript" class="record-transcript" aria-live="polite"></ol>
+        <ol id="transcript" class="record-transcript"></ol>
       </section>
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
           <div>
-            <h2 id="moments-heading">Moments in this session</h2>
+            <h2 id="moments-heading">Topics in this session</h2>
             <p class="moments-panel__help">Topics from your speech. Select one to open it.</p>
           </div>
           <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
-          <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search moments or speakers" autocomplete="off">
+          <label class="sr-only" for="topic-search">Search topics</label>
+          <input id="topic-search" type="search" placeholder="Search topics or speakers" autocomplete="off">
           <details class="refine">
-            <summary>Filter moments</summary>
-            <div class="refine__body filters" role="group" aria-label="Moments filters">
+            <summary>Filter topics</summary>
+            <div class="refine__body filters" role="group" aria-label="Topic filters">
               <button type="button" class="chip is-on" data-filter="all">All</button>
               <button type="button" class="chip" data-filter="page-updated">Updated</button>
               <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
@@ -175,7 +182,6 @@
             <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
               <li><a href="../">Sessions</a></li>
               <li><a href="../1992-debate/">Demo</a></li>
-              <li><a href="../../app/sessions.html">My sessions</a></li>
             </ul>
           </nav>
           <nav class="cntxt-foot__group" aria-label="Help">
@@ -296,7 +302,7 @@
       status.textContent = "Live recording is not enabled on this site.";
       hint.hidden = false;
       hint.innerHTML =
-        'Live recording is not enabled on this site yet. Explore the <a href="../1992-debate/">1992 debate demo</a> to see how CNTXT presents a finished session.';
+        'Live recording is not enabled on this site yet. Explore the <a href="../1992-debate/">demo</a> to see how CNTXT presents a finished session.';
       document.getElementById("btn-mic").disabled = true;
       const partial = document.getElementById("partial");
       partial.textContent = "Live recording is not available here.";
@@ -305,9 +311,9 @@
         teaser.textContent = "Live recording is not available here.";
         teaser.hidden = false;
       }
-    } else {
-      await import("./record.js");
     }
+    // Auth, the account chip, and the slide workspace still load when recording is unavailable.
+    await import("./record.js");
   </script>
 </body>
 </html>

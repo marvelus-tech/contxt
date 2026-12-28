@@ -24,7 +24,8 @@ function resolveReturnPath() {
       /* ignore */
     }
   }
-  return "/cntxt/sessions/";
+  if (location.pathname.includes("/cntxt/")) return "/cntxt/sessions/";
+  return "/sessions/";
 }
 
 const returnPath = resolveReturnPath();

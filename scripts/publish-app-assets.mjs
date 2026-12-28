@@ -23,10 +23,15 @@ const appFiles = [
   "index.html",
   "sessions.html",
   "session.html",
+  "knowledge.html",
+  "knowledge-base.html",
   "privacy.html",
   "terms.html",
   "sign-in.js",
   "sessions.js",
+  "knowledge.js",
+  "knowledge-base.js",
+  "pdf-extract.js",
   "session-view.js",
   "share.html",
   "share-view.js",
@@ -45,12 +50,19 @@ for (const dir of new Set([staging, outDir])) {
   for (const file of appFiles) {
     await cp(join(fromApp, file), join(dir, file));
   }
+  await mkdir(join(dir, "vendor/pdfjs"), { recursive: true });
+  await cp(join(fromApp, "vendor/pdfjs/pdf.min.mjs"), join(dir, "vendor/pdfjs/pdf.min.mjs"));
+  await cp(join(fromApp, "vendor/pdfjs/pdf.worker.min.mjs"), join(dir, "vendor/pdfjs/pdf.worker.min.mjs"));
   await cp(join(fromSession, "session.css"), join(dir, "session.css"));
   await cp(join(root, "web/record/record.css"), join(dir, "record.css"));
   await cp(join(fromLive, "insight-workspace.js"), join(dir, "insight-workspace.js"));
   await cp(join(fromLive, "snippet-text.js"), join(dir, "snippet-text.js"));
   await cp(join(fromLive, "fact-repair.js"), join(dir, "fact-repair.js"));
   await cp(join(fromLive, "topic-presentation.js"), join(dir, "topic-presentation.js"));
+  await cp(join(fromLive, "slide-layouts.js"), join(dir, "slide-layouts.js"));
+  await cp(join(fromLive, "slide-layouts.css"), join(dir, "slide-layouts.css"));
+  await cp(join(fromLive, "transcript-panel.js"), join(dir, "transcript-panel.js"));
+  await cp(join(fromLive, "transcript-panel.css"), join(dir, "transcript-panel.css"));
   await cp(join(fromWeb, "api-friendly.js"), join(dirname(dir), "api-friendly.js"));
   await cp(join(fromWeb, "footer.js"), join(dirname(dir), "footer.js"));
   await cp(join(fromWeb, "shell.js"), join(dirname(dir), "shell.js"));

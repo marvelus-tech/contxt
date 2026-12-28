@@ -45,15 +45,15 @@ const FAQ_DEFINITIONS = [
     id: "saving-sessions",
     title: "How are sessions saved?",
     bodyHtml: `<p>During live Record you can download a JSON snapshot or save to your private account after sign-in.</p>
-<p>There is no public session directory. Optional read-only share links come from My sessions when you choose Copy share link.</p>`,
+<p>There is no public session directory. Optional share links come from Sessions when you choose Share.</p>`,
     ctaKey: "saving-help",
     ctaLabel: "Read about saving sessions",
   },
   {
     id: "explore-without-mic",
     title: "Can I explore without recording?",
-    bodyHtml: `<p>Yes. Open the <strong>1992 debate</strong> demo for a full insight-first workspace: carousel, moments sheet, audio scrub, and Present view.</p>
-<p>Open the 1992 debate demo without signing in. Sign in to open the hub or name a session when you are ready.</p>`,
+    bodyHtml: `<p>Yes. Open the demo to browse cited slides from a finished conversation, with the transcript and slideshow.</p>
+<p>The demo does not require sign-in. Sign in to open Sessions or name a session when you are ready.</p>`,
     ctaKey: "sessions",
     ctaLabel: "Browse sessions",
   },

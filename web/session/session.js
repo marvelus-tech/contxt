@@ -1,18 +1,20 @@
 import { mountAccountChip } from "../account-chip.js";
 import { loadPreloadedSession } from "./ingest.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
+import { bindSlideInteractions, renderSlideFrameHtml, slideTitleForPage } from "./slide-layouts.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 // Public demo: signed-out visitors can open it. Account chip is optional.
 await mountAccountChip({
   apiConfigPath: "../../app/api-config.json",
   signInPath: "../../app/index.html",
-  sessionsHref: "../../app/sessions.html",
+  sessionsHref: "../../sessions/",
 });
 
 const STAGES = [
   { label: "Receiving audio" },
   { label: "Transcribing" },
-  { label: "Building insights" },
+  { label: "Building slides" },
 ];
 
 const FEED_TYPES = new Set([
@@ -105,7 +107,9 @@ function truncate(text, max) {
 }
 
 function formatClock(ms) {
-  const total = Math.max(0, Math.floor(Number(ms) / 1000));
+  const value = Number(ms);
+  if (!Number.isFinite(value)) return "";
+  const total = Math.max(0, Math.floor(value / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = String(total % 60).padStart(2, "0");
   return `${minutes}:${seconds}`;
@@ -120,10 +124,7 @@ function durationLabel(ms) {
 
 function insightHeadline(page) {
   if (!page) return "Moment";
-  const fact = page.facts?.[0]?.text;
-  if (fact) return fact;
-  if (page.title) return truncate(page.title, HEADLINE_MAX);
-  return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
+  return slideTitleForPage(page);
 }
 
 function normalizeForCompare(text) {
@@ -150,6 +151,12 @@ function hookRedundantWithFact(page) {
   return false;
 }
 
+function displaySpeaker(speaker) {
+  const raw = String(speaker ?? "").trim();
+  if (!raw || /^unknown speaker$/i.test(raw) || raw === "Speaker 0" || raw === "0") return "";
+  return raw;
+}
+
 function spokenHook(page) {
   if (hookRedundantWithFact(page)) return "";
   return truncate(page?.currentClaim ?? "", HOOK_MAX);
@@ -161,7 +168,7 @@ const isBakedDemo =
 const title = session.ingest.title || "CNTXT session";
 sessionTitle.textContent = title;
 document.title = `CNTXT | ${title}`;
-sessionMeta.textContent = `${durationLabel(session.ingest.durationMs)} · ${session.ingest.speakers.length} speakers · ${pages.length} insights`;
+sessionMeta.textContent = `${durationLabel(session.ingest.durationMs)} · ${pages.length} topic${pages.length === 1 ? "" : "s"}`;
 
 if (new URLSearchParams(location.search).has("debug")) {
   debugStrip.hidden = false;
@@ -178,16 +185,13 @@ function setMomentsOpen(open) {
   momentsOpen = open;
   workspaceEl.classList.toggle("moments-open", open);
   btnBrowse.setAttribute("aria-expanded", String(open));
-  if (window.matchMedia("(max-width: 820px)").matches) {
-    momentsPanel.hidden = !open;
-  } else {
-    momentsPanel.hidden = false;
-  }
+  momentsPanel.hidden = !open;
   try {
     sessionStorage.setItem(SHEET_KEY, open ? "1" : "0");
   } catch {
     /* ignore */
   }
+  syncBrowse();
 }
 
 function eventMatchesFilter(event) {
@@ -197,25 +201,44 @@ function eventMatchesFilter(event) {
 function feedRowLabel(event, page) {
   if (page) return insightHeadline(page);
   if (event.claim) {
-    const who = event.speaker ? `${event.speaker}: ` : "";
+    const who = displaySpeaker(event.speaker) ? `${displaySpeaker(event.speaker)}: ` : "";
     return `${who}${event.claim}`;
   }
-  return event.detail || "Moment";
+  return event.detail || "Topic";
+}
+
+function repeatedHeadline(label, counts) {
+  return (counts.get(label) ?? 0) > 1;
 }
 
 function renderFeed() {
   const q = searchEl.value.trim().toLowerCase();
   feedEl.replaceChildren();
   feedNodes.length = 0;
-  const seenRows = new Set();
+  const headlineCounts = new Map();
+  for (const page of pages) {
+    const label = insightHeadline(page);
+    headlineCounts.set(label, (headlineCounts.get(label) ?? 0) + 1);
+  }
+  const seenPages = new Set();
   for (const event of feedEvents) {
     if (!eventMatchesFilter(event)) continue;
-    const page = event.refId ? pageById.get(event.refId) : null;
-    const speaker = page?.currentSpeaker ?? event.speaker ?? "";
-    let label = feedRowLabel(event, page);
-    if (seenRows.has(label) && page?.currentClaim) label = page.currentClaim;
-    if (seenRows.has(label)) continue;
-    seenRows.add(label);
+    const ownerId = event.refId && pageById.has(event.refId)
+      ? event.refId
+      : pages.find((topic) => (topic.claimIds ?? []).includes(event.refId))?.id;
+    const page = ownerId ? pageById.get(ownerId) : null;
+    // One topic can be created and updated many times. Show each topic once.
+    if (page?.id) {
+      if (seenPages.has(page.id)) continue;
+      seenPages.add(page.id);
+    }
+    const speaker = displaySpeaker(page?.currentSpeaker ?? event.speaker ?? "");
+    const headline = feedRowLabel(event, page);
+    const claim = String(page?.currentClaim ?? "").trim();
+    const label =
+      page && repeatedHeadline(headline, headlineCounts) && claim && claim !== headline
+        ? `${headline}: ${claim}`
+        : headline;
     const hay = `${label} ${speaker}`.toLowerCase();
     if (q && !hay.includes(q)) continue;
 
@@ -240,34 +263,54 @@ function renderFeed() {
     feedEl.appendChild(li);
     feedNodes.push(li);
   }
+  if (feedNodes.length === 0) {
+    for (const page of pages) {
+      const headline = insightHeadline(page);
+      const claim = String(page.currentClaim ?? "").trim();
+      const label =
+        repeatedHeadline(headline, headlineCounts) && claim && claim !== headline
+          ? `${headline}: ${claim}`
+          : headline;
+      if (q && !label.toLowerCase().includes(q)) continue;
+      const li = document.createElement("li");
+      li.className = "moments-row";
+      li.dataset.refId = page.id;
+      li.innerHTML = `<span class="row-label">${escapeHtml(label)}</span>`;
+      li.tabIndex = 0;
+      li.addEventListener("click", () => selectPage(page.id, false));
+      li.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectPage(page.id, false);
+        }
+      });
+      feedEl.appendChild(li);
+      feedNodes.push(li);
+    }
+  }
 }
 
 function renderInsightHero(page) {
-  const fact = page.facts?.[0];
-  const image = page.presentation?.heroImageUrl
-    ? `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(page.presentation.heroImageUrl)}" alt="" width="640" height="400"></div>`
-    : "";
-  const frameClass = image ? "topic-slide__frame topic-slide__frame--present" : "topic-slide__frame topic-slide__frame--present topic-slide__frame--no-image";
-  const source = fact?.sourceUrl
-    ? `<a class="topic-slide__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourcePublication(fact.sourceUrl))}</a>`
-    : "";
-  const hook = spokenHook(page);
+  const speaker = displaySpeaker(page.currentSpeaker);
   detailEl.innerHTML = `
-    <article class="topic-slide is-active">
-      <div class="${frameClass}">
-        ${image}
-        <div class="topic-slide__body">
-          <div class="topic-slide__heading">
-            <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-            <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
-          </div>
-          ${fact && fact.text !== insightHeadline(page) ? `<p class="topic-slide__fact">${escapeHtml(fact.text)}</p>` : fact ? "" : `<p class="muted">No cited facts on this moment yet.</p>`}
-          ${hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : ""}
-          ${source}
-        </div>
-      </div>
+    <article class="topic-slide is-active" data-page-id="${escapeHtml(page.id)}">
+      ${renderSlideFrameHtml(page, {
+        title: insightHeadline(page),
+        eyebrow: [speaker, formatClock(page.createdAtMs)].filter(Boolean).join(" · "),
+        hook: spokenHook(page),
+        keyFact: page.facts?.[0]?.text ?? "",
+        imageLoading: page.presentation?.imageStatus === "loading",
+      })}
     </article>
   `;
+  bindSlideInteractions(detailEl, {
+    onBrokenImage(url) {
+      const broken = new Set(page.presentation?.brokenImages ?? []);
+      broken.add(url);
+      page.presentation = { ...(page.presentation ?? {}), brokenImages: [...broken] };
+      renderInsightHero(page);
+    },
+  });
 }
 
 function updateCarouselChrome() {
@@ -278,12 +321,11 @@ function updateCarouselChrome() {
     btnNext.disabled = true;
     return;
   }
-  carouselCount.textContent = `Insight ${idx + 1} of ${pageOrder.length}`;
+  carouselCount.textContent = `Slide ${idx + 1} of ${pageOrder.length}`;
   btnPrev.disabled = idx <= 0;
   btnNext.disabled = idx >= pageOrder.length - 1;
-  const page = pageById.get(selectedId);
-  const at = formatClock(page?.createdAtMs ?? 0);
-  momentsPeek.textContent = `${pageOrder.length} moments · now at ${at}`;
+  const count = `${pageOrder.length} topic${pageOrder.length === 1 ? "" : "s"}`;
+  momentsPeek.textContent = count;
 }
 
 function pageIdForRef(refId, mediaMs) {
@@ -363,7 +405,7 @@ searchEl.addEventListener("input", () => renderFeed());
 btnBrowse.addEventListener("click", () => setMomentsOpen(!momentsOpen));
 function syncBrowse() {
   const desktop = window.matchMedia("(min-width: 821px)").matches;
-  btnBrowse.hidden = desktop && !momentsPanel.hidden;
+  btnBrowse.hidden = desktop && momentsOpen;
 }
 syncBrowse();
 window.matchMedia("(min-width: 821px)").addEventListener("change", syncBrowse);
@@ -397,7 +439,7 @@ function syncPlayer() {
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : known;
   const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
   playBtn.textContent = audio.paused ? "Play" : "Pause";
-  playBtn.setAttribute("aria-label", audio.paused ? "Play debate audio" : "Pause debate audio");
+  playBtn.setAttribute("aria-label", audio.paused ? "Play demo audio" : "Pause demo audio");
   seekEl.max = String(Math.max(1, Math.round(duration * 10)));
   seekEl.value = String(Math.round(current * 10));
   timeEl.textContent = `${formatClock(current * 1000)} / ${formatClock(duration * 1000)}`;
@@ -452,10 +494,18 @@ detailEl.addEventListener("touchend", (event) => {
 }, { passive: true });
 
 for (const page of pages) {
-  if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+  if (!(page.facts?.length > 0) || page.presentation?.images?.length || page.presentation?.heroImageUrl) continue;
   enqueuePageEnrichment(page.id, async (signal) => {
     page.presentation = await enrichPagePresentation(page, { signal });
     if (page.id === selectedId) renderInsightHero(page);
+    if (page.presentation?.imageStatus === "retry") {
+      window.setTimeout(() => {
+        enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+          page.presentation = await enrichPagePresentation(page, { signal: retrySignal });
+          if (page.id === selectedId) renderInsightHero(page);
+        }).catch(() => {});
+      }, 1200);
+    }
   }).catch(() => {});
 }
 
@@ -480,7 +530,7 @@ function initMomentsPanel() {
   } catch {
     stored = false;
   }
-  setMomentsOpen(desktop || stored);
+  setMomentsOpen(stored);
 }
 
 function showReady() {
@@ -501,7 +551,7 @@ function showReady() {
   const fromHash = decodeURIComponent(location.hash.replace(/^#/, ""));
   const firstPage = pages[0]?.id;
   selectPage(pageById.has(fromHash) ? fromHash : firstPage, false);
-  processStatus.textContent = `${pages.length} insights ready`;
+  processStatus.textContent = `${pages.length} slides ready`;
 }
 
 async function runProcessing() {
@@ -543,13 +593,35 @@ async function runProcessing() {
   }
 }
 
+function demoTranscriptLines() {
+  const rows = [];
+  for (const page of pages) {
+    for (const claim of page.claims ?? []) {
+      const text = String(claim.text ?? "").trim();
+      if (text) rows.push({ id: claim.id, text, ms: Number(claim.startMs ?? 0) });
+    }
+  }
+  rows.sort((a, b) => a.ms - b.ms);
+  const seen = new Set();
+  const lines = [];
+  for (const row of rows) {
+    const id = row.id || `${row.ms}:${row.text}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    lines.push(row.text);
+  }
+  return lines;
+}
+
+mountTranscriptPanel({
+  trigger: document.getElementById("btn-transcript"),
+  mode: "saved",
+  lines: demoTranscriptLines(),
+});
+
 window.matchMedia("(max-width: 820px)").addEventListener("change", () => {
   if (!ready) return;
-  if (window.matchMedia("(max-width: 820px)").matches && !momentsOpen) {
-    momentsPanel.hidden = true;
-  } else if (window.matchMedia("(min-width: 821px)").matches) {
-    momentsPanel.hidden = false;
-  }
+  momentsPanel.hidden = !momentsOpen;
 });
 
 await runProcessing();

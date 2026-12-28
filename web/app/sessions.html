@@ -3,117 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CNTXT | My sessions</title>
-  <meta name="description" content="Your private CNTXT sessions saved from live Record. Browse, rename, and open read-only insight workspaces.">
-  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/sessions.html">
+  <title>CNTXT | Sessions</title>
+  <meta name="description" content="Saved CNTXT sessions now live on the Sessions page. This address opens that list and keeps the same account.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/">
+  <meta http-equiv="refresh" content="0;url=../sessions/">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="../favicon.ico" sizes="32x32">
-  <link rel="stylesheet" href="../shared.css">
-  <link rel="stylesheet" href="app.css">
+  <script>
+    location.replace("../sessions/" + location.search + location.hash);
+  </script>
 </head>
 <body class="cntxt-shell">
-  <a class="skip" href="#main">Skip to my sessions</a>
-  <header class="cntxt-top">
-    <div class="cntxt-top__inner">
-      <a class="cntxt-brand" href="../">
-        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
-        CNTXT
-      </a>
-      <nav class="cntxt-top__desktop" aria-label="Account">
-        <ul class="cntxt-top__nav">
-          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions.html" aria-current="page">My sessions</a></li>
-          <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
-          <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
-        </ul>
-      </nav>
-      <div class="cntxt-top__end">
-        <a class="cntxt-link cntxt-link--cta" href="../sessions/record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
-        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
-        <span data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></span>
-        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
-          <span class="sr-only">Open menu</span>
-          <span class="nav-toggle__bars" aria-hidden="true"></span>
-        </button>
-      </div>
-    </div>
-    <div class="cntxt-nav-panel" id="nav-panel" hidden>
-      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
-        <a href="../sessions/">Sessions</a>
-        <a href="sessions.html" aria-current="page">My sessions</a>
-        <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
-        <a href="../sessions/help/faq.html">Questions</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="cntxt-main app-main sessions-main" id="main">
-    <div class="sessions-head">
-      <div>
-        <p class="page-kicker"><span class="meta-chip meta-chip--lock">Private</span></p>
-        <h1>My sessions</h1>
-        <p id="user-line" class="muted">Loading…</p>
-      </div>
-      <a class="btn-primary" href="../sessions/record/">Record a new session</a>
-    </div>
-    <div class="sessions-toolbar">
-      <div class="view-switch" role="group" aria-label="Session view">
-        <button type="button" class="view-switch__btn is-on" data-view="cards" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          Cards
-        </button>
-        <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-          List
-        </button>
-      </div>
-    </div>
-    <div id="status" class="status-banner" role="status" hidden></div>
-    <ul id="session-list" class="session-list is-cards" aria-label="Your sessions"></ul>
-    <section class="account-tools surface-card" aria-labelledby="account-tools-heading">
-      <h2 id="account-tools-heading">Account</h2>
-      <p class="muted">Export a copy of your data, or permanently delete this account.</p>
-      <div class="app-actions">
-        <button type="button" class="btn-secondary" id="btn-logout">Sign out</button>
-        <button type="button" class="btn-secondary" id="btn-export">Export my data</button>
-        <button type="button" class="btn-danger" id="btn-delete-account">Delete account</button>
-      </div>
-    </section>
+  <main class="cntxt-main app-main" id="main">
+    <h1>Sessions</h1>
+    <p><a href="../sessions/">Open Sessions</a></p>
   </main>
-
-  <footer class="cntxt-foot cntxt-foot--compact">
-    <div class="cntxt-foot__inner">
-      <div class="cntxt-foot__grid">
-        <nav class="cntxt-foot__group" aria-label="Product">
-          <p class="cntxt-foot__label" id="foot-product">Product</p>
-          <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
-            <li><a href="../sessions/">Sessions</a></li>
-            <li><a href="../sessions/record/">Record</a></li>
-            <li><a href="../sessions/1992-debate/">Demo</a></li>
-          </ul>
-        </nav>
-        <nav class="cntxt-foot__group" aria-label="Help">
-          <p class="cntxt-foot__label" id="foot-help">Help</p>
-          <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
-            <li><a href="../sessions/help/faq.html">Questions</a></li>
-          </ul>
-        </nav>
-      </div>
-      <div class="cntxt-foot__legal">
-        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
-      </div>
-    </div>
-  </footer>
-  <script type="module" src="../footer.js"></script>
-  <script type="module" src="sessions.js"></script>
-  <script type="module">
-    const { mountAccountChip } = await import("../account-chip.js");
-    await mountAccountChip({
-      apiConfigPath: "./api-config.json",
-      signInPath: "index.html",
-      sessionsHref: "sessions.html",
-    });
-  </script>
 </body>
 </html>

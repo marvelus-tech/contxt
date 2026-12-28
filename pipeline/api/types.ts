@@ -40,9 +40,18 @@ export interface ApiEnv {
     };
   };
   SNAPSHOTS: {
-    get(key: string): Promise<{ json(): Promise<unknown> } | null>;
-    put(key: string, value: string, opts?: unknown): Promise<void>;
+    get(key: string): Promise<{
+      json(): Promise<unknown>;
+      text(): Promise<string>;
+      arrayBuffer(): Promise<ArrayBuffer>;
+    } | null>;
+    put(key: string, value: string | ArrayBuffer | Uint8Array, opts?: unknown): Promise<void>;
     delete(key: string): Promise<void>;
+    list?(opts?: { prefix?: string; cursor?: string }): Promise<{
+      objects: { key: string }[];
+      truncated?: boolean;
+      cursor?: string;
+    }>;
   };
   SESSION_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
