@@ -627,6 +627,7 @@ details:focus-visible {
 .meta-chip--source { background: var(--source-soft); color: var(--source); }
 .meta-chip--speech { background: var(--speech-soft); color: var(--speech); }
 .meta-chip--live { background: var(--record-soft); color: var(--record); }
+.meta-chip[hidden] { display: none !important; }
 .meta-chip--lock { background: var(--sunken); color: var(--muted); }
 
 .surface-card {

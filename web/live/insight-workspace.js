@@ -697,12 +697,13 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
             break;
           case "insight":
-            sessionMeta.textContent = `${insightCount} insight${insightCount === 1 ? "" : "s"} so far · live`;
+            sessionMeta.textContent = "";
             break;
           default:
-            sessionMeta.textContent = "Live · insights appear as you speak";
+            sessionMeta.textContent = "Insights appear as you speak";
         }
       }
+      sessionMeta.hidden = !sessionMeta.textContent;
     }
 
     const researchTrigger = document.getElementById("session-research-trigger");

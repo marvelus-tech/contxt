@@ -83,6 +83,7 @@ const recordTimerEl = document.getElementById("record-timer");
 const recordTimerValue = recordTimerEl?.querySelector(".record-timer__value");
 const recordTimerPhase = document.getElementById("record-timer-phase");
 const sessionMeta = document.getElementById("session-meta");
+const liveChip = document.getElementById("live-chip");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
 const recordLayout = document.querySelector(".record-layout");
@@ -470,6 +471,11 @@ function updateMicChrome(phase) {
   setTimerPhaseText();
   recordDock?.classList.toggle("is-live", live);
   recordDock?.classList.toggle("is-paused", paused);
+  if (liveChip) {
+    const showChip = live || paused;
+    liveChip.hidden = !showChip;
+    liveChip.textContent = paused ? "Paused" : "Live";
+  }
   recordDock?.classList.toggle("is-capturing", capturing);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
   recordLayout?.classList.toggle("is-capturing", capturing);
