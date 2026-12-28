@@ -103,6 +103,20 @@ test("broken images are omitted and continuation slides split long topics", () =
   assert.doesNotMatch(continuedHtml, /example.com\/1.jpg/);
 });
 
+test("slide titles ignore a bare source site name", () => {
+  assert.equal(
+    slideTitleForPage({
+      title: "Apollo 11",
+      currentClaim: "Apollo 11 landed the first humans on the Moon in July 1969.",
+      facts: [{
+        text: "Apollo 11 was the American spaceflight that first landed humans on the Moon.",
+        sourceTitle: "Wikipedia",
+      }],
+    }),
+    "Apollo 11 landed the first humans on the Moon in July 1969",
+  );
+});
+
 test("slide titles skip boilerplate and knowledge sources stay unlabeled links", () => {
   assert.equal(
     slideTitleForPage({
@@ -186,6 +200,18 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
     },
   );
   assert.doesNotMatch(continuedQuote, /spoken-hook/);
+  const containedQuote = renderSlideFrameHtml(
+    {
+      title: "5.5 million people came together",
+      currentClaim: "5.5 million people came together.",
+      facts: [{ text: "Ross Perot ran as an independent in 1992." }],
+    },
+    {
+      title: "5.5 million people came together",
+      hook: "I think the principal issue that separates me is that 5.5 million people came together on their own.",
+    },
+  );
+  assert.doesNotMatch(containedQuote, /spoken-hook/);
   const coldWar = renderSlideFrameHtml(
     {
       title: "Cold War",

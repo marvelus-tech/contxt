@@ -4,66 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Sessions</title>
-  <meta name="description" content="Sign in to name a live CNTXT session or open the 1992 debate demo. Record speech and browse cited topic pages in your account.">
+  <meta name="description" content="Open saved CNTXT sessions, record a new conversation, and play the cited slides back from your account.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/">
   <meta property="og:title" content="CNTXT | Sessions">
-  <meta property="og:description" content="Sign in to start a live session or explore the debate demo with cited Wikipedia facts in your account.">
+  <meta property="og:description" content="Open saved CNTXT sessions, record a new conversation, and play the cited slides back from your account.">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../shared.css">
-  <style>
-    .hub {
-      width: 100%;
-      max-width: var(--cntxt-content-max);
-      margin: 0 auto;
-      padding: 1.75rem var(--cntxt-gutter) 3.5rem;
-    }
-    .hub-grid {
-      display: grid;
-      gap: 1.15rem;
-      margin-top: 1.5rem;
-    }
-    @media (min-width: 860px) {
-      .hub-grid { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
-    }
-    .new-session, .account-panel, .demo-panel {
-      padding: 1.25rem 1.3rem 1.35rem;
-      background: var(--surface);
-      border: 1px solid rgba(27, 26, 23, 0.05);
-      border-radius: 20px;
-      box-shadow: var(--depth-2);
-    }
-    .new-session label {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 650;
-      margin-bottom: 0.4rem;
-    }
-    #session-name { width: 100%; margin-bottom: 0.9rem; }
-    .new-session__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-    .upload-soon {
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin: 0.75rem 0 0;
-    }
-    .demo-panel h2, .account-panel h2 {
-      font-size: 1.05rem;
-      font-weight: 650;
-      margin-bottom: 0.45rem;
-    }
-    .demo-panel p, .account-panel p { color: var(--muted); }
-    .demo-panel .btn-tonal { margin-top: 0.9rem; }
-  </style>
+  <link rel="stylesheet" href="../app/app.css">
 </head>
 <body class="cntxt-shell">
-  <a class="skip" href="#sessions">Skip to sessions</a>
+  <a class="skip" href="#main">Skip to sessions</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">
@@ -73,15 +27,11 @@
       <nav class="cntxt-top__desktop" aria-label="Sessions">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="./" aria-current="page">Sessions</a></li>
-          <li><a class="cntxt-link" href="../app/sessions.html">My sessions</a></li>
-          <li><a class="cntxt-link" href="./1992-debate/">Demo</a></li>
-          <li><a class="cntxt-link" href="./help/faq.html">Questions</a></li>
         </ul>
       </nav>
       <div class="cntxt-top__end">
         <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
         <a class="cntxt-link cntxt-link--cta" href="./record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
-        <span data-hide-when-signed-in><a class="cntxt-link" href="../app/">Sign in</a></span>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
           <span class="nav-toggle__bars" aria-hidden="true"></span>
@@ -91,51 +41,50 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="./" aria-current="page">Sessions</a>
-        <a href="./1992-debate/">Demo</a>
-        <a href="../app/sessions.html">My sessions</a>
-        <a href="./help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="./record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
     </div>
   </header>
 
-  <main class="cntxt-main hub" id="sessions">
-    <p class="page-kicker"><span class="meta-chip meta-chip--accent">Live workspace</span></p>
-    <h1>Sessions</h1>
-    <p class="lede" id="hub-lede">Name a session, record live, and browse cited topic pages. The demo is public.</p>
-
-    <div class="hub-grid">
-      <section class="new-session" aria-labelledby="new-heading">
-        <h2 id="new-heading" class="sr-only">New session</h2>
-        <label for="session-name">Session name</label>
-        <input id="session-name" type="text" name="sessionName" placeholder="Team standup, Nov 22" autocomplete="off" required>
-        <div class="new-session__actions">
-          <button type="button" class="btn-primary" id="btn-record">Record live</button>
-          <a class="btn-secondary" href="./1992-debate/">Open demo</a>
-        </div>
-        <p class="upload-soon" id="upload-note">Hosted audio upload is coming soon. Until then, use Record or explore the demo.</p>
-        <p class="toast" id="record-toast" hidden role="status"></p>
-      </section>
-
+  <main class="cntxt-main app-main sessions-main" id="main">
+    <div class="sessions-head">
       <div>
-        <section class="demo-panel" aria-labelledby="demo-heading">
-          <h2 id="demo-heading">1992 demo</h2>
-          <p>Open a finished public session with cited topic pages, audio, and presentation mode.</p>
-          <a class="btn-tonal" href="./1992-debate/">Watch the demo</a>
-        </section>
-        <section class="account-panel" id="account-cta" aria-labelledby="account-heading" style="margin-top:1.15rem">
-          <h2 id="account-heading">Your account</h2>
-          <p class="muted" id="account-cta-copy" data-hide-when-signed-in>
-            Saved sessions are private.
-            <a href="../app/">Sign in</a> to record live, or open the demo without an account.
-          </p>
-          <p class="muted" data-show-when-signed-in hidden>
-            Saved sessions stay private in your account. Open
-            <a href="../app/sessions.html">My sessions</a> to browse or manage them.
-          </p>
-        </section>
+        <h1>Sessions</h1>
+        <p id="user-line" class="muted">Loading…</p>
       </div>
     </div>
+    <form class="session-start" id="session-start">
+      <label for="session-name">Session name</label>
+      <div class="session-start__row">
+        <input id="session-name" type="text" name="sessionName" placeholder="Team standup" autocomplete="off">
+        <button type="submit" class="btn-primary" id="btn-record">Record live</button>
+      </div>
+      <p class="toast" id="record-toast" hidden role="status"></p>
+    </form>
+    <div class="sessions-toolbar">
+      <div class="view-switch" role="group" aria-label="Session view">
+        <button type="button" class="view-switch__btn is-on" data-view="cards" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Cards
+        </button>
+        <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          List
+        </button>
+      </div>
+    </div>
+    <div id="status" class="status-banner" role="status" hidden></div>
+    <ul id="session-list" class="session-list is-cards" aria-label="Your sessions"></ul>
+    <p class="sessions-demo muted">No session yet? <a href="./1992-debate/">Open the demo</a> to see cited slides from a finished conversation.</p>
+    <section class="account-tools surface-card" aria-labelledby="account-tools-heading">
+      <h2 id="account-tools-heading">Account</h2>
+      <p class="muted">Export a copy of your data, or permanently delete this account.</p>
+      <div class="app-actions">
+        <button type="button" class="btn-secondary" id="btn-logout">Sign out</button>
+        <button type="button" class="btn-secondary" id="btn-export">Export my data</button>
+        <button type="button" class="btn-danger" id="btn-delete-account">Delete account</button>
+      </div>
+    </section>
   </main>
 
   <footer class="cntxt-foot cntxt-foot--compact">
@@ -146,14 +95,12 @@
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
             <li><a href="./record/">Record</a></li>
             <li><a href="./1992-debate/">Demo</a></li>
-            <li><a href="../app/sessions.html">My sessions</a></li>
           </ul>
         </nav>
         <nav class="cntxt-foot__group" aria-label="Help">
           <p class="cntxt-foot__label" id="foot-help">Help</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
             <li><a href="./help/faq.html">Questions</a></li>
-            <li data-hide-when-signed-in><a href="../app/">Sign in</a></li>
           </ul>
         </nav>
       </div>
@@ -163,6 +110,7 @@
     </div>
   </footer>
   <script type="module" src="../footer.js"></script>
+  <script type="module" src="../app/sessions.js"></script>
   <script type="module">
     import { ensureSignedIn } from "../auth-gate.js";
 
@@ -177,22 +125,11 @@
     await mountAccountChip({
       apiConfigPath: "../app/api-config.json",
       signInPath: "../app/index.html",
-      sessionsHref: "../app/sessions.html",
+      sessionsHref: "./",
     });
 
-    const hubLede = document.getElementById("hub-lede");
-    try {
-      const micCfg = await fetch("./record/mic-config.json", { cache: "no-store" }).then((r) => r.json());
-      const connected = typeof micCfg.tokenUrl === "string" && micCfg.tokenUrl.trim().length > 0;
-      if (connected) {
-        hubLede.textContent =
-          "Live record is connected. Name a session, then speak checkable claims to see cited Wikipedia facts.";
-      }
-    } catch {
-      /* keep default lede */
-    }
-
-    document.getElementById("btn-record").addEventListener("click", () => {
+    document.getElementById("session-start").addEventListener("submit", (event) => {
+      event.preventDefault();
       const name = document.getElementById("session-name").value.trim();
       const toast = document.getElementById("record-toast");
       if (!name) {

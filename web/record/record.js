@@ -12,7 +12,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
-  sessionsHref: "../../app/sessions.html",
+  sessionsHref: "../../sessions/",
 });
 const recordApiConfig = await loadApiConfig();
 import { repairCitationFactsInPages } from "./fact-repair.js";
@@ -158,7 +158,7 @@ function renderSessionOutcome(snapshot) {
   ).length;
   sessionOutcomeStats.replaceChildren();
   const rows = [
-    ["Insights", String(withFacts.length)],
+    ["Cited topics", String(withFacts.length)],
     ["Topics", String(pages.length)],
     ["Wikipedia lookups", String(lookups)],
     ["Skipped claims", String(skipped)],
@@ -722,10 +722,10 @@ btnSaveAccount?.addEventListener("click", async () => {
     const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
       lastSavedSessionId = res.session.id;
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
       if (sessionShareRow) sessionShareRow.hidden = false;
     } else if (res) {
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
     }
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
@@ -742,7 +742,7 @@ btnCopyShare?.addEventListener("click", async () => {
     const link = await createShareLink(lastSavedSessionId);
     if (!link) return;
     await navigator.clipboard.writeText(link);
-    statusEl.textContent = "Share link copied. Anyone with the link can view read-only.";
+    statusEl.textContent = "Share link copied. Anyone with the link can view this session.";
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not create share link.";
     statusEl.classList.add("is-bad");

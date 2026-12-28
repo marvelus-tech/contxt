@@ -18,7 +18,7 @@ test("sessions hub demotes upload until hosted ingest", async () => {
   assert.doesNotMatch(html, /id="btn-upload"/);
   assert.doesNotMatch(html, /upload-input/);
   assert.match(html, /Record live/);
-  assert.match(html, /Hosted audio upload is coming soon/);
+  assert.match(html, /Open the demo/);
   const desc = html.match(/name="description" content="([^"]+)"/)?.[1] ?? "";
   assert.ok(desc.length >= 100 && desc.length <= 160, `hub description ${desc.length}`);
 });

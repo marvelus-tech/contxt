@@ -92,7 +92,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /cntxt-link--cta[\s\S]*Record/);
   const nav = await readFile(resolve("web/nav.js"), "utf8");
   assert.match(nav, /id: "sessions"/);
-  assert.match(nav, /id: "mine"/);
+  assert.doesNotMatch(nav, /id: "mine"/);
+  assert.match(nav, /if \(!authed\)/);
   assert.match(nav, /placeRecordCta/);
   assert.match(nav, /markCurrent\(anchor, "record", current\)/);
   assert.match(nav, /Sign in/);

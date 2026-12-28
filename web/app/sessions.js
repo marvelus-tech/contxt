@@ -1,7 +1,7 @@
 import { apiFetch, clearStoredSessionToken, loadApiConfig } from "./api-client.js";
 import { runAuthHandoff } from "./api-session.js";
 
-await runAuthHandoff("./api-config.json", { signInPath: "./index.html" });
+await runAuthHandoff("../app/api-config.json", { signInPath: "../app/index.html" });
 
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("session-list");
@@ -38,7 +38,7 @@ function formatUpdatedAt(iso) {
   }
 }
 
-const config = await loadApiConfig();
+const config = await loadApiConfig("../app/api-config.json");
 const apiBase = config.apiBaseUrl?.trim() ?? "";
 
 if (!apiBase) {
@@ -47,8 +47,8 @@ if (!apiBase) {
 } else {
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
   if (!me?.authenticated) {
-    const back = encodeURIComponent("/cntxt/app/sessions.html");
-    location.replace(`index.html?return=${back}`);
+    const back = encodeURIComponent(`${location.pathname}${location.search}`);
+    location.replace(`../app/?return=${back}`);
   } else {
     userLine.textContent = me.user?.email
       ? `Signed in as ${me.user.email}`
@@ -56,10 +56,12 @@ if (!apiBase) {
 
     const data = await apiFetch(apiBase, "/api/sessions");
     const sessions = data.sessions ?? [];
+    const demoLine = document.querySelector(".sessions-demo");
+    if (demoLine) demoLine.hidden = true;
     if (!sessions.length) {
       const li = document.createElement("li");
       li.className = "empty-state";
-      li.textContent = "No saved sessions yet. Record one and choose Save to my account.";
+      li.innerHTML = `No saved sessions yet. <a href="./record/">Record a session</a>, or <a href="./1992-debate/">open the demo</a>.`;
       listEl.appendChild(li);
     }
     for (const s of sessions) {
@@ -78,15 +80,18 @@ if (!apiBase) {
           const img = document.createElement("img");
           img.src = image;
           img.alt = "";
+          img.addEventListener("error", () => {
+            preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span><span class="session-card__fallback-label">No image yet</span></span>`;
+          });
           preview.replaceChildren(img);
         })
         .catch(() => {});
       const open = document.createElement("a");
-      open.href = `session.html?id=${encodeURIComponent(s.id)}`;
+      open.href = `../app/session.html?id=${encodeURIComponent(s.id)}`;
       open.textContent = s.title;
       const meta = document.createElement("p");
       meta.className = "meta";
-      meta.textContent = `${visibilityNote()} · Updated ${formatUpdatedAt(s.updatedAt)}`;
+      meta.textContent = `Updated ${formatUpdatedAt(s.updatedAt)}`;
       const actions = document.createElement("div");
       actions.className = "app-actions";
       const rename = document.createElement("button");
@@ -120,7 +125,7 @@ if (!apiBase) {
       const share = document.createElement("button");
       share.type = "button";
       share.className = "btn-tonal";
-      share.textContent = "Copy share link";
+      share.textContent = "Share";
       share.addEventListener("click", async () => {
         try {
           const data = await apiFetch(apiBase, `/api/sessions/${s.id}/share-link`, {
@@ -128,10 +133,10 @@ if (!apiBase) {
           });
           const token = String(data.shareToken ?? "").trim();
           if (!token) throw new Error("No share token returned.");
-          const url = new URL("share.html", location.href);
+          const url = new URL("../app/share.html", location.href);
           url.searchParams.set("t", token);
           await navigator.clipboard.writeText(url.toString());
-          showStatus("Read-only share link copied.");
+          showStatus("Share link copied.");
         } catch (err) {
           showStatus(err instanceof Error ? err.message : "Share link failed.", true);
         }
@@ -160,7 +165,7 @@ document.getElementById("btn-logout")?.addEventListener("click", async () => {
   if (!apiBase) return;
   await apiFetch(apiBase, "/auth/logout", { method: "POST" });
   clearStoredSessionToken(apiBase);
-  location.replace("index.html");
+  location.replace("../app/");
 });
 
 document.getElementById("btn-export")?.addEventListener("click", async () => {
@@ -186,5 +191,5 @@ document.getElementById("btn-delete-account")?.addEventListener("click", async (
   if (!confirm("Delete your account and all saved sessions? This cannot be undone.")) return;
   await apiFetch(apiBase, "/api/account", { method: "DELETE" });
   clearStoredSessionToken(apiBase);
-  location.replace("index.html");
+  location.replace("../app/");
 });

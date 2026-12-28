@@ -55,20 +55,22 @@ body.transcript-open .transcript-launch {
   visibility: hidden;
 }
 
+/* On a wide screen the transcript is a side rail. Shift the page so it does not cover the slide. */
 @media (min-width: 821px) {
-  body.record-live .record-layout,
-  body.saved-layout .session-layout,
-  body:has(.saved-layout) .session-layout,
-  body.present-shell .present-main {
-    padding-left: 6.5rem;
+  body.transcript-open .cntxt-main,
+  body.transcript-open .session-head,
+  body.transcript-open .transport,
+  body.transcript-open .record-body {
+    padding-left: calc(min(28rem, 100vw - 2rem) + 1.5rem);
+    box-sizing: border-box;
   }
+}
 
-  body.record-live.transcript-open .record-layout,
-  body.saved-layout.transcript-open .session-layout,
-  body:has(.saved-layout).transcript-open .session-layout,
-  body.present-shell.transcript-open .present-main {
-    padding-left: min(30.5rem, 40vw);
-  }
+/* Transcript stays in the page toolbar so the content grid matches the header. */
+.transcript-launch {
+  position: static;
+  left: auto;
+  top: auto;
 }
 
 .transcript-sheet[hidden] {
@@ -188,8 +190,8 @@ body.transcript-open .transcript-launch {
   body.saved-layout .topic-slide,
   body:has(.saved-layout) .topic-slide,
   body.present-shell .present-page {
-    padding-right: var(--cntxt-gutter, 1rem);
-    padding-bottom: 6.75rem;
+    padding-right: 0;
+    padding-bottom: 1.25rem;
     box-sizing: border-box;
   }
 
@@ -199,32 +201,11 @@ body.transcript-open .transcript-launch {
   }
 
   .transcript-launch {
-    top: auto;
-    right: max(0.85rem, env(safe-area-inset-right, 0px));
-    left: auto;
-    bottom: var(--record-dock-clearance, calc(10.4rem + env(safe-area-inset-bottom, 0px)));
+    position: static;
+    width: auto;
+    height: auto;
     min-width: 2.75rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .transcript-launch__meter {
-    width: 1.05rem;
-    height: 1rem;
-  }
-
-  .transcript-launch__meter span {
-    width: 3px;
-  }
-
-  .transcript-launch span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
+    min-height: 2.75rem;
   }
 
   .transcript-sheet {
@@ -240,12 +221,6 @@ body.transcript-open .transcript-launch {
 }
 
 @media (max-width: 820px) {
-  body.saved-layout .transcript-launch,
-  body:not(.record-live) .transcript-launch {
-    top: auto;
-    bottom: 1.25rem;
-  }
-
   body.saved-layout .transcript-sheet,
   body:not(.record-live) .transcript-sheet {
     bottom: 0.75rem;
@@ -253,19 +228,9 @@ body.transcript-open .transcript-launch {
   }
 }
 
-body.present-shell .transcript-launch {
-  bottom: var(--record-dock-clearance, calc(5.4rem + env(safe-area-inset-bottom, 0px)));
-}
-
 @media (max-width: 820px) {
-  body.present-shell .transcript-launch {
-    left: auto;
-    right: max(0.85rem, env(safe-area-inset-right, 0px));
-    bottom: calc(5.7rem + env(safe-area-inset-bottom, 0px));
-  }
-
   body.present-shell .present-page {
-    padding-right: 3.6rem;
+    padding-right: 0;
     padding-bottom: 5.5rem;
   }
 

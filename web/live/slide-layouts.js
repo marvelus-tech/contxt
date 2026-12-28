@@ -183,6 +183,7 @@ function weakSlideTitle(title, claim = "") {
   if (!clean) return true;
   if (/^(?:have|has|had|is|are|was|were|did|do|does|been|being|gone)\b/i.test(clean)) return true;
   if (/^(?:ross|american|americans|america|united|united states|people|country|bush|reagan|states|hanoi)$/i.test(clean)) return true;
+  if (/^(?:wikipedia|wikimedia(?: commons)?|britannica|debates\.org|encyclopedia britannica)$/i.test(clean)) return true;
   if (claim) {
     const claimClean = claim.replace(/[.!?]+$/g, "").trim();
     if (
@@ -376,6 +377,8 @@ function hookRepeatsTitle(title, hook) {
   // A quote that only adds a few trailing words is the same line as the title.
   if (spoken.startsWith(heading) && spoken.length <= heading.length + 24) return true;
   if (heading.startsWith(spoken) && heading.length <= spoken.length + 24) return true;
+  // A longer quote that still contains the slide title repeats the same line.
+  if (heading.length >= 18 && spoken.includes(heading)) return true;
   return false;
 }
 

@@ -1,13 +1,13 @@
 # CNTXT (live site)
 
-CNTXT is a general-purpose spoken-context companion for meetings, conversations, and debates. It is not debate technology and it does not rank speakers or declare outcomes. It transcribes speech, groups spoken claims into topics, and surfaces cited facts with source URLs while you talk or replay audio.
+CNTXT is a general-purpose spoken-context companion for meetings, conversations, and any spoken setting. It does not rank speakers or declare outcomes. It transcribes speech, groups spoken claims into topics, and surfaces cited facts with source URLs while you talk or replay audio.
 
 Canonical site: https://marvelus-tech.github.io/cntxt/
 
 ## What it does
 
 - Live Record: microphone audio through a short-lived transcription grant, same claim and research pipeline as offline replay.
-- Topic pages: each insight combines the spoken claim, speaker context, and cited facts that pass URL validation.
+- Topic slides: each slide combines the spoken claim, speaker context, and cited facts that pass URL validation.
 - Account sessions: private saves via the Cloudflare Worker API (sign in at app/).
 - Public hub: human-reviewed static sessions under sessions/ with a sessions.json manifest.
 
@@ -23,7 +23,7 @@ Checkable statistic and factual claims can trigger research. Cited facts must in
 - /cntxt/sessions/<slug>/ published session players (see sessions.json)
 - /cntxt/sessions/1992-debate/ sample preloaded session
 - /cntxt/app/ sign in
-- /cntxt/app/sessions.html private session list (auth required)
+- /cntxt/sessions/ private session list (auth required). /cntxt/app/sessions.html redirects here.
 - /cntxt/sessions/help/faq.html help
 - /cntxt/llms.txt this file
 

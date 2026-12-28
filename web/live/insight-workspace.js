@@ -35,10 +35,10 @@ const HOOK_MAX = 120;
 const HEADLINE_MAX = 56;
 
 const EMPTY_HERO =
-  '<p class="muted">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>';
+  '<p class="muted">Speak naturally. Cited facts from Wikipedia appear here as you talk.</p>';
 
 const EMPTY_HERO_LIVE_NO_FACTS =
-  '<p class="muted">No cited facts on this moment yet. Name a date, person, or number we can verify on Wikipedia.</p>';
+  '<p class="muted">No cited facts on this topic yet. Name a date, person, or number we can verify on Wikipedia.</p>';
 
 const EMPTY_HERO_SKIPPED =
   '<p class="muted">We could not verify this from Wikipedia. Try a specific date, name, or number.</p>';
@@ -191,7 +191,9 @@ function citationLabel(fact, { preferSourceTitle = true } = {}) {
 }
 
 function formatClock(ms) {
-  const total = Math.max(0, Math.floor(Number(ms) / 1000));
+  const value = Number(ms);
+  if (!Number.isFinite(value)) return "";
+  const total = Math.max(0, Math.floor(value / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = String(total % 60).padStart(2, "0");
   return `${minutes}:${seconds}`;
@@ -256,8 +258,9 @@ function isPlaceholderSpeaker(speaker) {
 
 function formatSpeaker(speaker, liveMode) {
   const raw = String(speaker ?? "").trim();
-  if (!raw) return liveMode ? "" : "Unknown speaker";
+  if (!raw) return "";
   if (liveMode && isPlaceholderSpeaker(speaker)) return "You";
+  if (/^unknown speaker$/i.test(raw) || isPlaceholderSpeaker(speaker)) return "";
   return raw;
 }
 
@@ -374,10 +377,8 @@ export function createInsightWorkspace(refs, options = {}) {
     syncLiveRail(open);
     if (live) {
       if (momentsPanel) momentsPanel.hidden = !open;
-    } else if (window.matchMedia("(max-width: 820px)").matches) {
-      if (momentsPanel) momentsPanel.hidden = !open;
     } else if (momentsPanel) {
-      momentsPanel.hidden = false;
+      momentsPanel.hidden = !open;
     }
     try {
       sessionStorage.setItem(SHEET_KEY, open ? "1" : "0");
@@ -430,7 +431,7 @@ export function createInsightWorkspace(refs, options = {}) {
       }
       return truncate(label, HEADLINE_MAX);
     }
-    return truncate(event.detail || "Moment", HEADLINE_MAX);
+    return truncate(event.detail || "Topic", HEADLINE_MAX);
   }
 
   function renderFeed() {
@@ -493,6 +494,28 @@ export function createInsightWorkspace(refs, options = {}) {
       feedEl.appendChild(li);
       feedNodes.push(li);
     }
+    // Saved snapshots can store topics without a timeline. Still list those topics.
+    if (!live && feedNodes.length === 0) {
+      for (const page of pages) {
+        const label = insightHeadline(page, live);
+        const hay = `${label} ${page.currentClaim ?? ""}`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+        const li = document.createElement("li");
+        li.className = "moments-row";
+        li.dataset.refId = page.id;
+        li.innerHTML = `<span class="row-label">${escapeHtml(label)}</span>`;
+        li.tabIndex = 0;
+        li.addEventListener("click", () => selectPage(page.id, false));
+        li.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectPage(page.id, false);
+          }
+        });
+        feedEl.appendChild(li);
+        feedNodes.push(li);
+      }
+    }
   }
 
   function factCardMarkup(fact, i, animateAttrs) {
@@ -525,7 +548,7 @@ export function createInsightWorkspace(refs, options = {}) {
     if (live) {
       return skipped ? skippedHeroCopy(page) : EMPTY_HERO_LIVE_NO_FACTS;
     }
-    return `<p class="muted">No cited facts on this moment yet.</p>`;
+    return `<p class="muted">No cited facts on this topic yet.</p>`;
   }
 
   function primarySourceFact(page) {
@@ -576,9 +599,8 @@ export function createInsightWorkspace(refs, options = {}) {
 
   function slideHelpers(page) {
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const eyebrow = speakerLabel
-      ? `${speakerLabel} · ${formatClock(page.createdAtMs)}`
-      : formatClock(page.createdAtMs);
+    const clock = formatClock(page.createdAtMs);
+    const eyebrow = [speakerLabel, clock].filter(Boolean).join(" · ");
     const factsList = page?.facts ?? [];
     const primaryFact = factsList[0];
     return {
@@ -603,12 +625,10 @@ export function createInsightWorkspace(refs, options = {}) {
     const hook = spokenHook(page);
     const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const speakerLine = speakerLabel
-      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
-      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+    const speakerLine = [speakerLabel, formatClock(page.createdAtMs)].filter(Boolean).join(" · ");
     const title = insightHeadline(page, live);
     return `
-    ${speakerLine}
+    ${speakerLine ? `<p class="speaker">${escapeHtml(speakerLine)}</p>` : ""}
     <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
     ${factsBlock}
     ${hookBlock}
@@ -645,7 +665,7 @@ export function createInsightWorkspace(refs, options = {}) {
 
     if (sessionMeta) {
       if (recordPhase === "stopped") {
-        sessionMeta.textContent = "Session complete · save your insights or record again";
+        sessionMeta.textContent = "Session complete. Save your slides or record again.";
       } else if (recordPhase === "paused") {
         sessionMeta.textContent = "Recording paused. Tap Resume to continue.";
       } else if (!sessionIsLive) {
@@ -659,10 +679,10 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "Researching on Wikipedia…";
             break;
           case "waitingSentence":
-            sessionMeta.textContent = "Finish a checkable sentence";
+            sessionMeta.textContent = "Finish the sentence";
             break;
           case "skipped":
-            sessionMeta.textContent = "Last claim skipped · open Moments for why";
+            sessionMeta.textContent = "Last claim skipped. Open Topics to see why.";
             break;
           case "noMatch":
             sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
@@ -671,7 +691,7 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "";
             break;
           default:
-            sessionMeta.textContent = "Insights appear as you speak";
+            sessionMeta.textContent = "Slides appear as you speak";
         }
       }
       sessionMeta.hidden = !sessionMeta.textContent;
@@ -683,7 +703,7 @@ export function createInsightWorkspace(refs, options = {}) {
       if (!sessionIsLive) {
         body = "Wikipedia · 0 lookups";
       } else if (status.state === "skipped") {
-        body = "Last claim skipped · open Moments for why";
+        body = "Last claim skipped. Open Topics to see why.";
       } else if (status.state === "noMatch") {
         body = "No on-topic Wikipedia match for the last claim";
       } else {
@@ -701,9 +721,9 @@ export function createInsightWorkspace(refs, options = {}) {
 
     if (momentsPeek) {
       if (insightCount > 0 || skippedCount > 0) {
-        momentsPeek.textContent = `${insightCount} insight${insightCount === 1 ? "" : "s"} · ${skippedCount} skipped`;
+        momentsPeek.textContent = `${insightCount} topic${insightCount === 1 ? "" : "s"} · ${skippedCount} skipped`;
       } else if (sessionIsLive) {
-        momentsPeek.textContent = "Moments list insights and skips as you talk";
+        momentsPeek.textContent = "Topics appear here as you talk";
       } else {
         momentsPeek.textContent = "";
       }
@@ -810,12 +830,16 @@ export function createInsightWorkspace(refs, options = {}) {
     }
     const active = detailEl.querySelector(".topic-slide.is-active");
     if (active) {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      active.scrollIntoView({
-        inline: "center",
-        block: "nearest",
-        behavior: reduced ? "auto" : "smooth",
-      });
+      const rect = active.getBoundingClientRect();
+      const offscreen = rect.bottom < 0 || rect.top > window.innerHeight;
+      if (offscreen) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        active.scrollIntoView({
+          inline: "nearest",
+          block: "nearest",
+          behavior: reduced ? "auto" : "smooth",
+        });
+      }
     }
   }
 
@@ -849,7 +873,7 @@ export function createInsightWorkspace(refs, options = {}) {
         ? skipped
           ? skippedHeroCopy(page)
           : EMPTY_HERO_LIVE_NO_FACTS
-        : `<p class="muted">No cited facts on this moment yet.</p>`;
+        : `<p class="muted">No cited facts on this topic yet.</p>`;
 
     const claims = (page.claims ?? [])
       .slice(0, 12)
@@ -873,15 +897,13 @@ export function createInsightWorkspace(refs, options = {}) {
 
     const presentBlock = live
       ? ""
-      : `<a class="btn-primary present-link" href="deck.html#${encodeURIComponent(page.id)}">Present this topic</a>`;
+      : "";
 
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const speakerLine = speakerLabel
-      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
-      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+    const speakerLine = [speakerLabel, formatClock(page.createdAtMs)].filter(Boolean).join(" · ");
 
     detailEl.innerHTML = `
-    ${speakerLine}
+    ${speakerLine ? `<p class="speaker">${escapeHtml(speakerLine)}</p>` : ""}
     <h3 class="sr-only">${escapeHtml(insightHeadline(page, live))}</h3>
     ${factsBlock}
     ${hookBlock}
@@ -913,14 +935,15 @@ export function createInsightWorkspace(refs, options = {}) {
     if (carouselCount) {
       carouselCount.textContent =
         slide?.continuation
-          ? `Insight ${Math.max(topicIdx, 0) + 1} of ${topicCount}, continued`
-          : `Insight ${Math.max(topicIdx, 0) + 1} of ${topicCount}`;
+          ? `Slide ${Math.max(topicIdx, 0) + 1} of ${topicCount}, continued`
+          : `Slide ${Math.max(topicIdx, 0) + 1} of ${topicCount}`;
     }
     if (btnPrev) btnPrev.disabled = idx <= 0;
     if (btnNext) btnNext.disabled = idx >= pageOrder.length - 1;
     const page = pageById.get(pageIdFromSlideId(selectedId));
-    const at = formatClock(page?.createdAtMs ?? 0);
-    if (momentsPeek) momentsPeek.textContent = `${topicOrder.length} moments · now at ${at}`;
+    const clock = formatClock(page?.createdAtMs);
+    const count = `${topicOrder.length} topic${topicOrder.length === 1 ? "" : "s"}`;
+    if (momentsPeek) momentsPeek.textContent = clock ? `${count} · ${clock}` : count;
   }
 
   function selectPage(pageId, writeHash = true) {
@@ -964,7 +987,7 @@ export function createInsightWorkspace(refs, options = {}) {
     } catch {
       stored = false;
     }
-    setMomentsOpen(desktop || stored);
+    setMomentsOpen(stored);
     syncBrowseAffordance();
   }
 
@@ -1072,11 +1095,7 @@ export function createInsightWorkspace(refs, options = {}) {
 
   window.matchMedia("(max-width: 820px)").addEventListener("change", () => {
     if (!ready) return;
-    if (window.matchMedia("(max-width: 820px)").matches && !momentsOpen && momentsPanel) {
-      momentsPanel.hidden = true;
-    } else if (momentsPanel && window.matchMedia("(min-width: 821px)").matches) {
-      momentsPanel.hidden = false;
-    }
+    if (momentsPanel) momentsPanel.hidden = !momentsOpen;
   });
 
   document.addEventListener("keydown", (event) => {

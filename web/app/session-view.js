@@ -43,13 +43,30 @@ if (!sessionId) {
         navPresent.hidden = false;
         navPresent.href = `present.html?id=${encodeURIComponent(sessionId)}`;
       }
+      const shareBtn = document.getElementById("btn-share");
+      if (shareBtn) {
+        shareBtn.hidden = false;
+        shareBtn.addEventListener("click", async () => {
+          try {
+            const shared = await apiFetch(apiBase, `/api/sessions/${sessionId}/share-link`, { method: "POST" });
+            const token = String(shared.shareToken ?? "").trim();
+            if (!token) throw new Error("No share token returned.");
+            const url = new URL("share.html", location.href);
+            url.searchParams.set("t", token);
+            await navigator.clipboard.writeText(url.toString());
+            shareBtn.textContent = "Link copied";
+          } catch (err) {
+            shareBtn.textContent = err instanceof Error ? err.message : "Share failed";
+          }
+        });
+      }
 
       const meta = document.getElementById("session-meta");
       if (meta) {
         if (normalized.transcriptOnly) {
-          meta.textContent = `Transcript · ${normalized.lineCount} line${normalized.lineCount === 1 ? "" : "s"} · your account`;
+          meta.textContent = `${normalized.lineCount} transcript line${normalized.lineCount === 1 ? "" : "s"}`;
         } else {
-          meta.textContent = `Read-only · ${citedCount} insight${citedCount === 1 ? "" : "s"} · your account`;
+          meta.textContent = `${citedCount} topic${citedCount === 1 ? "" : "s"}`;
         }
       }
 

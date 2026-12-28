@@ -454,13 +454,25 @@ body.record-live .record-coach {
   grid-template-columns: none;
 }
 
+.record-layout .workspace[hidden] {
+  display: none !important;
+}
+
+/* Saved sessions also load record.css. Keep the slide on the same grid as the title. */
+body.saved-layout .record-layout .workspace {
+  max-width: var(--cntxt-content-max);
+  margin-inline: auto;
+  padding-inline: var(--cntxt-gutter);
+  box-sizing: border-box;
+}
+
 .record-layout .workspace.moments-open {
   display: block;
 }
 
 .record-layout .insight-stage {
   position: relative;
-  padding: 1rem 1rem 1.25rem;
+  padding: 0.35rem 0 1.25rem;
   min-height: 18rem;
   padding-bottom: 1.25rem;
   display: flex;
@@ -550,7 +562,8 @@ body.record-live .record-coach {
   display: none !important;
 }
 
-.record-layout .insight-stage__head--live .browse-btn:not([hidden]) {
+/* Saved sessions also use record-layout. Keep this pin on the live record page only. */
+body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidden]) {
   position: fixed;
   right: var(--cntxt-gutter);
   top: calc(var(--cntxt-top-h) + 0.35rem);
@@ -606,7 +619,7 @@ body.record-live .record-coach {
 }
 
 @media (min-width: 821px) {
-  .record-layout .insight-stage__head--live .browse-btn {
+  body.record-live .record-layout .insight-stage__head--live .browse-btn {
     display: none;
   }
 }
@@ -668,6 +681,8 @@ body.record-live .record-coach {
 .record-layout .topic-slide.is-active {
   display: block;
   z-index: 2;
+  transform: none;
+  opacity: 1;
 }
 
 .record-layout .topic-slide.is-prior {
@@ -797,7 +812,7 @@ body.record-live .record-coach {
   border-radius: 11px;
 }
 @media (max-width: 639px) {
-  .record-layout .insight-stage { min-height: 0; padding: 0.65rem 0.35rem 0.85rem; }
+  .record-layout .insight-stage { min-height: 0; padding: 0.35rem 0 0.85rem; }
   .topic-slide__frame--present {
     display: grid;
     grid-template-columns: 4.75rem minmax(0, 1fr);
@@ -1863,12 +1878,12 @@ body.record-live .record-coach {
 
 @keyframes topic-slide-enter {
   from {
-    opacity: 0.5;
-    transform: scale(0.88) translateX(24px);
+    opacity: 0.4;
+    transform: translateX(12px);
   }
   to {
-    opacity: 0.72;
-    transform: scale(0.88) translateX(0);
+    opacity: 1;
+    transform: none;
   }
 }
 

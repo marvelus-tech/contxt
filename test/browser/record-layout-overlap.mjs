@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
 const root = resolve(import.meta.dirname, "../..");
+const API = "https://contxt-api.marvelus.workers.dev";
 
 const VIEWPORTS = [
   { name: "small", width: 360, height: 740 },
@@ -266,6 +267,7 @@ async function checkState(page, viewport, phase) {
     await scrollClear(page, "#record-coach", label);
     await scrollClear(page, ".insight-deck__empty", label);
     await assertControlReachable(page, "#btn-mic", label);
+    await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
     await assertControlReachable(page, "#btn-transcript", label);
     return;
   }
@@ -277,6 +279,7 @@ async function checkState(page, viewport, phase) {
     ".topic-slide.is-active .topic-slide__img",
   ];
   for (const sel of cardBits) await scrollClear(page, sel, label);
+  await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
   await assertControlReachable(page, "#btn-transcript", label);
 
   if (phase === "live" || phase === "paused") {
@@ -303,8 +306,23 @@ async function main() {
   try {
     for (const viewport of VIEWPORTS) {
       const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+      await context.route(`${API}/**`, async (route) => {
+        if (route.request().url().includes("/api/me")) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ authenticated: true, user: { email: "review@example.com" } }),
+          });
+          return;
+        }
+        await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      });
+      await context.addInitScript((api) => {
+        localStorage.setItem(`cntxt_session_bearer:${api}`, "test-token");
+      }, API);
       const page = await context.newPage();
-      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 });
+      await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
+      await page.waitForSelector("#account-chip:not([hidden])", { timeout: 10_000 });
       for (const phase of ["empty", "live", "paused", "stopped"]) {
         await checkState(page, viewport.name, phase);
       }

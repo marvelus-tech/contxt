@@ -26,7 +26,6 @@
     }
     @media (max-width: 820px) {
       .present-page {
-        padding-right: 4.4rem;
         padding-bottom: 7.5rem;
       }
     }
@@ -77,7 +76,8 @@
         CNTXT
       </a>
       <div class="cntxt-top__end">
-        <a class="cntxt-link" id="back-workspace" href="sessions.html">Back</a>
+        <a class="cntxt-link" id="back-workspace" href="../sessions/">Sessions</a>
+        <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript"><span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span><span>Transcript</span></button>
       </div>
     </div>
   </header>
@@ -85,18 +85,14 @@
     <p class="muted present-page">Loading presentation…</p>
   </main>
   <nav class="present-nav" aria-label="Slide navigation">
-    <button type="button" class="icon-btn" id="btn-slide-prev" aria-label="Previous insight" title="Previous insight">
+    <button type="button" class="icon-btn" id="btn-slide-prev" aria-label="Previous slide" title="Previous slide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
-    <button type="button" class="icon-btn" id="btn-slide-next" aria-label="Next insight" title="Next insight">
+    <button type="button" class="icon-btn" id="btn-slide-next" aria-label="Next slide" title="Next slide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
     </button>
   </nav>
   <script type="module" src="../shell.js"></script>
-  <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
-    <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span>Transcript</span>
-  </button>
   <script type="module" src="present-view.js"></script>
 </body>
 </html>

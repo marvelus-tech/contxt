@@ -11,7 +11,7 @@ const workspaceEl = document.getElementById("workspace");
 const btnPresent = document.getElementById("btn-present");
 
 if (!token) {
-  loadStatus.textContent = "Missing or invalid share link.";
+  loadStatus.innerHTML = `Missing or invalid share link. <a href="../sessions/">Open Sessions</a>`;
   loadStatus.classList.add("is-bad");
 } else {
   const config = await loadApiConfig();
@@ -98,7 +98,9 @@ if (!token) {
       workspaceEl.hidden = false;
     } catch (err) {
       loadStatus.textContent =
-        err instanceof Error ? err.message : "Could not load shared session.";
+        err instanceof Error && err.message !== "Not found."
+          ? err.message
+          : "This share link is missing or no longer available.";
       loadStatus.classList.add("is-bad");
     }
   }

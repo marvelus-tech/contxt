@@ -51,7 +51,7 @@ run("scripts/bake-session.mjs", [
   "--slug",
   "1992-debate",
   "--title",
-  "First 1992 presidential debate (Bush, Clinton, Perot), opening segment",
+  "1992 demo session",
   "--fixture",
   join(root, "samples/debate1992.json"),
   "--audio",
