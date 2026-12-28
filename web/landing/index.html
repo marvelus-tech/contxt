@@ -611,9 +611,9 @@
     .team-stage > img {
       display: block;
       width: 100%;
-      height: 36rem;
+      height: 38rem;
       object-fit: cover;
-      object-position: 50% 28%;
+      object-position: 50% 6%;
     }
     .team-piece {
       position: absolute;
@@ -689,7 +689,7 @@
     .team-card--chart svg { display: block; width: 100%; height: 7.4rem; }
     .team-card--source {
       left: 14.6rem;
-      bottom: 11.55rem;
+      bottom: 10.35rem;
       width: 13.4rem;
       transform: translateY(14px) rotate(-2deg);
     }
@@ -697,7 +697,7 @@
     .team-deck {
       right: 1.15rem;
       bottom: 1.15rem;
-      width: min(21.4rem, calc(100% - 2rem));
+      width: min(19.6rem, calc(100% - 2rem));
       padding: 1.15rem 1.2rem 1.2rem;
       background: #fff;
       color: #161513;
@@ -833,44 +833,50 @@
         border-radius: 0;
       }
       .team-canvas {
-        overflow: hidden;
-        border-radius: 4px;
-        background: #ddd8cf;
+        display: grid;
+        grid-template-columns: 7.6rem minmax(0, 1fr);
+        gap: 0.55rem;
+        overflow: visible;
+        border-radius: 0;
+        background: transparent;
       }
       .team-canvas > img {
-        height: 38rem;
-        object-position: 44% 12%;
+        grid-column: 1 / -1;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        object-position: 50% 42%;
         border-radius: 4px;
       }
       .team-piece {
-        position: absolute;
-        transform: none;
-      }
-      .team-said--a { left: 0.7rem; top: 13.15rem; width: min(15.4rem, calc(100% - 2.2rem)); }
-      .team-said--b { left: 0.7rem; right: auto; top: 17.35rem; width: min(15.8rem, calc(100% - 2.2rem)); max-width: none; }
-      .team-card--image {
-        left: 0.7rem;
+        position: relative;
+        left: auto;
         right: auto;
         top: auto;
-        bottom: 7.55rem;
-        width: 8.2rem;
+        bottom: auto;
+        transform: none;
+      }
+      .team-said--a,
+      .team-said--b {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+      }
+      .team-card--image {
+        order: 4;
+        width: 100%;
         padding: 0.28rem 0.28rem 0.45rem;
       }
       .team-card--image img { height: 4.4rem; }
       .team-card--source {
-        left: auto;
-        right: 0.7rem;
-        top: auto;
-        bottom: 7.7rem;
-        width: min(11.2rem, calc(100% - 10rem));
+        order: 5;
+        width: 100%;
         padding: 0.55rem 0.65rem 0.6rem;
       }
       .team-card--source .team-card__title { font-size: 0.82rem; }
       .team-card--fact {
-        left: 0.7rem;
-        right: 0.7rem;
-        top: auto;
-        bottom: 0.7rem;
+        order: 6;
+        grid-column: 1 / -1;
         width: auto;
       }
       .team-card--chart,
@@ -903,11 +909,8 @@
       .hero-panel { top: 10.45rem; width: min(14.5rem, calc(100% - 0.25rem)); }
       .hero-slide--chart .hero-panel { top: 10.4rem; }
       .hero-panel__fact { font-size: 1.2rem; }
-      .team-said--a { top: 12.55rem; }
-      .team-said--b { top: 16.65rem; }
-      .team-canvas > img { height: 36.2rem; }
-      .team-card--image { width: 7.6rem; bottom: 7.45rem; }
-      .team-card--source { width: min(10.4rem, calc(100% - 9.3rem)); bottom: 7.55rem; }
+      .team-canvas { grid-template-columns: 6.8rem minmax(0, 1fr); }
+      .team-card--image img { height: 4rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       .hero-slide,
@@ -1200,7 +1203,7 @@
       </div>
       <div class="team-stage" id="team-stage" data-team-step="0">
         <div class="team-canvas">
-        <img src="assets/team-talk.jpg" alt="A mixed team talking together around a table in a bright workspace" width="1800" height="1200">
+        <img src="assets/team-talk.jpg" alt="Two women and two men talking together around a table in a bright workspace" width="1280" height="720">
         <p class="team-piece team-said team-said--a" data-team-piece="0">Could the south roof carry a solar array?</p>
         <p class="team-piece team-said team-said--b" data-team-piece="1">What share of US power is solar now?</p>
         <figure class="team-piece team-card team-card--image" data-team-piece="2">
@@ -1294,7 +1297,7 @@
       </div>
       <div class="cntxt-foot__legal">
         <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="app/privacy.html">Privacy</a> · <a href="app/terms.html">Terms</a></p>
-        <p class="cntxt-foot__copy">Photographs: Monster4711 Berlin Wall, CC0. Claude Monet Water Lilies, public domain. NASA ISS Amazon River, public domain. NSF Josh Landis Antarctica, public domain. Dennis Schroeder, NREL rooftop solar, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain. Moe Magners team conversation, Pexels License.</p>
+        <p class="cntxt-foot__copy">Photographs: Monster4711 Berlin Wall, CC0. Claude Monet Water Lilies, public domain. NASA ISS Amazon River, public domain. NSF Josh Landis Antarctica, public domain. Dennis Schroeder, NREL rooftop solar, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain.</p>
       </div>
     </div>
   </footer>
