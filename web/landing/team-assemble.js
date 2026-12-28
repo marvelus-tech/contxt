@@ -2,8 +2,8 @@
  * Assemble the team demonstration as the conversation unfolds.
  */
 
-const STEP_MS = 1400;
-const LAST_STEP = 5;
+const STEP_MS = 1200;
+const LAST_STEP = 6;
 
 /**
  * @param {HTMLElement} root
@@ -20,11 +20,12 @@ export function mountTeamAssemble(root) {
   let userPaused = false;
 
   const labels = [
-    "Spoken line",
-    "Second spoken line",
+    "Spoken question",
+    "Follow up question",
+    "Photograph",
     "Cited fact",
-    "Source and image",
-    "Data",
+    "Chart",
+    "Source",
     "Presentation ready",
   ];
 
@@ -67,21 +68,21 @@ export function mountTeamAssemble(root) {
     tick();
   };
 
-  pauseBtn?.addEventListener("click", () => {
-    userPaused = !userPaused;
-    pauseBtn.setAttribute("aria-pressed", userPaused ? "true" : "false");
-    pauseBtn.textContent = userPaused ? "Play assembly" : "Pause assembly";
+  const setPaused = (next) => {
+    userPaused = next;
+    if (pauseBtn) {
+      pauseBtn.setAttribute("aria-pressed", userPaused ? "true" : "false");
+      pauseBtn.setAttribute("aria-label", userPaused ? "Play assembly" : "Pause assembly");
+    }
     if (userPaused) stop();
     else tick();
-  });
+  };
+
+  pauseBtn?.addEventListener("click", () => setPaused(!userPaused));
 
   replayBtn?.addEventListener("click", () => {
     started = true;
-    userPaused = false;
-    if (pauseBtn) {
-      pauseBtn.setAttribute("aria-pressed", "false");
-      pauseBtn.textContent = "Pause assembly";
-    }
+    setPaused(false);
     if (reduced.matches) {
       step = LAST_STEP;
       render();
@@ -114,7 +115,7 @@ export function mountTeamAssemble(root) {
         observer.disconnect();
       }
     },
-    { threshold: 0.35 },
+    { threshold: 0.28 },
   );
   observer.observe(root);
 }

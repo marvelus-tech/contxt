@@ -1,8 +1,9 @@
 /**
- * Cycle the landing hero examples without changing the stage size.
+ * Cycle hero examples. Each example speaks first, then context assembles.
  */
 
-const HOLD_MS = 5200;
+const PIECE_MS = 640;
+const HOLD_MS = 8200;
 
 /**
  * @param {HTMLElement} root
@@ -12,30 +13,51 @@ export function mountHeroCycle(root) {
   const slides = [...root.querySelectorAll("[data-hero-slide]")];
   const status = root.querySelector("[data-hero-status]");
   const pauseBtn = scope.querySelector("[data-hero-pause]");
-  const prevBtn = scope.querySelector("[data-hero-prev]");
-  const nextBtn = scope.querySelector("[data-hero-next]");
   if (slides.length === 0) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let index = 0;
   let paused = reduced.matches;
   let timer = 0;
+  let pieceTimers = [];
   let userPaused = false;
 
-  const announce = (manual) => {
-    if (!status || !manual) return;
+  const clearPieces = () => {
+    pieceTimers.forEach((id) => window.clearTimeout(id));
+    pieceTimers = [];
+  };
+
+  const assemble = (slide, instant) => {
+    clearPieces();
+    const pieces = [...slide.querySelectorAll("[data-hero-piece]")];
+    pieces.forEach((piece) => piece.classList.remove("is-in"));
+    if (instant || reduced.matches) {
+      pieces.forEach((piece) => piece.classList.add("is-in"));
+      return;
+    }
+    pieces.forEach((piece, i) => {
+      pieceTimers.push(window.setTimeout(() => piece.classList.add("is-in"), i * PIECE_MS));
+    });
+  };
+
+  const announce = () => {
+    if (!status) return;
     const said = slides[index]?.querySelector("[data-hero-said]")?.textContent?.trim() ?? "";
     status.textContent = said;
   };
 
-  const show = (next, manual = false) => {
+  const show = (next) => {
     index = (next + slides.length) % slides.length;
     slides.forEach((slide, i) => {
       const active = i === index;
       slide.classList.toggle("is-active", active);
       slide.setAttribute("aria-hidden", active ? "false" : "true");
+      if (!active) {
+        slide.querySelectorAll("[data-hero-piece]").forEach((piece) => piece.classList.remove("is-in"));
+      }
     });
-    announce(manual);
+    assemble(slides[index], paused || reduced.matches);
+    announce();
   };
 
   const stop = () => {
@@ -47,7 +69,7 @@ export function mountHeroCycle(root) {
     stop();
     if (paused || reduced.matches || slides.length < 2) return;
     timer = window.setTimeout(() => {
-      show(index + 1, false);
+      show(index + 1);
       schedule();
     }, HOLD_MS);
   };
@@ -57,20 +79,31 @@ export function mountHeroCycle(root) {
     userPaused = next;
     if (pauseBtn) {
       pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
-      pauseBtn.textContent = paused ? "Play examples" : "Pause examples";
+      pauseBtn.setAttribute("aria-label", paused ? "Play examples" : "Pause examples");
+      pauseBtn.dataset.paused = paused ? "true" : "false";
     }
-    if (paused) stop();
-    else schedule();
+    if (paused) {
+      stop();
+      assemble(slides[index], true);
+    } else {
+      assemble(slides[index], false);
+      schedule();
+    }
   };
 
   pauseBtn?.addEventListener("click", () => setPaused(!paused));
-  prevBtn?.addEventListener("click", () => {
-    show(index - 1, true);
-    if (!paused) schedule();
-  });
-  nextBtn?.addEventListener("click", () => {
-    show(index + 1, true);
-    if (!paused) schedule();
+
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      show(index + 1);
+      if (!paused) schedule();
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      show(index - 1);
+      if (!paused) schedule();
+    }
   });
 
   root.addEventListener("mouseenter", () => {
@@ -85,28 +118,15 @@ export function mountHeroCycle(root) {
       schedule();
     }
   });
-  root.addEventListener("focusin", () => {
-    if (!userPaused && !reduced.matches) {
-      paused = true;
-      stop();
-    }
-  });
-  root.addEventListener("focusout", (event) => {
-    if (root.contains(event.relatedTarget)) return;
-    if (!userPaused && !reduced.matches) {
-      paused = false;
-      schedule();
-    }
-  });
 
   reduced.addEventListener("change", () => {
     if (reduced.matches) setPaused(true);
   });
 
-  show(0, false);
+  show(0);
   if (pauseBtn) {
     pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
-    pauseBtn.textContent = paused ? "Play examples" : "Pause examples";
+    pauseBtn.setAttribute("aria-label", paused ? "Play examples" : "Pause examples");
   }
   schedule();
 }
