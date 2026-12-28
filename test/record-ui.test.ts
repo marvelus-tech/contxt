@@ -115,4 +115,9 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordCss, /\.meta-chip\[hidden\]|grid-template-areas/);
   assert.doesNotMatch(recordCss, /record-transport-btn--stop[\s\S]{0,180}clip:\s*rect/);
   assert.doesNotMatch(workspace, /so far · live/);
+  assert.match(recordCss, /safe-area-inset-bottom/);
+  assert.match(recordCss, /record-control-wrap__label \{\s*display: inline/);
+  assert.match(recordJs, /idle: "Record"/);
+  assert.match(recordCss, /padding: 0\.55rem var\(--cntxt-gutter\) 0\.85rem/);
+  assert.match(recordCss, /calc\(0\.9rem \+ env\(safe-area-inset-bottom/);
 });

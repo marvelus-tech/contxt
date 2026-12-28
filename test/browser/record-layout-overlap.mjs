@@ -97,8 +97,10 @@ async function injectLiveCards(page) {
               </div>
             </div>
             <div class="topic-slide__body">
-              <p class="topic-slide__eyebrow">You · 0:27</p>
-              <h3 class="topic-slide__title">George H. W. Bush vomiting incident</h3>
+              <div class="topic-slide__heading">
+                <p class="topic-slide__eyebrow">You · 0:27</p>
+                <h3 class="topic-slide__title">George H. W. Bush vomiting incident</h3>
+              </div>
               <p class="topic-slide__insight">While attending a banquet hosted by Prime Minister of Japan Kiichi Miyazawa on January 8, 1992, President of the United States George H. W. Bush fainted after vomiting onto Miyazawa's lap at around 20:20 JST. The visit was part of a twelve-day trade trip across Asia.</p>
               <a class="topic-slide__source source-chip" href="https://en.wikipedia.org/wiki/George_H._W._Bush_vomiting_incident">Wikipedia</a>
             </div>
@@ -201,12 +203,57 @@ async function assertControlReachable(page, selector, label) {
   assert.ok(hit.ok, `${label}: ${selector} is not reachable (${hit.reason})`);
 }
 
+async function assertScrollportSeparated(page, label) {
+  const result = await page.evaluate(() => {
+    const head = document.querySelector(".session-head");
+    const body = document.querySelector(".record-body");
+    const dock = document.querySelector(".record-dock");
+    const headBox = head.getBoundingClientRect();
+    const bodyBox = body.getBoundingClientRect();
+    const dockBox = dock.getBoundingClientRect();
+    body.scrollTop = Math.min(body.scrollHeight, 180);
+    const headerHit = document.elementFromPoint(Math.round(headBox.left + 48), Math.round(headBox.bottom - 8));
+    const dockHit = document.elementFromPoint(Math.round(dockBox.left + 48), Math.round(dockBox.top + 10));
+    const headerText = headerHit?.closest?.(".record-body") ? headerHit.textContent?.trim().slice(0, 40) : "";
+    const dockText = dockHit?.closest?.(".record-body") ? dockHit.textContent?.trim().slice(0, 40) : "";
+    const meta = document.getElementById("session-meta");
+    const metaBox = meta && !meta.hidden ? meta.getBoundingClientRect() : null;
+    const dockPad = Number.parseFloat(getComputedStyle(dock).paddingBottom);
+    return {
+      headBottom: headBox.bottom,
+      bodyTop: bodyBox.top,
+      bodyBottom: bodyBox.bottom,
+      dockTop: dockBox.top,
+      headerText,
+      dockText,
+      headBg: getComputedStyle(head).backgroundColor,
+      dockBg: getComputedStyle(dock).backgroundColor,
+      metaBottom: metaBox ? metaBox.bottom : null,
+      dockPad,
+    };
+  });
+  assert.ok(result.bodyTop >= result.headBottom - 1, `${label}: scrollport overlaps the session header`);
+  assert.ok(result.bodyBottom <= result.dockTop - 4, `${label}: scrollport sits flush against the recording bar`);
+  assert.equal(result.headerText, "", `${label}: scrolled content is visible in the header (${result.headerText})`);
+  assert.equal(result.dockText, "", `${label}: scrolled content is visible in the recording bar (${result.dockText})`);
+  assert.notEqual(result.headBg, "rgba(0, 0, 0, 0)", `${label}: session header background is transparent`);
+  assert.notEqual(result.dockBg, "rgba(0, 0, 0, 0)", `${label}: recording bar background is transparent`);
+  if (result.metaBottom != null) {
+    assert.ok(
+      result.bodyTop - result.metaBottom >= 8,
+      `${label}: session header copy sits too close to scrolled content (${result.bodyTop - result.metaBottom}px)`,
+    );
+  }
+  assert.ok(result.dockPad >= 12, `${label}: recording bar bottom padding is ${result.dockPad}px`);
+}
+
 async function checkState(page, viewport, phase) {
   const label = `${viewport}-${phase}`;
   await setPhase(page, phase);
   if (phase !== "empty") await injectLiveCards(page);
 
   const snap = await measure(page);
+  await assertScrollportSeparated(page, label);
   if (phase === "stopped") {
     assert.ok(snap.dock, `${label}: save bar missing after stop`);
     assert.ok(snap.dock.bottom <= snap.viewport.height + 1, `${label}: save bar extends below the viewport`);

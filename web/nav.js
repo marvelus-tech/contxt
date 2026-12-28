@@ -31,10 +31,6 @@ function signedIn() {
   return Boolean(document.querySelector(".account-menu"));
 }
 
-function onRecordPage() {
-  return /\/sessions\/record\/?$/.test(location.pathname.replace(/index\.html$/, ""));
-}
-
 function currentId(root) {
   const path = location.pathname.replace(/\/index\.html$/, "/");
   if (path.includes("/app/sessions.html") || path.includes("/app/session.html")) return "mine";
@@ -47,11 +43,9 @@ function currentId(root) {
 }
 
 function items(root, authed) {
-  const list = [];
+  const list = [{ id: "sessions", href: `${root}sessions/`, label: "Sessions" }];
   if (authed) {
     list.push({ id: "mine", href: `${root}app/sessions.html`, label: "My sessions" });
-  } else {
-    list.push({ id: "sessions", href: `${root}sessions/`, label: "Sessions" });
   }
   list.push({ id: "demo", href: `${root}sessions/1992-debate/`, label: "Demo" });
   list.push({ id: "questions", href: `${root}sessions/help/faq.html`, label: "Questions" });
@@ -78,7 +72,16 @@ function fillDesktop(nav, list, current) {
   }
 }
 
-function fillMobile(nav, list, current, recordHref, showRecord) {
+const RECORD_MARK =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>';
+
+function setRecordLabel(anchor, current) {
+  anchor.classList.add("cntxt-link--cta");
+  anchor.innerHTML = `${RECORD_MARK}<span>Record</span>`;
+  markCurrent(anchor, "record", current);
+}
+
+function fillMobile(nav, list, current, recordHref, root, authed) {
   nav.replaceChildren();
   for (const item of list) {
     const a = document.createElement("a");
@@ -87,32 +90,37 @@ function fillMobile(nav, list, current, recordHref, showRecord) {
     markCurrent(a, item.id, current);
     nav.append(a);
   }
-  if (showRecord) {
-    const record = document.createElement("a");
-    record.href = recordHref;
-    record.textContent = "Record";
-    nav.append(record);
+  if (!authed) {
+    const signIn = document.createElement("a");
+    signIn.href = `${root}app/`;
+    signIn.textContent = "Sign in";
+    nav.append(signIn);
   }
+  const record = document.createElement("a");
+  record.href = recordHref;
+  setRecordLabel(record, current);
+  nav.append(record);
 }
 
-function ensureRecordCta(end, recordHref, showRecord) {
+function placeRecordCta(end, cta) {
+  const chip = end.querySelector("#account-chip, .account-chip, .account-menu");
+  const signIn = end.querySelector("[data-hide-when-signed-in]");
+  const toggle = end.querySelector(".nav-toggle");
+  const before = chip ?? signIn ?? toggle;
+  if (before) end.insertBefore(cta, before);
+  else end.append(cta);
+}
+
+function ensureRecordCta(end, recordHref, current) {
   let cta = end.querySelector("[data-cntxt-record]");
-  if (!showRecord) {
-    cta?.remove();
-    return;
-  }
   if (!cta) {
     cta = document.createElement("a");
     cta.setAttribute("data-cntxt-record", "");
-    const chip = end.querySelector("#account-chip, .account-chip, .account-menu");
-    const toggle = end.querySelector(".nav-toggle");
-    if (chip) end.insertBefore(cta, chip);
-    else if (toggle) end.insertBefore(cta, toggle);
-    else end.append(cta);
   }
+  placeRecordCta(end, cta);
   cta.className = "cntxt-link cntxt-link--cta";
   cta.href = recordHref;
-  cta.textContent = "Record";
+  setRecordLabel(cta, current);
 }
 
 export function mountSharedNav() {
@@ -123,13 +131,12 @@ export function mountSharedNav() {
   const current = currentId(root);
   const list = items(root, authed);
   const recordHref = `${root}sessions/record/`;
-  const showRecord = !onRecordPage();
 
   const desktop = header.querySelector(".cntxt-top__desktop");
   if (desktop) fillDesktop(desktop, list, current);
 
   const mobile = header.querySelector(".cntxt-nav-mobile, .landing-nav-mobile");
-  if (mobile) fillMobile(mobile, list, current, recordHref, showRecord);
+  if (mobile) fillMobile(mobile, list, current, recordHref, root, authed);
 
   const end = header.querySelector(".cntxt-top__end");
   if (end) {
@@ -138,7 +145,10 @@ export function mountSharedNav() {
         el.remove();
       }
     });
-    ensureRecordCta(end, recordHref, showRecord);
+    // Keep Record on the record page so the current page stays marked.
+    if (header.querySelector(".cntxt-top__desktop, .cntxt-nav-mobile, .landing-nav-mobile, [data-cntxt-record]")) {
+      ensureRecordCta(end, recordHref, current);
+    }
   }
 }
 

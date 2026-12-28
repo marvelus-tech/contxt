@@ -305,7 +305,7 @@ function setSpeechTeaser(text) {
 }
 
 const IDLE_LABEL_COPY = {
-  idle: "Start live session",
+  idle: "Record",
   "requesting-permission": "Allow microphone",
   connecting: "Connecting…",
   reconnecting: "Reconnecting…",
@@ -318,7 +318,7 @@ function setIdleTransportLabel(phase) {
   if (failedPhases.has(phase)) {
     label = "Start again";
   }
-  btnMic.setAttribute("aria-label", label);
+  btnMic.setAttribute("aria-label", phase === "idle" || !phase ? "Start recording" : label);
   micLabel.textContent = label;
 }
 

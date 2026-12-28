@@ -223,40 +223,51 @@ details:focus-visible {
 .cntxt-top__end {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin-left: auto;
 }
 
 .cntxt-top__nav {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.4rem;
   list-style: none;
   margin: 0;
-  padding: 0.2rem;
+  padding: 0;
   background: transparent;
-  border-radius: 999px;
 }
 
-.cntxt-link {
+.cntxt-link,
+.cntxt-nav-mobile a,
+.landing-nav-mobile a,
+.nav-toggle,
+.account-menu__trigger {
   font-family: var(--sans);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 450;
   letter-spacing: 0;
   text-transform: none;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  padding: 0.35rem 0.8rem;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.05rem;
   white-space: nowrap;
-  color: var(--muted);
-  border-radius: 999px;
+  color: var(--ink);
+  background: #eceae4;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  cursor: pointer;
 }
-.cntxt-link svg {
-  width: 1.05rem;
-  height: 1.05rem;
+.cntxt-link svg,
+.cntxt-link--cta svg,
+.cntxt-nav-mobile a svg,
+.landing-nav-mobile a svg {
+  width: 1rem;
+  height: 1rem;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.8;
@@ -264,17 +275,63 @@ details:focus-visible {
   stroke-linejoin: round;
   flex-shrink: 0;
 }
-.cntxt-link:hover {
+.cntxt-link:hover,
+.cntxt-nav-mobile a:hover,
+.landing-nav-mobile a:hover,
+.nav-toggle:hover,
+.account-menu__trigger:hover {
   color: var(--ink);
-  background: color-mix(in srgb, #fff 55%, transparent);
+  background: #e3e0d8;
 }
-.cntxt-link[aria-current="page"] {
-  color: var(--accent);
-  background: var(--accent-soft);
+.cntxt-link[aria-current="page"],
+.cntxt-nav-mobile a[aria-current="page"],
+.landing-nav-mobile a[aria-current="page"] {
+  color: #fff;
+  background: #161513;
   box-shadow: none;
+}
+.cntxt-link[aria-current="page"]:hover,
+.cntxt-nav-mobile a[aria-current="page"]:hover,
+.landing-nav-mobile a[aria-current="page"]:hover {
+  color: #fff;
+  background: #2a2824;
+}
+.cntxt-link:focus-visible,
+.cntxt-link--cta:focus-visible,
+.cntxt-nav-mobile a:focus-visible,
+.landing-nav-mobile a:focus-visible,
+.nav-toggle:focus-visible,
+.account-menu__trigger:focus-visible,
+.cntxt-link[aria-current="page"]:focus-visible,
+.cntxt-nav-mobile a[aria-current="page"]:focus-visible,
+.landing-nav-mobile a[aria-current="page"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .cntxt-link--cta,
+.cntxt-nav-mobile a.cntxt-link--cta,
+.landing-nav-mobile a.cntxt-link--cta {
+  background: #161513;
+  color: #fff;
+  font-weight: 500;
+  box-shadow: none;
+  border: 0;
+  border-radius: 10px;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.05rem;
+}
+.cntxt-link--cta:hover,
+.cntxt-nav-mobile a.cntxt-link--cta:hover,
+.landing-nav-mobile a.cntxt-link--cta:hover {
+  background: #2a2824;
+  color: #fff;
+}
+.cntxt-link--cta svg circle {
+  fill: currentColor;
+  stroke: none;
+}
+
 .btn-primary,
 .btn-secondary,
 .btn-tonal,
@@ -295,21 +352,19 @@ details:focus-visible {
   border: 1px solid transparent;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
-.cntxt-link--cta:active,
 .btn-primary:active,
 .btn-secondary:active,
 .btn-tonal:active,
-.btn-record:active {
+.btn-record:active,
+.cntxt-link--cta:active {
   transform: scale(0.98);
 }
 
-.cntxt-link--cta,
 .btn-primary {
   background: var(--accent);
   color: #fff;
   box-shadow: 0 8px 18px -10px rgba(29, 78, 216, 0.55);
 }
-.cntxt-link--cta:hover,
 .btn-primary:hover {
   background: var(--accent-hover);
   color: #fff;
@@ -367,8 +422,7 @@ details:focus-visible {
 .btn-primary svg,
 .btn-secondary svg,
 .btn-tonal svg,
-.btn-record svg,
-.cntxt-link--cta svg {
+.btn-record svg {
   width: 1.05rem;
   height: 1.05rem;
   stroke: currentColor;
@@ -418,14 +472,10 @@ details:focus-visible {
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
+  min-width: 2.75rem;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
   color: var(--ink);
-  border-radius: 12px;
-  cursor: pointer;
-  box-shadow: var(--depth-1);
 }
 .nav-toggle__bars {
   position: relative;
@@ -466,29 +516,15 @@ details:focus-visible {
 .cntxt-nav-mobile {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.4rem;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .landing-nav-mobile a,
 .cntxt-nav-mobile a {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 2.75rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 12px;
-  text-decoration: none;
-  color: var(--ink);
-  font-weight: 600;
-}
-.landing-nav-mobile a:hover,
-.cntxt-nav-mobile a:hover,
-.landing-nav-mobile a[aria-current="page"],
-.cntxt-nav-mobile a[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--accent);
+  width: 100%;
+  justify-content: flex-start;
 }
 
 .account-chip,
@@ -502,17 +538,7 @@ details:focus-visible {
   display: none !important;
 }
 .account-menu__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  padding: 0.2rem 0.55rem 0.2rem 0.25rem;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  border-radius: 999px;
-  cursor: pointer;
-  color: var(--ink);
-  box-shadow: var(--depth-1);
+  padding: 0.2rem 0.7rem 0.2rem 0.25rem;
 }
 .account-menu__avatar {
   width: 1.85rem;
@@ -561,22 +587,27 @@ details:focus-visible {
 .account-chip__signout {
   display: flex;
   align-items: center;
-  min-height: 2.5rem;
-  padding: 0.4rem 0.65rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
   border: 0;
   background: transparent;
   border-radius: 10px;
   text-decoration: none;
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-weight: 450;
   cursor: pointer;
   text-align: left;
 }
 .account-menu__panel a:hover,
 .account-chip__signout:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: #eceae4;
+  color: var(--ink);
+}
+.account-menu__panel a:focus-visible,
+.account-chip__signout:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .page-head {
@@ -823,11 +854,19 @@ textarea:hover {
 }
 
 @media (max-width: 859px) {
+  .cntxt-foot--brand .cntxt-foot__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Full desktop nav plus a long account email does not fit until about 1100px. */
+@media (max-width: 1099px) {
   .account-chip__email {
     display: none;
   }
-  .cntxt-foot--brand .cntxt-foot__grid {
-    grid-template-columns: 1fr 1fr;
+  .account-menu__trigger {
+    min-width: 2.75rem;
+    padding-inline: 0.35rem;
   }
 }
 
@@ -837,6 +876,13 @@ textarea:hover {
   }
   .cntxt-foot--brand .cntxt-foot__grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 360px cannot fit Record, Sign in, and the menu button in one header row. */
+@media (max-width: 379px) {
+  .cntxt-top__end [data-hide-when-signed-in] {
+    display: none;
   }
 }
 

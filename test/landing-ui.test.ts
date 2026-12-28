@@ -65,4 +65,18 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /sessions\/help\/faq\.html">Questions/);
   assert.match(html, /href="app\/privacy\.html">Privacy/);
   assert.match(html, /href="app\/terms\.html">Terms/);
+
+  const shared = await readFile(resolve("web/shared.css"), "utf8");
+  assert.match(shared, /\.cntxt-link--cta[\s\S]*background: #161513/);
+  assert.match(shared, /\.cntxt-link,[\s\S]*background: #eceae4/);
+  assert.match(shared, /border-radius: 10px/);
+  assert.match(html, /cntxt-link--cta[\s\S]*Record/);
+  const nav = await readFile(resolve("web/nav.js"), "utf8");
+  assert.match(nav, /id: "sessions"/);
+  assert.match(nav, /id: "mine"/);
+  assert.match(nav, /placeRecordCta/);
+  assert.match(nav, /markCurrent\(anchor, "record", current\)/);
+  assert.match(nav, /Sign in/);
+  assert.match(shared, /max-width: 1099px[\s\S]*account-chip__email/);
+  assert.match(shared, /max-width: 379px[\s\S]*data-hide-when-signed-in/);
 });

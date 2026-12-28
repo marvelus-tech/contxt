@@ -38,12 +38,13 @@ if (top) top.classList.add("is-revealed");
 
 const path = location.pathname.replace(/\/index\.html$/, "/");
 for (const link of document.querySelectorAll(".cntxt-top a[href], .cntxt-nav-panel a[href], .landing-nav-mobile a[href]")) {
-  if (!(link instanceof HTMLAnchorElement)) continue;
+  if (!(link instanceof HTMLAnchorElement) || link.classList.contains("cntxt-brand")) continue;
   try {
     const url = new URL(link.href, location.href);
     const hrefPath = url.pathname.replace(/\/index\.html$/, "/");
-    if (hrefPath === path || (hrefPath !== "/" && path.startsWith(hrefPath) && hrefPath.length > 1)) {
-      if (!link.getAttribute("aria-current")) link.setAttribute("aria-current", "page");
+    // Exact match only. A prefix check marks Sessions current on every /sessions/* page.
+    if (hrefPath === path && !link.getAttribute("aria-current")) {
+      link.setAttribute("aria-current", "page");
     }
   } catch {
     /* ignore bad hrefs */
