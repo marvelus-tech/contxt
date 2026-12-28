@@ -379,7 +379,29 @@ test("slide copy drops a repeated title and duplicate source chips", () => {
     ],
   });
   assert.match(html, /Earth(?:'|&#39;)s highest mountain above sea level/);
-  assert.equal((html.match(/>Source: Wikipedia</g) ?? []).length, 1);
+  assert.match(html, /Sources:/);
+  assert.equal((html.match(/>Wikipedia</g) ?? []).length, 1);
+  assert.doesNotMatch(html, /Source: Wikipedia/);
+  const multi = renderSlideFrameHtml({
+    id: "washu-sources",
+    title: "Washington University in St. Louis",
+    facts: [
+      {
+        text: "Washington University in St. Louis is a private research university.",
+        sourceUrl: "https://en.wikipedia.org/wiki/Washington_University_in_St._Louis",
+      },
+      {
+        text: "The university publishes campus visit information for guests.",
+        sourceUrl: "https://wustl.edu/visit",
+        sourceTitle: "Company website",
+        citationLabel: "Company website",
+      },
+    ],
+  });
+  assert.match(multi, /Sources:/);
+  assert.match(multi, />Wikipedia<\/a>, <a[^>]*>Company website<\/a>/);
+  assert.equal((multi.match(/href="https:\/\/en\.wikipedia\.org\/wiki\/Washington_University_in_St\._Louis"/g) ?? []).length, 1);
+  assert.equal((multi.match(/href="https:\/\/wustl\.edu\/visit"/g) ?? []).length, 1);
   const reef = renderSlideFrameHtml({
     id: "reef",
     title: "Great Barrier Reef",

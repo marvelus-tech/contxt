@@ -125,11 +125,17 @@
 }
 
 .slide-sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.85rem;
-  margin-top: auto;
+  display: block;
+  margin: auto 0 0;
   padding-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.slide-sources__label {
+  color: var(--muted);
 }
 
 .slide-layout .topic-slide__source,

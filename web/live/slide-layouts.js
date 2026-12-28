@@ -401,7 +401,7 @@ function sourceLinksHtml(page) {
     if (seen.has(key)) continue;
     if (!knowledge && !/^https?:\/\//i.test(href)) continue;
     seen.add(key);
-    const label = escapeHtml(`Source: ${labelText}`);
+    const label = escapeHtml(labelText);
     if (knowledge) {
       chips.push(`<span class="topic-slide__source source-chip">${label}</span>`);
     } else {
@@ -411,7 +411,7 @@ function sourceLinksHtml(page) {
     }
   }
   if (!chips.length) return "";
-  return `<div class="slide-sources" aria-label="Sources">${chips.join("")}</div>`;
+  return `<p class="slide-sources" aria-label="Sources"><span class="slide-sources__label">Sources:</span> ${chips.join(", ")}</p>`;
 }
 
 function mediaFigure(image, { eager = false, extraClass = "" } = {}) {

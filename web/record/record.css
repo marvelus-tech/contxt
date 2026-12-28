@@ -138,7 +138,7 @@ body.record-live .record-body {
   }
 
   body.record-live .slide-gallery__open {
-    margin-top: 0.4rem;
+    margin-top: 0.85rem;
   }
 }
 
@@ -263,6 +263,36 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
   body.record-live .slide-layout--image-pair:has(.topic-slide__support) .slide-media {
     max-height: 8.5rem;
   }
+
+  /* A tall live slide still has to show the quote and Sources above the recording bar. */
+  body.record-live .slide-layout {
+    gap: 0.4rem;
+    padding: 0.6rem;
+  }
+
+  body.record-live .slide-layout__body {
+    gap: 0.4rem;
+  }
+
+  body.record-live .slide-layout .topic-slide__support {
+    gap: 0.35rem;
+  }
+
+  body.record-live .slide-gallery__mosaic .slide-gallery__tile.slide-media--hero,
+  body.record-live .slide-gallery__mosaic .slide-media--hero,
+  body.record-live .slide-layout--image-split .slide-media,
+  body.record-live .slide-layout--image-wide .slide-media,
+  body.record-live .slide-layout--image-pair .slide-media,
+  body.record-live .slide-layout--image-split .slide-media.is-portrait,
+  body.record-live .slide-layout--image-wide .slide-media.is-portrait,
+  body.record-live .slide-gallery__mosaic .slide-media--hero.is-portrait {
+    max-height: min(8.75rem, 20vh);
+  }
+
+  body.record-live .record-body {
+    padding-bottom: 1.75rem;
+    scroll-padding-bottom: 1.75rem;
+  }
 }
 
 @media (max-width: 360px) {
@@ -310,7 +340,7 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
   }
 
   body.record-live .slide-layout:has(.topic-slide__support) .slide-gallery__open {
-    margin-top: 0.2rem;
+    margin-top: 0.55rem;
     min-height: 2rem;
   }
 
@@ -1492,8 +1522,8 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
   min-width: 6.5rem;
   max-width: 18rem;
   height: var(--record-spectrum-h);
-  padding: 0;
-  background: transparent;
+  padding: 0.15rem 0.1rem;
+  background: #fff;
   border: 0;
   position: relative;
 }
@@ -1521,22 +1551,32 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
 }
 
 .record-spectrum__col::after {
-  content: "";
-  display: block;
-  width: 100%;
-  min-height: 0.55rem;
-  height: calc(38% + (var(--level) * 62%));
-  border-radius: 2px;
-  background: #1d4ed8;
-}
-
-.record-spectrum__stack,
-.record-spectrum__seg {
   display: none;
 }
 
-.record-dock.is-paused .record-spectrum__col::after {
-  background: #93b4f5;
+.record-spectrum__stack {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+}
+
+.record-spectrum__seg {
+  display: block;
+  flex: 1 1 0;
+  min-height: 2px;
+  border-radius: 1px;
+  background: #eceae4;
+}
+
+.record-spectrum__seg.is-on {
+  background: #8a857c;
+}
+
+.record-dock.is-paused .record-spectrum__seg.is-on {
+  background: #b5b0a8;
 }
 
 .record-dock__footer {

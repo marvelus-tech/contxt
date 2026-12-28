@@ -248,6 +248,77 @@ async function assertScrollportSeparated(page, label) {
   assert.ok(result.dockPad >= 12, `${label}: recording bar bottom padding is ${result.dockPad}px`);
 }
 
+async function injectTallSlide(page) {
+  await page.evaluate(() => {
+    const deck = document.getElementById("topic-detail");
+    if (!deck) return;
+    deck.innerHTML = `
+      <article class="topic-slide is-active" data-page-id="washu-tall">
+        <div class="topic-slide__frame topic-slide__frame--present slide-layout slide-layout--image-split" data-layout="image-split">
+          <div class="slide-layout__media">
+            <div class="slide-gallery" data-gallery>
+              <div class="slide-gallery__mosaic" data-count="1">
+                <figure class="slide-media slide-media--hero">
+                  <img class="topic-slide__img" alt="Campus" width="960" height="640"
+                    src="data:image/svg+xml,${encodeURIComponent(
+                      `<svg xmlns='http://www.w3.org/2000/svg' width='960' height='640'><rect width='960' height='640' fill='#8eb4d4'/><rect x='180' y='220' width='600' height='280' fill='#d9d3c7'/></svg>`,
+                    )}">
+                </figure>
+              </div>
+              <button type="button" class="slide-gallery__open">View 8 images</button>
+            </div>
+          </div>
+          <div class="topic-slide__body slide-layout__body">
+            <div class="topic-slide__heading">
+              <p class="topic-slide__eyebrow">You · 0:35</p>
+              <h3 class="topic-slide__title">Washington University in St. Louis</h3>
+            </div>
+            <p class="topic-slide__insight">Washington University in St. Louis is a private research university in the St. Louis metropolitan area, Missouri, United States.</p>
+            <ul class="topic-slide__support" aria-label="Supporting context">
+              <li>The university publishes campus visit information for guests and lists upcoming events on its website.</li>
+              <li>Its Danforth Campus sits beside Forest Park in St. Louis.</li>
+            </ul>
+            <p class="spoken-hook">"The debate is taking place before an audience in the athletic complex."</p>
+            <p class="slide-sources" aria-label="Sources"><span class="slide-sources__label">Sources:</span> <a class="topic-slide__source source-chip" href="https://en.wikipedia.org/wiki/Washington_University_in_St._Louis">Wikipedia</a>, <a class="topic-slide__source source-chip" href="https://wustl.edu/visit">Company website</a></p>
+          </div>
+        </div>
+      </article>`;
+  });
+}
+
+async function assertTallSlideClearsDock(page, label) {
+  await injectTallSlide(page);
+  await page.evaluate(() => {
+    const body = document.querySelector(".record-body");
+    if (body) body.scrollTop = 0;
+  });
+  for (const sel of [".spoken-hook", ".slide-sources", ".slide-gallery__open", ".topic-slide__title"]) {
+    await scrollClear(page, sel, `${label} tall`);
+  }
+  await page.evaluate(() => {
+    const body = document.querySelector(".record-body");
+    if (body) body.scrollTop = body.scrollHeight;
+  });
+  const end = await page.evaluate(() => {
+    const dock = document.querySelector(".record-dock").getBoundingClientRect();
+    const sources = document.querySelector(".slide-sources").getBoundingClientRect();
+    const quote = document.querySelector(".spoken-hook").getBoundingClientRect();
+    return {
+      quoteBottom: quote.bottom,
+      sourcesBottom: sources.bottom,
+      dockTop: dock.top,
+    };
+  });
+  assert.ok(
+    end.sourcesBottom <= end.dockTop - 4,
+    `${label}: tall slide Sources stay under the recording bar after scrolling (sources.bottom=${end.sourcesBottom}, dock.top=${end.dockTop})`,
+  );
+  assert.ok(
+    end.quoteBottom <= end.dockTop - 4,
+    `${label}: tall slide quote stays under the recording bar after scrolling (quote.bottom=${end.quoteBottom}, dock.top=${end.dockTop})`,
+  );
+}
+
 async function checkState(page, viewport, phase) {
   const label = `${viewport}-${phase}`;
   await setPhase(page, phase);
@@ -279,6 +350,7 @@ async function checkState(page, viewport, phase) {
     ".topic-slide.is-active .topic-slide__img",
   ];
   for (const sel of cardBits) await scrollClear(page, sel, label);
+  await assertTallSlideClearsDock(page, label);
   await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
   await assertControlReachable(page, "#btn-transcript", label);
 
