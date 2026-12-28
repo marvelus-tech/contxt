@@ -240,9 +240,12 @@ body.transcript-open .transcript-launch {
     padding-bottom: 5.5rem;
   }
 
-  body.record-live .topic-slide,
   .record-layout .topic-slide {
     padding-bottom: 3.4rem;
+  }
+
+  body.record-live .topic-slide {
+    padding-bottom: 0.35rem;
   }
 
   body.present-shell .spoken-hook {

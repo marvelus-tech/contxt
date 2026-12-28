@@ -21,7 +21,7 @@ const UNITS_SCALE = {
 };
 
 const SKIP_FILE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map|globe|landing[_-]?sites?|site[_-]?selection|photo[_-]?map)(?:$|[\s_./-])/i;
 
 export function imageIdentity(url) {
   try {
@@ -36,7 +36,7 @@ export function imageIdentity(url) {
 
 export function isMapImage(image) {
   const hay = `${image?.alt ?? ""} ${image?.url ?? ""} ${image?.sourceTitle ?? ""}`;
-  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
+  return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map|globe|landing[_-]?sites?|site[_-]?selection|photo[_-]?map)(?:$|[\s_./-])/i.test(hay);
 }
 
 function digitizeNumbers(text) {

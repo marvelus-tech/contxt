@@ -133,6 +133,7 @@ const transcriptUi = mountTranscriptPanel({
 function syncRecordRail() {
   const moments = btnTimeline?.getAttribute("aria-expanded") === "true";
   recordRail?.classList.toggle("is-moments", moments);
+  document.body.classList.toggle("topics-open", moments);
   btnTimeline?.classList.toggle("is-on", true);
   btnTimeline?.setAttribute("aria-selected", "true");
 }

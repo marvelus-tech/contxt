@@ -345,6 +345,7 @@ export function createInsightWorkspace(refs, options = {}) {
     const rail = document.getElementById("record-rail");
     if (!rail) return;
     rail.classList.toggle("is-moments", open);
+    document.body.classList.toggle("topics-open", open);
     btnTimeline?.classList.toggle("is-on", true);
     btnTimeline?.setAttribute("aria-selected", "true");
   }
