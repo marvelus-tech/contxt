@@ -48,35 +48,64 @@
     }
     .hero-shell--light { color-scheme: light; }
     .hero-lockup {
+      display: grid;
+      grid-template-columns: minmax(16rem, 0.86fr) minmax(0, 1.14fr);
+      grid-template-areas:
+        "copy frame"
+        "actions frame";
+      align-items: center;
+      column-gap: clamp(1.4rem, 3.4vw, 3.4rem);
+      row-gap: 1.35rem;
+      width: min(100%, 84rem);
+      margin: 0 auto;
+    }
+    .hero-copy { grid-area: copy; align-self: end; }
+    .hero-frame {
+      grid-area: frame;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: clamp(0.35rem, 1.2vw, 0.9rem);
-      width: min(100%, 84rem);
-      margin: 0 auto;
+      gap: 0.7rem;
     }
     .hero-wordmark {
       margin: 0;
       font-family: "Anton", "Arial Narrow", sans-serif;
-      font-size: clamp(7.6rem, 14.2vw, 13.2rem);
+      font-size: clamp(6.6rem, 11.4vw, 11.4rem);
       font-weight: 400;
       letter-spacing: 0.005em;
       line-height: 0.8;
       color: #11100e;
       text-transform: uppercase;
     }
+    .hero-tagline {
+      margin: 1.15rem 0 0;
+      max-width: none;
+      font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      color: #161513;
+      white-space: nowrap;
+    }
+    .hero-blurb {
+      margin: 0.85rem 0 0;
+      max-width: 28rem;
+      color: #5c5852;
+      font-size: 1.02rem;
+      line-height: 1.5;
+    }
     .hero-paren {
       display: flex;
       align-items: center;
-      height: 31rem;
+      height: 26.4rem;
       color: #11100e;
     }
-    .hero-paren svg { display: block; width: 1.85rem; height: 100%; }
+    .hero-paren svg { display: block; width: auto; height: 100%; }
     .hero-cycle {
       position: relative;
-      width: min(100%, 41rem);
-      height: 31rem;
-      flex: 0 1 41rem;
+      width: min(100%, 28.6rem);
+      height: 26.4rem;
+      flex: 0 1 28.6rem;
       outline: none;
     }
     .hero-cycle:focus-visible { box-shadow: none; outline: 2px solid #161513; outline-offset: 6px; }
@@ -100,105 +129,91 @@
       opacity: 1;
       transform: rotate(var(--tilt, 0deg));
     }
-    .hero-said {
-      position: absolute;
-      top: 0.15rem;
-      left: 1.1rem;
-      z-index: 4;
-      margin: 0;
-      max-width: 22.4rem;
-      padding: 0.5rem 0.75rem 0.55rem;
-      background: #fff;
-      color: #161513;
-      font-size: 0.98rem;
-      line-height: 1.3;
-      box-shadow: 0 16px 30px -18px rgba(17, 16, 14, 0.55);
-      --tilt: -3deg;
-    }
     .hero-print {
       position: absolute;
-      top: 2.35rem;
-      right: 0.45rem;
+      top: 1.15rem;
+      right: 0.85rem;
       z-index: 1;
-      width: 33.6rem;
+      width: 24.4rem;
       margin: 0;
-      padding: 0.62rem 0.62rem 1.25rem;
+      padding: 0.5rem 0.5rem 1.05rem;
       background: #fff;
       box-shadow: 0 28px 54px -28px rgba(17, 16, 14, 0.58);
-      --tilt: 3.5deg;
+      --tilt: 2.4deg;
     }
     .hero-print img,
     .hero-print svg {
       display: block;
       width: 100%;
-      height: 19.4rem;
+      height: 15.1rem;
       object-fit: cover;
       background: #f4f1ea;
     }
-    .hero-slide--chart .hero-print { top: 2.1rem; }
-    .hero-slide--chart .hero-print svg { height: 14.2rem; }
-    .hero-slide--chart .hero-slip--main {
-      bottom: 7.7rem;
-      max-width: 17.2rem;
-      font-size: clamp(1.9rem, 3.1vw, 2.5rem);
+    .hero-slide--chart .hero-print { top: 1.05rem; }
+    .hero-slide--chart .hero-print svg {
+      height: 13.3rem;
+      background: #f7f5f0;
     }
-    .hero-slide--chart .hero-slip--note { bottom: 3.7rem; max-width: 17.4rem; }
-    .hero-slide--chart .hero-slip--source { bottom: 0.45rem; }
-    .hero-slip {
+    .hero-panel {
       position: absolute;
+      top: 15.55rem;
+      left: 0.55rem;
+      bottom: auto;
       z-index: 3;
+      width: min(19.6rem, calc(100% - 1.2rem));
       margin: 0;
-      padding: 0.62rem 0.9rem 0.52rem;
-      font-family: "Anton", "Arial Narrow", sans-serif;
-      font-weight: 400;
-      letter-spacing: 0.015em;
-      line-height: 0.9;
-      text-transform: uppercase;
-      box-shadow: 0 18px 32px -18px rgba(17, 16, 14, 0.55);
-    }
-    .hero-slip--main {
-      left: 1.45rem;
-      bottom: 5.1rem;
-      max-width: 19.2rem;
-      background: #f3efe4;
-      color: #11100e;
-      font-size: clamp(2.35rem, 4.2vw, 3.35rem);
-      --tilt: -8deg;
-    }
-    .hero-slip--note {
-      left: 1.3rem;
-      bottom: 1.55rem;
-      max-width: 18rem;
+      padding: 1.05rem 1.15rem 1.1rem;
       background: #fff;
-      color: #11100e;
-      font-family: var(--sans);
-      font-size: 0.95rem;
-      font-weight: 650;
-      letter-spacing: -0.02em;
-      line-height: 1.25;
-      text-transform: none;
-      --tilt: 2.5deg;
+      color: #161513;
+      box-shadow: 0 22px 40px -20px rgba(17, 16, 14, 0.55);
     }
-    .hero-slip--source {
-      right: 1.4rem;
-      bottom: 0.2rem;
-      background: #11100e;
-      color: #fff;
-      font-family: var(--sans);
-      font-size: 0.78rem;
+    .hero-slide--chart .hero-panel { top: 13.7rem; }
+    .hero-panel p { margin: 0; }
+    .hero-panel__said {
+      color: #6f6a63;
+      font-size: 0.82rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      line-height: 1.4;
+      text-wrap: balance;
+    }
+    .hero-panel__fact {
+      margin-top: 0.62rem;
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-size: clamp(1.55rem, 2.3vw, 1.95rem);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 1.02;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
+    .hero-panel__note {
+      margin-top: 0.72rem;
+      color: #2a2824;
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.48;
+      text-wrap: balance;
+    }
+    .hero-panel__source {
+      margin-top: 0.78rem;
+      color: #5c5852;
+      font-size: 0.74rem;
       font-weight: 700;
-      letter-spacing: 0;
-      line-height: 1.2;
-      text-transform: none;
-      --tilt: -2deg;
+      letter-spacing: 0.01em;
+      line-height: 1.4;
+      text-wrap: balance;
     }
     .hero-actions {
+      grid-area: actions;
       display: flex;
       flex-direction: row;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 0.2rem;
-      margin-top: 2.85rem;
+      margin: 0;
+      align-self: start;
     }
     .hero-cta { min-height: 2.75rem; }
     .hero-pause,
@@ -403,6 +418,161 @@
       font-size: 0.82rem;
     }
 
+    .know-grid {
+      display: grid;
+      gap: 2rem;
+      align-items: center;
+    }
+    .know-copy h2 {
+      margin: 0;
+      max-width: 16ch;
+      font-size: clamp(2.1rem, 5vw, 3.5rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+    .know-copy p {
+      margin: 1rem 0 0;
+      max-width: 32rem;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.55;
+    }
+    .know-visual {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 0.85rem 0.95rem;
+      align-items: start;
+      width: min(100%, 34.5rem);
+      margin-left: auto;
+    }
+    .know-inputs,
+    .know-out {
+      display: grid;
+      gap: 0.7rem;
+    }
+    .know-site,
+    .know-pdf,
+    .know-base,
+    .know-cite {
+      position: relative;
+      margin: 0;
+      background: #fff;
+      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.42);
+    }
+    .know-site {
+      width: 100%;
+      padding: 0.7rem 0.75rem 0.8rem;
+      transform: rotate(-2.2deg);
+    }
+    .know-site__bar {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.55rem;
+      color: #6f6a63;
+      font-size: 0.68rem;
+    }
+    .know-site__dot {
+      width: 0.42rem;
+      height: 0.42rem;
+      border-radius: 999px;
+      background: #d8d2c6;
+    }
+    .know-site__nav {
+      display: flex;
+      gap: 0.55rem;
+      margin: 0 0 0.5rem;
+      color: #6f6a63;
+      font-size: 0.62rem;
+      font-weight: 650;
+    }
+    .know-site__hero {
+      height: 3.6rem;
+      background:
+        linear-gradient(180deg, rgba(27, 79, 134, 0.08), transparent 70%),
+        linear-gradient(135deg, #d7e4f2, #f3efe4 62%, #c9d7c4);
+    }
+    .know-site__name {
+      margin: 0.55rem 0 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .know-site__line {
+      margin: 0.2rem 0 0;
+      color: #6f6a63;
+      font-size: 0.72rem;
+    }
+    .know-pdf {
+      width: min(100%, 12.4rem);
+      margin-left: 1.15rem;
+      padding: 0.7rem 0.7rem 0.8rem;
+      transform: rotate(2.4deg);
+      z-index: 2;
+    }
+    .know-pdf__mark {
+      display: inline-block;
+      margin-bottom: 0.45rem;
+      padding: 0.12rem 0.35rem;
+      background: #1b4f86;
+      color: #fff;
+      font-size: 0.62rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+    }
+    .know-pdf p { margin: 0; font-size: 0.78rem; font-weight: 650; line-height: 1.3; }
+    .know-base {
+      width: 100%;
+      padding: 0.85rem 0.9rem 0.95rem;
+      z-index: 1;
+    }
+    .know-base__kicker,
+    .know-cite__kicker {
+      margin: 0;
+      color: #6f6a63;
+      font-size: 0.68rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .know-base__title,
+    .know-cite__title {
+      margin: 0.28rem 0 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .know-base ul {
+      margin: 0.65rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.32rem;
+    }
+    .know-base li {
+      padding: 0.38rem 0.48rem;
+      background: #f3f0e8;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .know-cite {
+      width: 100%;
+      padding: 0.9rem 0.95rem 1rem;
+      background: #1b4f86;
+      color: #fff;
+      z-index: 2;
+      transform: rotate(-1.2deg);
+    }
+    .know-cite__kicker { color: #d5e4f3; }
+    .know-cite p { margin: 0.4rem 0 0; font-size: 0.9rem; line-height: 1.35; font-weight: 600; }
+    .know-cite__source {
+      margin-top: 0.55rem;
+      color: #d5e4f3;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
     .team-section { padding-top: 2rem; }
     .team-head {
       display: flex;
@@ -441,9 +611,9 @@
     .team-stage > img {
       display: block;
       width: 100%;
-      height: 36rem;
+      height: 38rem;
       object-fit: cover;
-      object-position: 58% 42%;
+      object-position: 50% 6%;
     }
     .team-piece {
       position: absolute;
@@ -504,10 +674,10 @@
       left: 1.2rem;
       bottom: 1.15rem;
       width: 17.6rem;
-      background: #11100e;
+      background: #1b4f86;
       color: #fff;
     }
-    .team-card--fact .team-card__label { color: #cfc8bc; }
+    .team-card--fact .team-card__label { color: #d5e4f3; }
     .team-card--chart {
       left: 19.5rem;
       bottom: 1.15rem;
@@ -519,7 +689,7 @@
     .team-card--chart svg { display: block; width: 100%; height: 7.4rem; }
     .team-card--source {
       left: 14.6rem;
-      bottom: 11.55rem;
+      bottom: 10.35rem;
       width: 13.4rem;
       transform: translateY(14px) rotate(-2deg);
     }
@@ -527,7 +697,7 @@
     .team-deck {
       right: 1.15rem;
       bottom: 1.15rem;
-      width: min(21.4rem, calc(100% - 2rem));
+      width: min(19.6rem, calc(100% - 2rem));
       padding: 1.15rem 1.2rem 1.2rem;
       background: #fff;
       color: #161513;
@@ -573,7 +743,7 @@
       transition: opacity 0.35s ease, transform 0.35s ease;
     }
     .team-deck li span {
-      color: #161513;
+      color: #b3ada3;
       font-variant-numeric: tabular-nums;
       font-weight: 750;
     }
@@ -585,6 +755,7 @@
     @media (min-width: 900px) {
       .about-grid { grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr); }
       .how-grid { grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.9fr); }
+      .know-grid { grid-template-columns: minmax(0, 1.02fr) minmax(20rem, 0.98fr); }
       .place-list__photo { width: 8.4rem; margin: 0 -4.4rem 0 1.4rem; }
       .place-list__photo img { height: 6.1rem; }
     }
@@ -595,37 +766,61 @@
         padding: calc(var(--cntxt-top-h) + max(1.5rem, env(safe-area-inset-top))) 0.85rem 1.6rem;
       }
       .hero-lockup {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        justify-items: center;
-        gap: 0.35rem 0.2rem;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.15rem;
       }
+      .hero-copy { align-self: stretch; }
       .hero-wordmark {
-        grid-column: 1 / -1;
-        margin-bottom: 0.85rem;
         font-size: clamp(4.4rem, 22vw, 6.4rem);
       }
-      .hero-paren { height: 24.4rem; }
-      .hero-paren svg { width: 1.25rem; }
+      .hero-tagline { max-width: none; font-size: 1.55rem; }
+      .hero-blurb { font-size: 0.98rem; }
+      .hero-copy { order: 1; }
+      .hero-actions { order: 2; margin-top: 0; }
+      .hero-frame { order: 3; gap: 0.35rem; align-items: center; }
+      .hero-paren { flex: 0 0 auto; width: 2.7rem; height: 26.8rem; }
+      .hero-paren svg { width: 100%; height: 100%; overflow: visible; }
+      .hero-paren path { stroke-width: 7.5px; vector-effect: non-scaling-stroke; }
       .hero-cycle {
-        width: min(100%, 20.8rem);
-        height: 24.4rem;
+        width: min(100%, 16.6rem);
+        height: 23.6rem;
       }
-      .hero-print { width: 17.8rem; top: 2.55rem; right: 0.1rem; }
-      .hero-print img, .hero-print svg { height: 11.6rem; }
-      .hero-slide--chart .hero-print { top: 4.35rem; }
-      .hero-slide--chart .hero-print svg { height: 8.3rem; }
-      .hero-said { left: 0.2rem; max-width: 16.6rem; font-size: 0.84rem; }
-      .hero-slip--main { font-size: 1.7rem; max-width: 13.4rem; bottom: 5.35rem; left: 1.05rem; --tilt: -5deg; }
-      .hero-slip--note { font-size: 0.78rem; max-width: 12.2rem; left: 0.35rem; bottom: 2.45rem; }
-      .hero-slip--source { right: 0.35rem; bottom: 0.15rem; }
-      .hero-slide--chart .hero-slip--main { bottom: 6.55rem; font-size: 1.42rem; max-width: 12.6rem; }
-      .hero-slide--chart .hero-slip--note { bottom: 3.35rem; }
-      .hero-slide--chart .hero-slip--source { bottom: 0.2rem; }
-      .hero-actions { margin-top: 2.15rem; }
+      .hero-print { width: 14.5rem; top: 1.7rem; right: 0.45rem; }
+      .hero-print img, .hero-print svg { height: 9.7rem; }
+      .hero-slide--chart .hero-print { top: 1.7rem; }
+      .hero-slide--chart .hero-print svg { height: 9.7rem; }
+      .hero-panel {
+        top: 11.5rem;
+        left: 0.15rem;
+        bottom: auto;
+        width: min(15.3rem, calc(100% - 0.3rem));
+        padding: 0.9rem 0.95rem 0.95rem;
+      }
+      .hero-slide--chart .hero-panel { top: 11.4rem; }
+      .hero-panel__said { font-size: 0.76rem; }
+      .hero-panel__fact { margin-top: 0.5rem; font-size: 1.32rem; }
+      .hero-panel__note { margin-top: 0.58rem; font-size: 0.82rem; line-height: 1.45; }
+      .hero-panel__source { margin-top: 0.62rem; }
+      .hero-actions { justify-content: flex-start; }
       .print-stack { min-height: 20rem; }
       .place-list { padding-right: 1.4rem; }
       .how-visual { min-height: 20rem; }
+      .know-visual {
+        grid-template-columns: 1fr;
+        width: 100%;
+        margin-left: 0;
+        gap: 0.75rem;
+      }
+      .know-site,
+      .know-pdf,
+      .know-base,
+      .know-cite {
+        width: 100%;
+        margin-left: 0;
+        transform: none;
+      }
       .how-visual__photo { margin-left: 0; }
       .team-head {
         flex-direction: column;
@@ -641,44 +836,50 @@
         border-radius: 0;
       }
       .team-canvas {
-        overflow: hidden;
-        border-radius: 4px;
-        background: #ddd8cf;
+        display: grid;
+        grid-template-columns: 7.6rem minmax(0, 1fr);
+        gap: 0.55rem;
+        overflow: visible;
+        border-radius: 0;
+        background: transparent;
       }
       .team-canvas > img {
-        height: 32rem;
-        object-position: 58% 22%;
+        grid-column: 1 / -1;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        object-position: 50% 42%;
         border-radius: 4px;
       }
       .team-piece {
-        position: absolute;
-        transform: none;
-      }
-      .team-said--a { left: 0.7rem; top: 0.7rem; width: min(15.4rem, calc(100% - 2.2rem)); }
-      .team-said--b { left: 0.7rem; right: auto; top: 5.45rem; width: min(15.8rem, calc(100% - 2.2rem)); max-width: none; }
-      .team-card--image {
-        left: 0.7rem;
+        position: relative;
+        left: auto;
         right: auto;
         top: auto;
-        bottom: 7.7rem;
-        width: 8.4rem;
+        bottom: auto;
+        transform: none;
+      }
+      .team-said--a,
+      .team-said--b {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+      }
+      .team-card--image {
+        order: 4;
+        width: 100%;
         padding: 0.28rem 0.28rem 0.45rem;
       }
-      .team-card--image img { height: 4.8rem; }
+      .team-card--image img { height: 4.4rem; }
       .team-card--source {
-        left: auto;
-        right: 0.7rem;
-        top: auto;
-        bottom: 7.85rem;
-        width: min(11.2rem, calc(100% - 10rem));
+        order: 5;
+        width: 100%;
         padding: 0.55rem 0.65rem 0.6rem;
       }
       .team-card--source .team-card__title { font-size: 0.82rem; }
       .team-card--fact {
-        left: 0.7rem;
-        right: 0.7rem;
-        top: auto;
-        bottom: 0.7rem;
+        order: 6;
+        grid-column: 1 / -1;
         width: auto;
       }
       .team-card--chart,
@@ -701,16 +902,18 @@
     }
     @media (max-width: 379px) {
       .hero-wordmark { font-size: 4rem; }
-      .hero-cycle, .hero-paren { height: 23.1rem; }
-      .hero-print { width: 16.4rem; }
-      .hero-print img, .hero-print svg { height: 10.6rem; }
-      .hero-slip--main { left: 1.15rem; font-size: 1.28rem; max-width: 12.4rem; }
-      .hero-slide--chart .hero-print { top: 4.15rem; }
-      .hero-slide--chart .hero-slip--main { bottom: 6.25rem; font-size: 1.18rem; }
-      .team-said--b { top: 5.55rem; }
-      .team-canvas > img { height: 30.4rem; }
-      .team-card--image { width: 7.8rem; bottom: 7.55rem; }
-      .team-card--source { width: min(10.4rem, calc(100% - 9.3rem)); bottom: 7.7rem; }
+      .hero-tagline { font-size: 1.38rem; }
+      .hero-paren { flex: 0 0 auto; width: 2.45rem; height: 25.8rem; }
+      .hero-cycle { width: min(100%, 15.6rem); height: 22.8rem; }
+      .hero-print { width: 13.7rem; top: 1.55rem; }
+      .hero-print img, .hero-print svg { height: 9.1rem; }
+      .hero-slide--chart .hero-print { top: 1.55rem; }
+      .hero-slide--chart .hero-print svg { height: 9.15rem; }
+      .hero-panel { top: 10.8rem; width: min(14.5rem, calc(100% - 0.25rem)); }
+      .hero-slide--chart .hero-panel { top: 10.75rem; }
+      .hero-panel__fact { font-size: 1.2rem; }
+      .team-canvas { grid-template-columns: 6.8rem minmax(0, 1fr); }
+      .team-card--image img { height: 4rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       .hero-slide,
@@ -725,6 +928,7 @@
       .team-said--a,
       .team-said--b,
       .team-card--image { transform: none; }
+      .hero-print { transform: none; }
       .team-deck.is-in li { opacity: 1; transform: none; }
       .team-deck.is-in .team-deck__rule { transform: scaleX(1); }
     }
@@ -766,105 +970,120 @@
   <main id="story">
     <section class="hero-shell hero-shell--light" aria-labelledby="hero-title">
       <div class="hero-lockup">
-        <h1 id="hero-title" class="hero-wordmark">CNTXT</h1>
-        <span class="hero-paren" aria-hidden="true">
-          <svg viewBox="0 0 40 220" preserveAspectRatio="none"><path d="M32 10 C4 46 4 174 32 210" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        </span>
-        <div class="hero-cycle" id="hero-cycle" data-hero-cycle tabindex="0" aria-roledescription="carousel" aria-label="Spoken examples and the context CNTXT adds">
-          <article class="hero-slide is-active" data-hero-slide>
-            <p class="hero-said hero-piece" data-hero-piece data-hero-said>When did the Berlin Wall open?</p>
-            <figure class="hero-print hero-piece" data-hero-piece>
-              <img src="assets/berlin.jpg" alt="The Berlin Wall and a border sign in front of the Brandenburg Gate" width="1400" height="933">
-            </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>9 November 1989</p>
-            <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>Border crossings opened that evening</p>
-            <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>German Federal Government</p>
-          </article>
-          <article class="hero-slide" data-hero-slide aria-hidden="true">
-            <p class="hero-said hero-piece" data-hero-piece data-hero-said>Where did Monet paint the water lilies?</p>
-            <figure class="hero-print hero-piece" data-hero-piece>
-              <img src="assets/monet.jpg" alt="Claude Monet painting of water lilies on a pond" width="1344" height="832">
-            </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>Giverny</p>
-            <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>He worked on the series from the 1890s until 1926</p>
-            <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>Musée Marmottan Monet</p>
-          </article>
-          <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
-            <p class="hero-said hero-piece" data-hero-piece data-hero-said>How hot did prices run in 2022?</p>
-            <figure class="hero-print hero-piece" data-hero-piece>
-              <svg viewBox="0 0 420 220" role="img" aria-label="Bar chart of US annual average inflation: 1.2 percent in 2020, 4.7 percent in 2021, and 8.0 percent in 2022">
-                <rect width="420" height="220" fill="#f7f5f0"></rect>
-                <text x="22" y="30" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">US inflation, annual average</text>
-                <rect x="42" y="132" width="72" height="36" fill="#8f887c"></rect>
-                <rect x="164" y="96" width="72" height="72" fill="#8a847a"></rect>
-                <rect x="286" y="52" width="72" height="116" fill="#11100e"></rect>
-                <text x="50" y="124" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">1.2%</text>
-                <text x="172" y="88" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">4.7%</text>
-                <text x="294" y="44" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">8.0%</text>
-                <text x="56" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2020</text>
-                <text x="178" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2021</text>
-                <text x="300" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2022</text>
-              </svg>
-            </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>8.0 percent</p>
-            <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>CPI-U annual average, up from 4.7 percent in 2021</p>
-            <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>Bureau of Labor Statistics</p>
-          </article>
-          <article class="hero-slide" data-hero-slide aria-hidden="true">
-            <p class="hero-said hero-piece" data-hero-piece data-hero-said>Is the Amazon really the biggest river?</p>
-            <figure class="hero-print hero-piece" data-hero-piece>
-              <img src="assets/amazon.jpg" alt="Aerial photograph of the Amazon River winding through rainforest" width="1100" height="729">
-            </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>Largest flow</p>
-            <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>By discharge, it carries more water than any other river</p>
-            <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>US Geological Survey</p>
-          </article>
-          <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
-            <p class="hero-said hero-piece" data-hero-piece data-hero-said>How fast is light, really?</p>
-            <figure class="hero-print hero-piece" data-hero-piece>
-              <svg viewBox="0 0 420 220" role="img" aria-label="Chart comparing distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers">
-                <rect width="420" height="220" fill="#f7f5f0"></rect>
-                <text x="22" y="28" fill="#161513" font-size="15" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
-                <text x="22" y="62" fill="#161513" font-size="26" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
-                <text x="248" y="60" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
-                <rect x="22" y="74" width="376" height="26" fill="#11100e"></rect>
-                <text x="22" y="138" fill="#161513" font-size="26" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
-                <text x="168" y="136" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
-                <rect x="22" y="150" width="56" height="26" fill="#5c5852"></rect>
-                <text x="90" y="168" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
-              </svg>
-            </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>299,792,458 m/s</p>
-            <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>Exact speed of light in a vacuum</p>
-            <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>National Institute of Standards and Technology</p>
-          </article>
-          <p class="sr-only" data-hero-status aria-live="polite"></p>
+        <div class="hero-copy">
+          <h1 id="hero-title" class="hero-wordmark">CNTXT</h1>
+          <p class="hero-tagline">We see what you mean.</p>
+          <p class="hero-blurb">CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
         </div>
-        <span class="hero-paren" aria-hidden="true">
-          <svg viewBox="0 0 40 220" preserveAspectRatio="none"><path d="M8 10 C36 46 36 174 8 210" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        </span>
-      </div>
-      <div class="hero-actions">
-        <a class="cntxt-link cntxt-link--cta hero-cta" href="app/?return=/cntxt/sessions/record/">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>
-          <span>Start live session</span>
-        </a>
-        <button class="hero-pause" type="button" data-hero-pause aria-pressed="false" aria-label="Pause examples">
-          <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.2" height="12" fill="currentColor"></rect><rect x="9.8" y="2" width="3.2" height="12" fill="currentColor"></rect></svg>
-          <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"></path></svg>
-        </button>
+        <div class="hero-frame">
+          <span class="hero-paren" aria-hidden="true">
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M46 8 C4 66 4 214 46 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+          </span>
+          <div class="hero-cycle" id="hero-cycle" data-hero-cycle tabindex="0" aria-roledescription="carousel" aria-label="Spoken examples and the context CNTXT adds">
+            <article class="hero-slide is-active" data-hero-slide>
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/berlin.jpg" alt="The Berlin Wall and a border sign in front of the Brandenburg Gate" width="1400" height="933">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>When did the Berlin Wall open?</p>
+                <p class="hero-panel__fact">9 November 1989</p>
+                <p class="hero-panel__note">Border crossings opened that evening</p>
+                <p class="hero-panel__source">German Federal Government</p>
+              </div>
+            </article>
+            <article class="hero-slide" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/monet.jpg" alt="Claude Monet painting of water lilies on a pond" width="1344" height="832">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>Where did Monet paint the water lilies?</p>
+                <p class="hero-panel__fact">Giverny</p>
+                <p class="hero-panel__note">He worked on the series from the 1890s until 1926</p>
+                <p class="hero-panel__source">Musée Marmottan Monet</p>
+              </div>
+            </article>
+            <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <svg viewBox="0 0 420 252" role="img" aria-label="Bar chart of US annual average inflation: 1.2 percent in 2020, 4.7 percent in 2021, and 8.0 percent in 2022">
+                  <rect width="420" height="252" fill="#f7f5f0"></rect>
+                  <text x="22" y="30" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">US inflation, annual average</text>
+                  <rect x="42" y="132" width="72" height="36" fill="#8f887c"></rect>
+                  <rect x="164" y="96" width="72" height="72" fill="#8a847a"></rect>
+                  <rect x="286" y="52" width="72" height="116" fill="#11100e"></rect>
+                  <text x="50" y="124" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">1.2%</text>
+                  <text x="172" y="88" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">4.7%</text>
+                  <text x="294" y="44" fill="#161513" font-size="18" font-family="Inter, sans-serif" font-weight="700">8.0%</text>
+                  <text x="56" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2020</text>
+                  <text x="178" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2021</text>
+                  <text x="300" y="190" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">2022</text>
+                </svg>
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>How hot did prices run in 2022?</p>
+                <p class="hero-panel__fact">8.0 percent</p>
+                <p class="hero-panel__note">CPI-U annual average, up from 4.7 percent in 2021</p>
+                <p class="hero-panel__source">Bureau of Labor Statistics</p>
+              </div>
+            </article>
+            <article class="hero-slide" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <img src="assets/amazon.jpg" alt="Aerial photograph of the Amazon River winding through rainforest" width="1100" height="729">
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>Is the Amazon really the biggest river?</p>
+                <p class="hero-panel__fact">Largest flow</p>
+                <p class="hero-panel__note">By discharge, it carries more water than any other river</p>
+                <p class="hero-panel__source">US Geological Survey</p>
+              </div>
+            </article>
+            <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
+              <figure class="hero-print hero-piece" data-hero-piece>
+                <svg viewBox="0 0 420 252" role="img" aria-label="Distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers, about 874,000 times slower">
+                  <rect width="420" height="252" fill="#f7f5f0"></rect>
+                  <text x="28" y="36" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
+                  <text x="28" y="78" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
+                  <text x="28" y="112" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
+                  <line x1="28" y1="132" x2="392" y2="132" stroke="#ddd6c8" stroke-width="1"></line>
+                  <text x="28" y="160" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
+                  <text x="28" y="194" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
+                  <text x="214" y="192" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
+                </svg>
+              </figure>
+              <div class="hero-panel hero-piece" data-hero-piece>
+                <p class="hero-panel__said" data-hero-said>How fast is light, really?</p>
+                <p class="hero-panel__fact">299,792,458 m/s</p>
+                <p class="hero-panel__note">Exact speed of light in a vacuum</p>
+                <p class="hero-panel__source">National Institute of Standards and Technology</p>
+              </div>
+            </article>
+            <p class="sr-only" data-hero-status aria-live="polite"></p>
+          </div>
+          <span class="hero-paren" aria-hidden="true">
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M10 8 C52 66 52 214 10 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <div class="hero-actions">
+          <a class="cntxt-link cntxt-link--cta hero-cta" href="app/?return=/cntxt/sessions/record/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>
+            <span>Start live session</span>
+          </a>
+          <button class="hero-pause" type="button" data-hero-pause aria-pressed="false" aria-label="Pause examples">
+            <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.2" height="12" fill="currentColor"></rect><rect x="9.8" y="2" width="3.2" height="12" fill="currentColor"></rect></svg>
+            <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"></path></svg>
+          </button>
+        </div>
       </div>
     </section>
 
     <section class="editorial" id="about" aria-labelledby="about-heading">
       <div class="editorial__meta">
-        <p>Context for anything you say out loud</p>
+        <p>Cited context, while people talk</p>
         <p class="editorial__mark">(01)</p>
       </div>
       <div class="about-grid">
         <div class="about-copy">
-          <h2 id="about-heading">We see what you mean.</h2>
-          <p>CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
+          <h2 id="about-heading">A spoken question can open a source.</h2>
+          <p>A date, a photograph, a chart, and the citation can land on the page before the next person speaks.</p>
         </div>
         <div class="print-stack" aria-hidden="true">
           <figure><img src="assets/antarctica.jpg" alt="" width="1100" height="824"></figure>
@@ -922,15 +1141,60 @@
       </div>
     </section>
 
+    <section class="editorial" id="knowledge" aria-labelledby="knowledge-heading">
+      <div class="editorial__meta">
+        <p>Bring your own sources</p>
+        <p class="editorial__mark">(04)</p>
+      </div>
+      <div class="know-grid">
+        <div class="know-copy">
+          <h2 id="knowledge-heading">Give CNTXT more context by adding your own knowledge base or your company's.</h2>
+          <p>Enter a website address and CNTXT imports its pages, then shows how many were included. You can also upload PDFs.</p>
+          <p>During a conversation, when something related comes up, CNTXT brings up the relevant information and cites the source.</p>
+        </div>
+        <div class="know-visual" aria-hidden="true">
+          <div class="know-inputs">
+            <article class="know-site">
+              <div class="know-site__bar"><span class="know-site__dot"></span><span class="know-site__dot"></span><span class="know-site__dot"></span> northline.example</div>
+              <div class="know-site__nav"><span>Warranty</span><span>Install</span><span>About</span></div>
+              <div class="know-site__hero"></div>
+              <p class="know-site__name">Northline Solar</p>
+              <p class="know-site__line">18 pages included</p>
+            </article>
+            <article class="know-pdf">
+              <span class="know-pdf__mark">PDF</span>
+              <p>Rooftop warranty guide</p>
+            </article>
+          </div>
+          <div class="know-out">
+            <article class="know-base">
+              <p class="know-base__kicker">Knowledge base</p>
+              <p class="know-base__title">Northline Solar</p>
+              <ul>
+                <li>Website import, 18 pages</li>
+                <li>Rooftop warranty guide.pdf</li>
+              </ul>
+            </article>
+            <article class="know-cite">
+              <p class="know-cite__kicker">Cited from your knowledge base</p>
+              <p class="know-cite__title">25-year panel warranty</p>
+              <p>Northline covers materials and workmanship for 25 years on installed arrays.</p>
+              <p class="know-cite__source">northline.example/warranty</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="editorial team-section" id="team" aria-labelledby="team-heading">
       <div class="editorial__meta">
         <p>Talk freely. CNTXT keeps the notes.</p>
-        <p class="editorial__mark">(04)</p>
+        <p class="editorial__mark">(05)</p>
       </div>
       <div class="team-head">
         <h2 id="team-heading">A conversation can stay a conversation.</h2>
         <div class="team-tools">
-          <p class="team-kicker">Example session</p>
+          <p class="team-kicker">Meeting session</p>
           <button class="team-icon" type="button" data-team-pause aria-pressed="false" aria-label="Pause assembly">
             <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.2" height="12" fill="currentColor"></rect><rect x="9.8" y="2" width="3.2" height="12" fill="currentColor"></rect></svg>
             <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"></path></svg>
@@ -942,7 +1206,7 @@
       </div>
       <div class="team-stage" id="team-stage" data-team-step="0">
         <div class="team-canvas">
-        <img src="assets/team-talk.jpg" alt="Colleagues sitting together and talking in a bright workspace" width="1600" height="1200">
+        <img src="assets/team-talk.jpg" alt="Two women and two men talking together around a table in a bright workspace" width="1280" height="720">
         <p class="team-piece team-said team-said--a" data-team-piece="0">Could the south roof carry a solar array?</p>
         <p class="team-piece team-said team-said--b" data-team-piece="1">What share of US power is solar now?</p>
         <figure class="team-piece team-card team-card--image" data-team-piece="2">
@@ -962,12 +1226,12 @@
           <svg viewBox="0 0 280 128" role="img" aria-label="US solar generation rose from 107 terawatthours in 2019 to 304 terawatthours in 2024">
             <text x="8" y="14" fill="#161513" font-size="11" font-family="Inter, sans-serif" font-weight="700">107 TWh</text>
             <text x="214" y="14" fill="#161513" font-size="11" font-family="Inter, sans-serif" font-weight="700">304 TWh</text>
-            <rect x="8" y="86" width="28" height="24" fill="#8f887c"></rect>
-            <rect x="52" y="76" width="28" height="34" fill="#6f6a62"></rect>
-            <rect x="96" y="64" width="28" height="46" fill="#8a847a"></rect>
-            <rect x="140" y="52" width="28" height="58" fill="#5c5852"></rect>
-            <rect x="184" y="42" width="28" height="68" fill="#2a2824"></rect>
-            <rect x="228" y="24" width="28" height="86" fill="#11100e"></rect>
+            <rect x="8" y="86" width="28" height="24" fill="#8fb0d0"></rect>
+            <rect x="52" y="76" width="28" height="34" fill="#6f9bc4"></rect>
+            <rect x="96" y="64" width="28" height="46" fill="#4f86b6"></rect>
+            <rect x="140" y="52" width="28" height="58" fill="#3a73a8"></rect>
+            <rect x="184" y="42" width="28" height="68" fill="#2a6298"></rect>
+            <rect x="228" y="24" width="28" height="86" fill="#1b4f86"></rect>
             <text x="8" y="124" fill="#5c5852" font-size="10" font-family="Inter, sans-serif">2019</text>
             <text x="226" y="124" fill="#5c5852" font-size="10" font-family="Inter, sans-serif">2024</text>
           </svg>
@@ -1036,7 +1300,7 @@
       </div>
       <div class="cntxt-foot__legal">
         <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="app/privacy.html">Privacy</a> · <a href="app/terms.html">Terms</a></p>
-        <p class="cntxt-foot__copy">Photographs: Monster4711 Berlin Wall, CC0. Claude Monet Water Lilies, public domain. NASA ISS Amazon River, public domain. NSF Josh Landis Antarctica, public domain. Dennis Schroeder, NREL rooftop solar, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain. Team conversation photograph, Unsplash License.</p>
+        <p class="cntxt-foot__copy">Photographs: Monster4711 Berlin Wall, CC0. Claude Monet Water Lilies, public domain. NASA ISS Amazon River, public domain. NSF Josh Landis Antarctica, public domain. Dennis Schroeder, NREL rooftop solar, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain.</p>
       </div>
     </div>
   </footer>
