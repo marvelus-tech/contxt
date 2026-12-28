@@ -135,15 +135,10 @@
       object-fit: cover;
       background: #f4f1ea;
     }
-    .hero-slide--chart .hero-print {
-      top: 2.1rem;
-      padding: 0;
-      background: transparent;
-      box-shadow: none;
-    }
+    .hero-slide--chart .hero-print { top: 2.1rem; }
     .hero-slide--chart .hero-print svg {
       height: 14.2rem;
-      background: transparent;
+      background: #f7f5f0;
     }
     .hero-slide--chart .hero-slip--main {
       bottom: 7.7rem;
@@ -153,6 +148,7 @@
     .hero-slip--speed {
       max-width: none;
       white-space: nowrap;
+      background: #f3efe4;
       font-size: clamp(1.55rem, 2.45vw, 2.05rem);
     }
     .hero-slide--chart .hero-slip--note { bottom: 3.7rem; max-width: 17.4rem; }
@@ -809,6 +805,7 @@
             <p class="hero-said hero-piece" data-hero-piece data-hero-said>How hot did prices run in 2022?</p>
             <figure class="hero-print hero-piece" data-hero-piece>
               <svg viewBox="0 0 420 220" role="img" aria-label="Bar chart of US annual average inflation: 1.2 percent in 2020, 4.7 percent in 2021, and 8.0 percent in 2022">
+                <rect width="420" height="220" fill="#f7f5f0"></rect>
                 <text x="22" y="30" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">US inflation, annual average</text>
                 <rect x="42" y="132" width="72" height="36" fill="#8f887c"></rect>
                 <rect x="164" y="96" width="72" height="72" fill="#8a847a"></rect>
@@ -838,12 +835,14 @@
             <p class="hero-said hero-piece" data-hero-piece data-hero-said>How fast is light, really?</p>
             <figure class="hero-print hero-piece" data-hero-piece>
               <svg viewBox="0 0 420 220" role="img" aria-label="Distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers, about 874,000 times slower">
-                <text x="22" y="32" fill="#161513" font-size="15" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
-                <text x="22" y="78" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
-                <text x="22" y="112" fill="#161513" font-size="32" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
-                <text x="22" y="150" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
-                <text x="22" y="184" fill="#161513" font-size="32" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
-                <text x="248" y="184" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
+                <rect width="420" height="220" fill="#f7f5f0"></rect>
+                <text x="28" y="36" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
+                <text x="28" y="78" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
+                <text x="28" y="112" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
+                <line x1="28" y1="132" x2="392" y2="132" stroke="#ddd6c8" stroke-width="1"></line>
+                <text x="28" y="160" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
+                <text x="28" y="194" fill="#161513" font-size="30" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
+                <text x="214" y="192" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
               </svg>
             </figure>
             <p class="hero-slip hero-slip--main hero-slip--speed hero-piece" data-hero-piece>299,792,458 m/s</p>
