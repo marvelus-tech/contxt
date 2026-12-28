@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   mergeKnowledgeAndPublicFacts,
   redactPrivateKnowledgeFromSnapshot,
+  ftsMatchQuery,
   retrieveKnowledgeFacts,
 } from "../pipeline/api/knowledge-retrieve.js";
 import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
@@ -227,6 +228,116 @@ test("missed calls questions cite prose instead of keyword lists", () => {
   assert.equal(facts.length, 1);
   assert.match(facts[0]?.text ?? "", /missed call costs whatever that job would have paid/i);
   assert.doesNotMatch(facts[0]?.text ?? "", /miss rate × book rate|generative engine optimization/);
+});
+
+test("paraphrase and follow-up retrieve the matching page, unrelated topic does not", () => {
+  const chunks = [
+    {
+      id: "auto",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "RightTrack is a Liberty Mutual program that can lower your auto insurance rate when you drive safely.",
+      url: "https://www.libertymutual.com/righttrack",
+      title: "RightTrack",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "home",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "Homeowners insurance can cover a sudden burst pipe, subject to the policy deductible.",
+      url: "https://www.libertymutual.com/property/homeowners-insurance",
+      title: "Homeowners insurance",
+      page_number: null,
+      source_kind: "website",
+    },
+  ];
+  const paraphrase = retrieveKnowledgeFacts("Can safe driving bring the car policy price down?", chunks);
+  assert.ok(paraphrase.some((fact) => /righttrack/i.test(fact.sourceUrl ?? "")));
+  const follow = retrieveKnowledgeFacts("deductible homeowners insurance", chunks);
+  assert.ok(follow.some((fact) => /homeowners-insurance/.test(fact.sourceUrl ?? "")));
+  const unrelated = retrieveKnowledgeFacts("The history of jazz music in New Orleans", chunks);
+  assert.equal(unrelated.length, 0);
+  assert.match(ftsMatchQuery("Can safe driving lower the rate?"), /driv\*|driving\*|drive\*/);
+});
+
+test("large insurance corpus cites the matching page and ignores unrelated topics", () => {
+  const chunks = Array.from({ length: 16 }, (_, i) => ({
+    id: `state${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: `Liberty Mutual car insurance in State ${i} can include discounts for bundling home and auto insurance.`,
+    url: `https://www.libertymutual.com/vehicle/auto-insurance/state/s${i}`,
+    title: `State ${i} car insurance`,
+    page_number: null,
+    source_kind: "website",
+  }));
+  chunks.push({
+    id: "water",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Homeowners insurance often covers sudden water damage from a burst pipe, subject to the policy deductible.",
+    url: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup",
+    title: "Water backup coverage",
+    page_number: null,
+    source_kind: "website",
+  });
+  chunks.push({
+    id: "nola",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Whether you live in the Crossroads or New Orleans, Liberty Mutual Insurance can help you save on car insurance.",
+    url: "https://www.libertymutual.com/vehicle/auto-insurance/state/louisiana",
+    title: "Louisiana car insurance",
+    page_number: null,
+    source_kind: "website",
+  });
+  const pipe = retrieveKnowledgeFacts("Does homeowners insurance cover a burst pipe?", chunks);
+  assert.ok(pipe.some((fact) => /water-backup/.test(fact.sourceUrl ?? "")));
+  assert.equal(pipe.every((fact) => /water-backup|homeowners/.test(fact.sourceUrl ?? "")), true);
+  const jazz = retrieveKnowledgeFacts("The history of jazz music in New Orleans", chunks);
+  assert.equal(jazz.length, 0);
+  const bundle = retrieveKnowledgeFacts("You could save over 950 dollars a year when you bundle car and home", [
+    ...chunks,
+    {
+      id: "bundle",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "New customers who switch and bundle their home and auto insurance save over $950 per year.",
+      url: "https://www.libertymutual.com/bundling",
+      title: "Bundle and save",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.ok(bundle.some((fact) => /\$950/.test(fact.text)));
+  assert.match(bundle[0]?.sourceUrl ?? "", /bundling/);
+  const driving = retrieveKnowledgeFacts("Can safe driving bring the car policy price down?", [
+    ...chunks,
+    {
+      id: "righttrack",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "You could earn savings of up to 30% for safe driving when you participate in RightTrack. Your price can go up or down each policy term.",
+      url: "https://www.libertymutual.com/righttrack",
+      title: "RightTrack",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "winter",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "Winter driving brings colder temperatures, shorter days, and road conditions that demand extra caution from drivers of all ages.",
+      url: "https://www.libertymutual.com/insurance-resources/auto/winter-driving-tips",
+      title: "Winter driving tips",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.ok(driving.some((fact) => /righttrack/i.test(fact.sourceUrl ?? "")));
+  assert.ok(driving.some((fact) => /safe driving|RightTrack|price/i.test(fact.text)));
 });
 
 test("Saturday opening hours cite the PDF page with the hours", () => {

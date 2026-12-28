@@ -191,10 +191,16 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       derivedFromQuestion = rewrite.derivedFromQuestion;
     }
     const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
-    if (!verdict.keep) {
+    const shortQuestion = derivedFromQuestion && claimText.split(/\s+/).filter(Boolean).length >= 2;
+    if (!verdict.keep && !(shortQuestion && verdict.reason === "filler")) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return undefined;
+    }
+    if (shortQuestion) {
+      verdict.keep = true;
+      verdict.type = verdict.type ?? "factual";
+      verdict.checkable = true;
     }
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;

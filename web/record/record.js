@@ -656,7 +656,7 @@ async function mountKnowledgePicker() {
     if (!bases.length) {
       const empty = document.createElement("p");
       empty.className = "muted";
-      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/knowledge.html">Add a website or PDF</a>.';
+      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/settings.html#knowledge">Add a website or PDF</a>.';
       list.appendChild(empty);
       return;
     }

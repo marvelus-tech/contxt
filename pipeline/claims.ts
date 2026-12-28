@@ -134,8 +134,12 @@ export function rewriteQuestionToClaim(
       ? `${subj} ${rest.replace(/\?$/, "")}.`
       : `${subj} ${rest}.`;
   }
-  const canCould = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  const canCould = !declarative && body.match(
+    /^(?:can|could)\s+(.+?)\s+((?:bring|lower|reduce|save|cover|help|make|get|cause|drop|raise|change|affect)\b.*)$/iu,
+  );
   if (canCould) declarative = `${canCould[1]!} can ${canCould[2]!}.`;
+  const canCouldFallback = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  if (canCouldFallback) declarative = `${canCouldFallback[1]!} can ${canCouldFallback[2]!}.`;
   const thereBe = /^((?:is|are)\s+there\b)/i.test(body);
   const copula = !declarative && !thereBe && body.match(/^(is|are|was|were)\s+(.+?)\s+(.+?)$/iu);
   if (copula) {

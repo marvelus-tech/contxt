@@ -280,8 +280,12 @@ function rewriteQuestionToClaim(text, priorEntityPhrase) {
     const rest = doDoes[2];
     declarative = /\b(?:he|she|it)\b/i.test(subj) ? `${subj} ${rest.replace(/\?$/, "")}.` : `${subj} ${rest}.`;
   }
-  const canCould = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  const canCould = !declarative && body.match(
+    /^(?:can|could)\s+(.+?)\s+((?:bring|lower|reduce|save|cover|help|make|get|cause|drop|raise|change|affect)\b.*)$/iu
+  );
   if (canCould) declarative = `${canCould[1]} can ${canCould[2]}.`;
+  const canCouldFallback = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  if (canCouldFallback) declarative = `${canCouldFallback[1]} can ${canCouldFallback[2]}.`;
   const thereBe = /^((?:is|are)\s+there\b)/i.test(body);
   const copula = !declarative && !thereBe && body.match(/^(is|are|was|were)\s+(.+?)\s+(.+?)$/iu);
   if (copula) {
@@ -2201,10 +2205,16 @@ var HeuristicClaimExtractor = class {
       derivedFromQuestion = rewrite.derivedFromQuestion;
     }
     const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
-    if (!verdict.keep) {
+    const shortQuestion = derivedFromQuestion && claimText.split(/\s+/).filter(Boolean).length >= 2;
+    if (!verdict.keep && !(shortQuestion && verdict.reason === "filler")) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return void 0;
+    }
+    if (shortQuestion) {
+      verdict.keep = true;
+      verdict.type = verdict.type ?? "factual";
+      verdict.checkable = true;
     }
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
@@ -2937,18 +2947,6 @@ function createPipelineSession(config) {
       ...claim.speaker ? { speaker: claim.speaker } : {}
     });
     if (isRepeat) duplicatesMerged += 1;
-    if (claim.checkable === false) {
-      record(
-        claim.endMs,
-        "claimExtractor",
-        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
-        claim.type ?? "not checkable",
-        merged.id,
-        void 0,
-        claim
-      );
-      return;
-    }
     const priorTopicId = topicByMergedClaim.get(merged.id);
     const priorTopic = priorTopicId ? topics.find((candidate) => candidate.id === priorTopicId) : void 0;
     const researchContext = {
@@ -2980,6 +2978,18 @@ function createPipelineSession(config) {
       factsDroppedForNoSource += proposedFacts.length - facts.length;
     }
     const skipPageWithoutCitations = config.researchHandle.id.startsWith("web:") || config.researchHandle.id === "hybrid-live";
+    if (claim.checkable === false && facts.length === 0) {
+      record(
+        claim.endMs,
+        "claimExtractor",
+        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+        claim.type ?? "not checkable",
+        merged.id,
+        void 0,
+        claim
+      );
+      return;
+    }
     if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
@@ -3212,11 +3222,14 @@ var HybridLiveResearcher = class {
   apiResearchUnavailable = false;
   async research(claim, topic, context) {
     const base = this.apiBase?.trim();
-    if (base && claim.checkable !== false && !this.apiResearchUnavailable) {
+    const knowledgeBaseIds = this.getKnowledgeBaseIds?.();
+    const knowledgeSelected = Array.isArray(knowledgeBaseIds) && knowledgeBaseIds.length > 0;
+    const askApi = Boolean(base) && !this.apiResearchUnavailable && (claim.checkable !== false || knowledgeSelected);
+    if (askApi && base) {
       const url = apiUrl(base, "/api/research");
       try {
         this.trackRequest?.();
-        const knowledgeBaseIds = this.getKnowledgeBaseIds?.();
+        const contextText = [context?.discourse?.primaryAnchor, context?.discourse?.recentText].filter(Boolean).join(" ").slice(0, 400);
         const response = await this.fetchImpl(url, {
           method: "POST",
           credentials: "omit",
@@ -3224,6 +3237,7 @@ var HybridLiveResearcher = class {
           body: JSON.stringify({
             text: claim.text,
             topicTitle: topic.title,
+            ...contextText ? { context: contextText } : {},
             ...Array.isArray(knowledgeBaseIds) ? { knowledgeBaseIds } : {}
           })
         });
@@ -3232,11 +3246,14 @@ var HybridLiveResearcher = class {
         } else if (response.ok) {
           const body = await response.json();
           const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl || f?.citationLabel) : [];
+          const knowledgeFacts = facts.filter((fact) => fact.provider === "knowledge" || fact.private);
+          if (claim.checkable === false) return knowledgeFacts;
           if (facts.length > 0) return facts;
         }
       } catch {
       }
     }
+    if (claim.checkable === false) return [];
     return this.wikipedia.research(claim, topic, context);
   }
 };

@@ -10,6 +10,7 @@ import { KNOWLEDGE_LIMITS } from "./knowledge-limits.js";
 import { extractPdfText, validateClientPdfPages } from "./knowledge-pdf.js";
 import {
   chunkText,
+  contentTokens,
   ftsMatchQuery,
   mergeKnowledgeAndPublicFacts,
   pdfTopicTitle,
@@ -277,10 +278,9 @@ async function insertChunks(
   }
 }
 
-function fairPageBudget(existing: number, pagesAlreadyIncluded: number): number {
+function fairPageBudget(existing: number, _pagesAlreadyIncluded: number): number {
   const remaining = Math.max(0, KNOWLEDGE_LIMITS.maxChunksPerSource - existing);
-  const pagesLeft = Math.max(1, KNOWLEDGE_LIMITS.maxPages - pagesAlreadyIncluded);
-  return Math.max(1, Math.min(remaining, Math.ceil(remaining / pagesLeft) || 1));
+  return Math.max(0, Math.min(remaining, KNOWLEDGE_LIMITS.maxChunksPerPage));
 }
 
 async function storePageChunks(
@@ -299,6 +299,7 @@ async function storePageChunks(
     await env.SNAPSHOTS.put(key, page.text, { httpMetadata: { contentType: "text/plain" } });
     const existing = await chunkCount(env, sourceId, generation);
     const budget = fairPageBudget(existing, included);
+    if (budget <= 0) break;
     const pieces = chunkText(page.text, KNOWLEDGE_LIMITS.chunkChars, budget).map((text) => ({
       text,
       url: page.url,
@@ -316,6 +317,39 @@ async function loadCandidateChunks(
   query: string,
 ): Promise<KnowledgeChunkRow[]> {
   const placeholders = owned.map(() => "?").join(", ");
+  const counted = await env.DB.prepare(
+    `SELECT COUNT(*) AS n
+     FROM knowledge_chunks c
+     JOIN knowledge_sources s ON s.id = c.source_id
+     WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+       AND c.generation = s.content_generation`,
+  )
+    .bind(userId, ...owned)
+    .first<{ n: number }>();
+  const total = Number(counted?.n ?? 0);
+  // A large site still fits in one account scan. FTS top-N can drop the page that answers a paraphrase.
+  if (total > 0 && total <= 8000) {
+    const collected: KnowledgeChunkRow[] = [];
+    let offset = 0;
+    while (offset < total) {
+      const { results } = await env.DB.prepare(
+        `SELECT c.id, c.source_id, c.knowledge_base_id, c.text, c.url, c.title, c.page_number,
+                s.kind AS source_kind, s.title AS source_title, s.filename
+         FROM knowledge_chunks c
+         JOIN knowledge_sources s ON s.id = c.source_id
+         WHERE c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
+           AND c.generation = s.content_generation
+         LIMIT 400 OFFSET ?`,
+      )
+        .bind(userId, ...owned, offset)
+        .all<KnowledgeChunkRow>();
+      const batch = results ?? [];
+      collected.push(...batch);
+      if (batch.length < 400) break;
+      offset += 400;
+    }
+    return collected;
+  }
   const match = ftsMatchQuery(query);
   if (match) {
     try {
@@ -328,11 +362,12 @@ async function loadCandidateChunks(
          WHERE knowledge_chunks_fts MATCH ?
            AND c.user_id = ? AND c.knowledge_base_id IN (${placeholders})
            AND c.generation = s.content_generation
-         LIMIT 80`,
+         ORDER BY rank
+         LIMIT 240`,
       )
         .bind(match, userId, ...owned)
         .all<KnowledgeChunkRow>();
-      return results ?? [];
+      if (results?.length) return results;
     } catch {
       /* fall through to a full scan when FTS is unavailable */
     }
@@ -364,6 +399,7 @@ export async function retrieveUserKnowledge(
   userId: string,
   query: string,
   knowledgeBaseIds: string[],
+  focus = query,
 ): Promise<Fact[]> {
   const ids = [...new Set(knowledgeBaseIds.map((id) => id.trim()).filter(Boolean))].slice(0, 12);
   if (!ids.length) return [];
@@ -374,7 +410,7 @@ export async function retrieveUserKnowledge(
   }
   if (!owned.length) return [];
   const chunks = await loadCandidateChunks(env, userId, owned, query);
-  return retrieveKnowledgeFacts(query, chunks);
+  return retrieveKnowledgeFacts(query, chunks, undefined, focus);
 }
 
 export async function researchWithKnowledge(
@@ -384,11 +420,24 @@ export async function researchWithKnowledge(
   topicTitle: string,
   knowledgeBaseIds: string[],
   publicResearch: () => Promise<Fact[]>,
+  context = "",
 ): Promise<Fact[]> {
-  const query = `${topicTitle} ${text}`.trim();
+  const followUp =
+    contentTokens(text).length < 4 || /^(?:that|this|it|they|those|these)\b/i.test(text.trim());
   let knowledge: Fact[] = [];
   try {
-    knowledge = await retrieveUserKnowledge(env, user.id, query, knowledgeBaseIds);
+    if (followUp && context) {
+      knowledge = await retrieveUserKnowledge(
+        env,
+        user.id,
+        `${text} ${context}`.trim(),
+        knowledgeBaseIds,
+        text.trim(),
+      );
+    }
+    if (!knowledge.length) {
+      knowledge = await retrieveUserKnowledge(env, user.id, text.trim(), knowledgeBaseIds);
+    }
   } catch (err) {
     console.error(JSON.stringify({ message: "knowledge retrieve error", err: String(err) }));
   }
@@ -455,6 +504,7 @@ async function finishCrawl(
   const progress = crawlProgress(state);
   const generation = state.generation ?? source.crawl_generation ?? 1;
   if (progress.included > 0) {
+    const stopped = state.stoppedReason?.trim() || null;
     const previous = source.content_generation ?? 1;
     await env.DB.prepare(
       `UPDATE knowledge_sources SET content_generation = ?, crawl_generation = ? WHERE id = ? AND user_id = ?`,
@@ -465,7 +515,7 @@ async function finishCrawl(
       await deleteChunkRows(env, userId, source.id, previous);
       await deletePrefix(env, `${sourcePrefix(userId, source.knowledge_base_id, source.id)}g${previous}/`);
     }
-    return { status: "ready", error: null };
+    return { status: "ready", error: stopped };
   }
   if (state.refreshing && (source.pages_included ?? 0) > 0) {
     await deleteChunkRows(env, userId, source.id, generation);

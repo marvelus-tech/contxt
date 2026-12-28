@@ -8,6 +8,7 @@ export const CNTXT_PUBLIC_ROUTES = {
   app_sign_in: { path: "app/", label: "Sign in and account entry" },
   app_sessions: { path: "sessions/", label: "Private saved sessions list" },
   app_knowledge: { path: "app/knowledge.html", label: "Private knowledge bases" },
+  app_settings: { path: "app/settings.html", label: "Account settings and knowledge" },
   help_faq: { path: "sessions/help/faq.html", label: "FAQ" },
   help_live_research: { path: "sessions/help/live-research.html", label: "How live research works" },
   help_saving: { path: "sessions/help/saving-sessions.html", label: "Saving sessions" },

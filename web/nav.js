@@ -33,6 +33,7 @@ function signedIn() {
 
 function currentId(root) {
   const path = location.pathname.replace(/\/index\.html$/, "/");
+  if (path.includes("/app/settings")) return "settings";
   if (path.includes("/app/knowledge")) return "knowledge";
   if (path.includes("/app/sessions.html") || path.includes("/app/session.html")) return "sessions";
   if (path.includes("/sessions/record")) return "record";

@@ -9,6 +9,7 @@ const APP_FILES = [
   "web/app/session.html",
   "web/app/knowledge.html",
   "web/app/knowledge-base.html",
+  "web/app/settings.html",
   "web/app/privacy.html",
   "web/app/terms.html",
   "web/app/sign-in.js",

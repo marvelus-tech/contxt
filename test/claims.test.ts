@@ -115,6 +115,8 @@ test("speaker naming on real AssemblyAI and Deepgram output, no names given", as
 });
 
 test("rewriteQuestionToClaim turns checkable questions into declaratives", () => {
+  const driving = rewriteQuestionToClaim("Can safe driving bring the car policy price down?");
+  assert.equal(driving && "text" in driving ? driving.text : "", "safe driving can bring the car policy price down.");
   const spiders = rewriteQuestionToClaim("Are black widow spiders in the United States?");
   assert.ok(spiders && !("unresolved" in spiders));
   assert.match((spiders as { text: string }).text, /black widow spiders are in/i);

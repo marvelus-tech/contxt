@@ -84,6 +84,11 @@ export async function mountAccountChip({
   mySessions.href = sessionsHref ?? new URL("../sessions/", resolveSignInPageUrl(signInPath, location.href)).href;
   mySessions.textContent = "Sessions";
 
+  const settings = document.createElement("a");
+  settings.setAttribute("role", "menuitem");
+  settings.href = new URL("settings.html", resolveSignInPageUrl(signInPath, location.href)).href;
+  settings.textContent = "Settings";
+
   const signOut = document.createElement("button");
   signOut.type = "button";
   signOut.className = "account-chip__signout";
@@ -102,7 +107,7 @@ export async function mountAccountChip({
     location.replace(signIn.href);
   });
 
-  panel.append(who, mySessions, signOut);
+  panel.append(who, mySessions, settings, signOut);
   root.append(trigger, panel);
 
   trigger.addEventListener("click", () => {

@@ -40,10 +40,27 @@ function includedCountLabel(source) {
   return `${count} included link${count === 1 ? "" : "s"}`;
 }
 
-function websiteImportStatus(count, done) {
-  const n = Number(count ?? 0);
-  const noun = n === 1 ? "website link" : "website links";
-  return done ? `Included ${n} ${noun}.` : `Importing. ${n} ${noun} included.`;
+function websiteImportStatus(source, done) {
+  const included = Number(source?.pagesIncluded ?? 0);
+  const found = Number(source?.pagesDiscovered ?? 0);
+  const failed = Number(source?.pagesFailed ?? 0);
+  const skipped = Number(source?.pagesSkipped ?? 0);
+  if (!done) return `Importing. ${included} pages collected of ${found} found.`;
+  const stopped = source?.error ? ` ${source.error}` : "";
+  return `Included ${included}. Failed ${failed}. Skipped ${skipped}.${stopped}`;
+}
+
+function showImportProgress(source, done) {
+  const wrap = document.getElementById("import-progress");
+  const label = document.getElementById("import-progress-label");
+  const bar = document.getElementById("import-progress-bar");
+  if (!wrap || !label || !bar) return;
+  const included = Number(source?.pagesIncluded ?? 0);
+  const found = Math.max(Number(source?.pagesDiscovered ?? 0), included, 1);
+  wrap.hidden = false;
+  label.textContent = websiteImportStatus(source, done);
+  bar.max = found;
+  bar.value = done ? found : included;
 }
 
 function pdfFileName() {
@@ -93,7 +110,7 @@ function renderSources(sources) {
       </div>
       ${source.error ? `<p class="knowledge-source__error">${escapeHtml(source.error)}</p>` : ""}
       <p class="knowledge-included">${escapeHtml(includedCountLabel(source))}</p>
-      ${failedCount ? `<p class="meta">${failedCount} could not be included</p>` : ""}
+      <p class="meta">${Number(source.pagesIncluded ?? 0)} included, ${failedCount} failed, ${Number(source.pagesSkipped ?? 0)} skipped</p>
       ${
         included.length
           ? `<div class="knowledge-links"><p class="knowledge-links__label">${source.kind === "pdf" ? "Included sections" : "Included links"}</p><ul>${included
@@ -117,17 +134,19 @@ function renderSources(sources) {
 }
 
 async function crawlUntilDone(apiBase, sourceId) {
-  for (let i = 0; i < 160; i += 1) {
+  for (let i = 0; i < 4000; i += 1) {
     const step = await apiFetch(
       apiBase,
       `/api/knowledge-bases/${encodeURIComponent(kbId)}/sources/${encodeURIComponent(sourceId)}/crawl-step`,
       { method: "POST", body: "{}" },
     );
     const source = step.source;
-    showStatus(websiteImportStatus(source?.pagesIncluded ?? 0, false));
+    showImportProgress(source, false);
+    showStatus(websiteImportStatus(source, false));
     await loadDetail(apiBase);
     if (step.done) {
-      showStatus(websiteImportStatus(source?.pagesIncluded ?? 0, true));
+      showImportProgress(source, true);
+      showStatus(websiteImportStatus(source, true), Boolean(source?.error));
       return;
     }
     if (step.busy) await new Promise((resolve) => setTimeout(resolve, 400));
@@ -147,26 +166,6 @@ async function loadDetail(apiBase) {
 
 const config = await loadApiConfig();
 const apiBase = config.apiBaseUrl?.trim() ?? "";
-
-if (!kbId) {
-  showStatus("Missing knowledge base id.", true);
-} else if (!apiBase) {
-  showStatus("API is not configured on this site.", true);
-} else {
-  const me = await apiFetch(apiBase, "/api/me").catch(() => null);
-  if (!me?.authenticated) {
-    const back = encodeURIComponent(`/cntxt/app/knowledge-base.html?id=${kbId}`);
-    location.replace(`index.html?return=${back}`);
-  } else {
-    try {
-      const data = await loadDetail(apiBase);
-      const crawling = (data.sources ?? []).find((s) => s.status === "crawling" || s.status === "queued");
-      if (crawling) await crawlUntilDone(apiBase, crawling.id);
-    } catch (err) {
-      showStatus(err instanceof Error ? err.message : "Could not load this knowledge base.", true);
-    }
-  }
-}
 
 document.getElementById("website-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -263,7 +262,7 @@ document.getElementById("btn-delete")?.addEventListener("click", async () => {
   if (!confirm("Delete this knowledge base and its sources?")) return;
   try {
     await apiFetch(apiBase, `/api/knowledge-bases/${encodeURIComponent(kbId)}`, { method: "DELETE" });
-    location.assign("knowledge.html");
+    location.assign("settings.html#knowledge");
   } catch (err) {
     showStatus(err instanceof Error ? err.message : "Could not delete.", true);
   }
@@ -298,3 +297,23 @@ listEl?.addEventListener("click", async (event) => {
     showStatus(err instanceof Error ? err.message : "Could not update that source.", true);
   }
 });
+
+if (!kbId) {
+  showStatus("Missing knowledge base id.", true);
+} else if (!apiBase) {
+  showStatus("API is not configured on this site.", true);
+} else {
+  const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+  if (!me?.authenticated) {
+    const back = encodeURIComponent(`/cntxt/app/knowledge-base.html?id=${kbId}`);
+    location.replace(`index.html?return=${back}`);
+  } else {
+    try {
+      const data = await loadDetail(apiBase);
+      const crawling = (data.sources ?? []).find((s) => s.status === "crawling" || s.status === "queued");
+      if (crawling) await crawlUntilDone(apiBase, crawling.id);
+    } catch (err) {
+      showStatus(err instanceof Error ? err.message : "Could not load this knowledge base.", true);
+    }
+  }
+}

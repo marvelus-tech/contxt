@@ -20,7 +20,39 @@ export interface SpaExtractResult {
 }
 
 export function knowledgeTextFingerprint(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 400);
+  const clean = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let hash = 2166136261;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash ^= clean.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${clean.length}:${(hash >>> 0).toString(16)}`;
+}
+
+/** Map a page path to the lazy chunk named in the site's route table. */
+export function routeChunkForPath(pageUrl: string, js: string): string[] {
+  let path = "/";
+  try {
+    path = new URL(pageUrl).pathname.replace(/\/$/, "") || "/";
+  } catch {
+    return [];
+  }
+  const lazy = new Map<string, string>();
+  const lazyRe =
+    /([A-Za-z_$][\w$]*)\s*=\s*[\w.]+\.lazy\(\(\)\s*=>\s*[\w.]+\(\(\)\s*=>\s*import\(["']\.\/([^"']+\.js)["']/g;
+  let match: RegExpExecArray | null;
+  while ((match = lazyRe.exec(js))) {
+    if (match[1] && match[2]) lazy.set(match[1], match[2]);
+  }
+  const found: string[] = [];
+  const routeRe = /path:\s*["']([^"']+)["']\s*,\s*component:\s*([A-Za-z_$][\w$]*)/g;
+  while ((match = routeRe.exec(js))) {
+    const route = (match[1] ?? "").replace(/\/$/, "") || "/";
+    if (route !== path) continue;
+    const file = lazy.get(match[2] ?? "");
+    if (file) found.push(file.startsWith("assets/") ? file : `assets/${file.replace(/^\.\//, "")}`);
+  }
+  return found;
 }
 
 const CSSISH = /(?:^|\s)(?:[a-z0-9_-]+:)?(?:flex|grid|px-|py-|text-|bg-|border|rounded|hover:|focus:|md:|lg:)/i;
@@ -64,6 +96,8 @@ export function extractReadableCopyFromJs(js: string): { text: string; links: st
 }
 
 export function routeChunkHints(pageUrl: string, js: string): string[] {
+  const mapped = routeChunkForPath(pageUrl, js);
+  if (mapped.length) return mapped.slice(0, 3);
   let path = "/";
   try {
     path = new URL(pageUrl).pathname.replace(/\/$/, "") || "/";
@@ -79,7 +113,7 @@ export function routeChunkHints(pageUrl: string, js: string): string[] {
   while ((match = assetRe.exec(js))) {
     const asset = match[1] ?? "";
     const file = (asset.split("/").pop() ?? "").toLowerCase();
-    if (file.includes(token.slice(0, 18))) exact.push(asset);
+    if (token && file.includes(token.slice(0, 18))) exact.push(asset);
     else if (token === "services" && file.startsWith("service-guide")) fallback.push(asset);
     else if (path.endsWith("/success") && file.includes("success")) fallback.push(asset);
     else if (path.startsWith("/blog/") && file.startsWith("notearticle")) fallback.push(asset);

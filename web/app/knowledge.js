@@ -73,7 +73,7 @@ if (!apiBase) {
 } else {
   const me = await apiFetch(apiBase, "/api/me").catch(() => null);
   if (!me?.authenticated) {
-    const back = encodeURIComponent("/cntxt/app/knowledge.html");
+    const back = encodeURIComponent(`${location.pathname}${location.search}${location.hash}`);
     location.replace(`index.html?return=${back}`);
   } else {
     userLine.textContent = me.user?.email

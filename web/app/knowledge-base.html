@@ -49,7 +49,7 @@
 
   <main class="cntxt-main app-main knowledge-main" id="main">
     <p class="page-kicker">
-      <a class="back-link" href="knowledge.html">Knowledge</a>
+      <a class="back-link" href="settings.html#knowledge">Knowledge</a>
       <span class="meta-chip meta-chip--lock">Private</span>
     </p>
     <div class="sessions-head">
@@ -67,7 +67,11 @@
 
     <section class="knowledge-import surface-card" aria-labelledby="website-heading">
       <h2 id="website-heading">Import a website</h2>
-      <p class="muted">CNTXT follows pages on the same site, reads the sitemap when one is available, and respects robots.txt.</p>
+      <p class="muted">CNTXT collects public pages on the same site, reads the sitemap, and respects robots.txt.</p>
+      <div id="import-progress" class="knowledge-progress" hidden>
+        <p id="import-progress-label" class="knowledge-progress__label"></p>
+        <progress id="import-progress-bar" max="1" value="0"></progress>
+      </div>
       <form id="website-form">
         <label for="website-url">Web address</label>
         <div class="knowledge-create__row">

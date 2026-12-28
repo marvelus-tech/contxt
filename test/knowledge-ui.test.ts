@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 
 test("knowledge pages stay private, light, and free of em dashes", async () => {
-  for (const file of ["web/app/knowledge.html", "web/app/knowledge-base.html"]) {
+  for (const file of ["web/app/knowledge.html", "web/app/knowledge-base.html", "web/app/settings.html"]) {
     const html = await readFile(resolve(file), "utf8");
     assert.equal(html.includes("\u2014") || html.includes("\u2013"), false, file);
     assert.match(html, /Private/);
@@ -12,6 +12,13 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   }
   const list = await readFile(resolve("web/app/knowledge.html"), "utf8");
   assert.match(list, /New knowledge base/);
+  const settings = await readFile(resolve("web/app/settings.html"), "utf8");
+  assert.match(settings, /id="knowledge"/);
+  assert.match(settings, /New knowledge base/);
+  assert.doesNotMatch(settings, />Knowledge<\/a>/);
+  const chip = await readFile(resolve("web/account-chip.js"), "utf8");
+  assert.match(chip, /settings\.html/);
+  assert.match(chip, /Settings/);
   const detail = await readFile(resolve("web/app/knowledge-base.html"), "utf8");
   assert.match(detail, /Import a website/);
   assert.match(detail, /Upload a PDF/);
@@ -29,14 +36,16 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   assert.equal(record.includes("\u2014") || record.includes("\u2013"), false);
   const recordJs = await readFile(resolve("web/record/record.js"), "utf8");
   assert.match(recordJs, /\/api\/knowledge\/session/);
+  assert.match(recordJs, /settings\.html#knowledge/);
   const detailJs = await readFile(resolve("web/app/knowledge-base.js"), "utf8");
   assert.match(detailJs, /included link/);
   assert.match(detailJs, /Included links/);
   assert.match(detailJs, /included section/);
-  assert.match(detailJs, /website links/);
+  assert.match(detailJs, /pages collected of/);
   assert.match(detailJs, /DataTransfer/);
   assert.doesNotMatch(detailJs, /i < 24/);
-  assert.doesNotMatch(detailJs, /Skipped/);
+  assert.match(detailJs, /pages collected of/);
+  assert.match(detailJs, /skipped/);
   assert.match(detailJs, /pdf-extract\.js/);
   const pdfExtract = await readFile(resolve("web/app/pdf-extract.js"), "utf8");
   assert.match(pdfExtract, /vendor\/pdfjs\/pdf\.worker\.min\.mjs/);

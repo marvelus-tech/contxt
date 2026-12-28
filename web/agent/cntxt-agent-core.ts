@@ -278,7 +278,7 @@ export function createCntxtAgent(options: CntxtAgentOptions) {
         const sourceId = created.source?.id;
         if (!sourceId) return created;
         let last: unknown = created;
-        for (let i = 0; i < 24; i += 1) {
+        for (let i = 0; i < 4000; i += 1) {
           last = await apiCall(
             `/api/knowledge-bases/${encodeURIComponent(id)}/sources/${encodeURIComponent(sourceId)}/crawl-step`,
             { method: "POST", body: "{}" },

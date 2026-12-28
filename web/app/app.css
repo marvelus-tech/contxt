@@ -291,6 +291,28 @@
   margin-top: 0.55rem;
 }
 
+.settings-knowledge {
+  margin-top: 1.5rem;
+}
+
+.settings-knowledge h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.knowledge-progress {
+  margin-top: 0.9rem;
+}
+
+.knowledge-progress__label {
+  margin: 0 0 0.4rem;
+}
+
+.knowledge-progress progress {
+  width: 100%;
+  height: 0.55rem;
+}
+
 .knowledge-create,
 .knowledge-import {
   margin-top: 1.25rem;

@@ -60,6 +60,8 @@ export interface CrawlState {
   refreshing?: boolean;
   seenText?: string[];
   siteTitle?: string;
+  stoppedReason?: string;
+  pendingSitemaps?: string[];
 }
 
 export interface FetchedPage {
@@ -91,8 +93,32 @@ function remember(list: CrawlFailure[], url: string, reason: string): void {
 function noteDiscovered(state: CrawlState, url: string): void {
   if (!state.discovered) state.discovered = [];
   if (state.discovered.includes(url)) return;
-  if (state.discovered.length >= KNOWLEDGE_LIMITS.maxDiscovered) return;
   state.discovered.push(url);
+}
+
+function crawlTrap(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if ([...parsed.searchParams.keys()].length > 2) return "Skipped a URL with too many query values.";
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const seen = new Map<string, number>();
+    for (const part of parts) seen.set(part, (seen.get(part) ?? 0) + 1);
+    if ([...seen.values()].some((count) => count >= 3)) return "Skipped a repeating crawl path.";
+    if (parts.length > 12) return "Skipped a path that is too deep.";
+    if (/\/(?:calendar|page)\/\d{3,}/i.test(parsed.pathname)) return "Skipped a calendar or page trap.";
+    if (/["']|%22|%27/i.test(parsed.pathname) || /https?:/i.test(parsed.pathname)) {
+      return "Skipped a malformed address.";
+    }
+    return null;
+  } catch {
+    return "Skipped an invalid address.";
+  }
+}
+
+function stopCrawl(state: CrawlState, reason: string): void {
+  if (!state.stoppedReason) state.stoppedReason = reason;
+  state.queue = [];
+  state.pendingSitemaps = [];
 }
 
 async function readLimited(
@@ -202,10 +228,14 @@ function enqueue(
   raw: string,
   depth: number,
 ): void {
-  if (depth > KNOWLEDGE_LIMITS.maxDepth) return;
   const normalized = normalizeCrawlUrl(raw);
   if (!normalized) return;
   noteDiscovered(state, normalized);
+  const trap = crawlTrap(normalized);
+  if (trap) {
+    remember(state.skipped, normalized, trap);
+    return;
+  }
   if (shouldSkipUrl(normalized) || isCommunityOrUtilityUrl(normalized)) {
     return;
   }
@@ -218,12 +248,29 @@ function enqueue(
   if (!sameSiteHost(host, state.host)) return;
   if (state.visited.includes(normalized)) return;
   if (state.queue.some((item) => item.url === normalized)) return;
-  if (state.queue.length >= KNOWLEDGE_LIMITS.maxQueued) return;
+  if (state.queue.length >= KNOWLEDGE_LIMITS.safetyMaxQueued) {
+    stopCrawl(state, "Import stopped because the site queued more pages than the safety limit allows.");
+    return;
+  }
   if (!robotsAllows(normalized, state.robots)) {
     remember(state.skipped, normalized, "Blocked by robots.txt.");
     return;
   }
   state.queue.push({ url: normalized, depth });
+  state.queue.sort((a, b) => queueRank(a) - queueRank(b));
+}
+
+function queueRank(item: CrawlQueueItem): number {
+  let parts = 0;
+  let statePage = 0;
+  try {
+    const path = new URL(item.url).pathname.split("/").filter(Boolean);
+    parts = path.length;
+    statePage = path.includes("state") ? 1 : 0;
+  } catch {
+    parts = 12;
+  }
+  return item.depth * 100 + statePage * 20 + parts;
 }
 
 export function createCrawlState(seedUrl: string, generation = 1): CrawlState | { error: string } {
@@ -266,39 +313,38 @@ async function ensureRobots(state: CrawlState, deps: CrawlDeps): Promise<void> {
   state.robots = parseRobotsTxt(text);
 }
 
+function queueSitemap(state: CrawlState, raw: string): void {
+  const normalized = normalizeCrawlUrl(raw);
+  if (!normalized) return;
+  if (!state.pendingSitemaps) state.pendingSitemaps = [];
+  if (state.pendingSitemaps.includes(normalized)) return;
+  let host = "";
+  try {
+    host = new URL(normalized).hostname;
+  } catch {
+    return;
+  }
+  if (!sameSiteHost(host, state.host) && !sameSiteHost(host, new URL(state.seedUrl).hostname)) return;
+  state.pendingSitemaps.push(normalized);
+}
+
 async function ensureSitemap(state: CrawlState, deps: CrawlDeps): Promise<void> {
-  if (state.sitemapFetched) return;
-  state.sitemapFetched = true;
-  const candidates = [
-    ...(state.robots?.sitemaps ?? []),
-    `${new URL(state.seedUrl).origin}/sitemap.xml`,
-  ];
-  const seen = new Set<string>();
-  for (const candidate of candidates.slice(0, 3)) {
-    const normalized = normalizeCrawlUrl(candidate);
-    if (!normalized || seen.has(normalized)) continue;
-    seen.add(normalized);
-    let host = "";
-    try {
-      host = new URL(normalized).hostname;
-    } catch {
-      continue;
+  if (!state.sitemapFetched) {
+    state.sitemapFetched = true;
+    for (const candidate of [...(state.robots?.sitemaps ?? []), `${new URL(state.seedUrl).origin}/sitemap.xml`]) {
+      queueSitemap(state, candidate);
     }
-    if (!sameSiteHost(host, state.host) && !sameSiteHost(host, new URL(state.seedUrl).hostname)) {
-      continue;
-    }
+  }
+  let fetchedCount = 0;
+  while (fetchedCount < KNOWLEDGE_LIMITS.sitemapFetchesPerBatch && state.pendingSitemaps?.length) {
+    const normalized = state.pendingSitemaps.shift()!;
+    fetchedCount += 1;
     const fetched = await fetchPublicUrl(normalized, deps, "application/xml,text/xml,*/*", { truncate: true });
     if ("error" in fetched || fetched.response.status >= 400) continue;
     const xml = new TextDecoder().decode(fetched.bytes);
     const locs = extractSitemapLocs(xml);
     if (isSitemapIndex(xml)) {
-      for (const loc of locs.slice(0, 2)) {
-        const child = await fetchPublicUrl(loc, deps, "application/xml,text/xml,*/*", { truncate: true });
-        if ("error" in child || child.response.status >= 400) continue;
-        for (const page of extractSitemapLocs(new TextDecoder().decode(child.bytes))) {
-          enqueue(state, page, 1);
-        }
-      }
+      for (const loc of locs) queueSitemap(state, loc);
     } else {
       for (const page of locs) enqueue(state, page, 1);
     }
@@ -339,19 +385,10 @@ async function pageText(
   const fingerprint = knowledgeTextFingerprint(text);
   const duplicate = Boolean(fingerprint && state.seenText.includes(fingerprint) && pageUrl !== state.seedUrl);
   const genericShared = shared && pageUrl !== state.seedUrl;
-  if (duplicate || genericShared || (partial && text.length < 280)) {
-    const extracted = await extractPublicPageText(pageUrl, deps);
-    const nextPrint = knowledgeTextFingerprint(extracted);
-    if (extracted.length >= 80 && nextPrint && !state.seenText.includes(nextPrint)) {
-      text = extracted;
-      partial = false;
-      title = distinctPageTitle(htmlTitle, pageUrl, text, state.siteTitle) || title;
-    } else if (duplicate || genericShared) {
-      return { title, text, partial: true, links: [...htmlLinks, ...extraLinks], duplicate: true };
-    } else {
-      partial = true;
-    }
+  if ((duplicate || genericShared) && pageUrl !== state.seedUrl) {
+    return { title, text, partial: true, links: [...htmlLinks, ...extraLinks], duplicate: true };
   }
+  if (partial && text.length < 280) partial = true;
   if (/^.{0,120}may refer to\b/i.test(text) || /\(disambiguation\)/i.test(title)) {
     return { title, text: "", partial: false, links: [...htmlLinks, ...extraLinks] };
   }
@@ -380,9 +417,14 @@ export async function runCrawlBatch(
 
   const pages: FetchedPage[] = [];
   let processed = 0;
+  state.queue.sort((a, b) => queueRank(a) - queueRank(b));
   while (processed < batchSize && state.queue.length) {
-    if (state.included.length >= KNOWLEDGE_LIMITS.maxPages) {
-      state.queue = [];
+    if (state.included.length >= KNOWLEDGE_LIMITS.safetyMaxPages) {
+      stopCrawl(state, "Import stopped after the safety limit for collected pages.");
+      break;
+    }
+    if (JSON.stringify(state).length > KNOWLEDGE_LIMITS.safetyMaxStateChars) {
+      stopCrawl(state, "Import stopped because the saved crawl state reached its safety size.");
       break;
     }
     const next = state.queue.shift()!;
@@ -391,6 +433,11 @@ export async function runCrawlBatch(
     noteDiscovered(state, next.url);
     processed += 1;
 
+    const trap = crawlTrap(next.url);
+    if (trap) {
+      remember(state.skipped, next.url, trap);
+      continue;
+    }
     if (!robotsAllows(next.url, state.robots)) {
       remember(state.skipped, next.url, "Blocked by robots.txt.");
       continue;
@@ -430,6 +477,10 @@ export async function runCrawlBatch(
       remember(state.failed, next.url, `The page returned HTTP ${fetched.response.status}.`);
       continue;
     }
+    if (state.included.some((page) => page.url === finalUrl)) {
+      remember(state.skipped, next.url, "Skipped a page that was already collected.");
+      continue;
+    }
     const contentType = fetched.response.headers.get("content-type") ?? "";
     if (contentType && !/html|xml|text\/plain/i.test(contentType) && !contentType.includes("text/")) {
       remember(state.skipped, next.url, "Skipped a non-HTML response.");
@@ -459,14 +510,13 @@ export async function runCrawlBatch(
         partial: extracted.partial || undefined,
       });
     }
-    if (next.depth < KNOWLEDGE_LIMITS.maxDepth) {
-      for (const link of extracted.links) {
-        enqueue(state, link, next.depth + 1);
-      }
+    for (const link of extracted.links) {
+      enqueue(state, link, next.depth + 1);
     }
   }
 
-  const done = state.queue.length === 0 || state.included.length >= KNOWLEDGE_LIMITS.maxPages;
+  const pendingMaps = state.pendingSitemaps?.length ?? 0;
+  const done = Boolean(state.stoppedReason) || (state.queue.length === 0 && pendingMaps === 0);
   return { state, pages, done };
 }
 
@@ -485,5 +535,6 @@ export function crawlProgress(state: CrawlState) {
     includedLinks: state.included,
     skippedLinks: state.skipped,
     failedLinks: state.failed,
+    stoppedReason: state.stoppedReason ?? "",
   };
 }

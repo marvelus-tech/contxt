@@ -527,17 +527,18 @@ export default {
         { "retry-after": String(limit.retryAfterSec ?? 60) },
       );
     }
-    let body: { text?: string; topicTitle?: string; knowledgeBaseIds?: unknown };
+    let body: { text?: string; topicTitle?: string; knowledgeBaseIds?: unknown; context?: string };
     try {
       body = (await request.json()) as typeof body;
     } catch {
       return respond({ error: "Invalid JSON body." }, 400);
     }
     const text = typeof body.text === "string" ? body.text.trim() : "";
-    if (text.length < 8 || text.length > 600) {
-      return respond({ error: "Claim text must be between 8 and 600 characters." }, 400);
+    if (text.length < 4 || text.length > 600) {
+      return respond({ error: "Claim text must be between 4 and 600 characters." }, 400);
     }
     const topicTitle = typeof body.topicTitle === "string" ? body.topicTitle.trim() : "";
+    const context = typeof body.context === "string" ? body.context.trim().slice(0, 400) : "";
     const knowledgeBaseIds = Array.isArray(body.knowledgeBaseIds)
       ? body.knowledgeBaseIds.map((id) => String(id)).filter(Boolean)
       : await enabledKnowledgeBaseIds(env, access.user.id);
@@ -549,6 +550,7 @@ export default {
         topicTitle,
         knowledgeBaseIds,
         () => researchLiveClaim(text, topicTitle, env, (input, init) => fetch(input, init)),
+        context,
       );
       return respond({ facts });
     } catch (err) {

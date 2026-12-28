@@ -221,6 +221,83 @@ test("shared SPA fallback text is not stored as unique page copy", async () => {
   assert.ok(titles.every((title) => !/Get found, booked, helped, reviewed/i.test(title) || /Home|MarvelUs/i.test(title)));
 });
 
+test("route table chunk keeps a page whose file name does not match the path", async () => {
+  const shell = (title: string) =>
+    `<html><head><title>${title}</title></head><body><div id="root"></div><script src="/assets/index.js"></script></body></html>`;
+  const pages: Record<string, { body: string; type: string }> = {
+    "https://spa.example/robots.txt": { body: "User-agent: *\nDisallow:\n", type: "text/plain" },
+    "https://spa.example/sitemap.xml": { body: "missing", type: "text/plain" },
+    "https://spa.example/": { body: shell("Home"), type: "text/html" },
+    "https://spa.example/revenue-capture-score": { body: shell("Home"), type: "text/html" },
+    "https://spa.example/assets/index.js": {
+      body: `dl=we.lazy(()=>Te(()=>import("./seo-audit.js")));
+        const routes = [{path:"/revenue-capture-score",component:dl}];
+        const copy = "MarvelUs runs the client cycle for service businesses with ads, booking, support, and reviews.";
+        const links = [{ href: "/revenue-capture-score" }];`,
+      type: "application/javascript",
+    },
+    "https://spa.example/assets/seo-audit.js": {
+      body: `const copy = "The free preliminary questionnaire takes about four minutes and scores missed call readiness.";`,
+      type: "application/javascript",
+    },
+  };
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const row = pages[url] ?? pages[url.replace(/\/$/, "")];
+    if (!row) return new Response("missing", { status: 404 });
+    return new Response(row.body, { status: 200, headers: { "content-type": row.type } });
+  };
+  const created = createCrawlState("https://spa.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  const texts: string[] = [];
+  while (!done) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP });
+    state = step.state;
+    done = step.done;
+    texts.push(...step.pages.map((page) => page.text));
+  }
+  const progress = crawlProgress(state);
+  assert.ok(progress.includedLinks.some((row) => row.url.includes("revenue-capture-score")));
+  assert.ok(texts.some((text) => /four minutes/.test(text)));
+});
+
+test("crawl continues past the old page and depth limits", async () => {
+  const pages: Record<string, string> = {
+    "https://wide.example/robots.txt": "User-agent: *\nDisallow:\n",
+    "https://wide.example/sitemap.xml": "missing",
+  };
+  const links = Array.from({ length: 44 }, (_, i) => `/p${i + 1}`);
+  pages["https://wide.example/"] = html("Wide home", "Wide home publishes a long set of public notes for clients.", links);
+  for (let i = 1; i <= 44; i += 1) {
+    const next = i < 44 ? [`/p${i + 1}`] : [];
+    pages[`https://wide.example/p${i}`] = html(`Page ${i}`, `Public note ${i} describes a distinct client project with measured results.`, next);
+  }
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input).replace(/\/$/, "") === "https://wide.example" ? "https://wide.example/" : String(input);
+    const body = pages[url] ?? pages[String(input)];
+    if (!body) return new Response("missing", { status: 404 });
+    const type = url.endsWith(".txt") ? "text/plain" : url.endsWith(".xml") ? "application/xml" : "text/html";
+    return new Response(body, { status: url.endsWith(".xml") ? 404 : 200, headers: { "content-type": type } });
+  };
+  const created = createCrawlState("https://wide.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  for (let i = 0; i < 40 && !done; i += 1) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP }, 3);
+    state = step.state;
+    done = step.done;
+  }
+  const progress = crawlProgress(state);
+  assert.equal(done, true);
+  assert.ok(progress.included > 36, `included ${progress.included}`);
+  assert.ok(progress.includedLinks.some((row) => row.url.endsWith("/p44")));
+});
+
 test("Tavily extract replaces duplicate public page text", async () => {
   const shell =
     `<html><head><title>Get found, booked, helped, reviewed | MarvelUs</title></head><body><div id="root"></div><script src="/assets/index.js"></script></body></html>`;
@@ -310,6 +387,46 @@ test("weak extracted headings fall back to a readable URL title", () => {
     distinctPageTitle("Cost Of Missed Calls", "https://marvelus.cc/cost-of-missed-calls", "Cost Of Missed Calls. A missed call can lose the job.", "Marvelus"),
     "Cost Of Missed Calls",
   );
+});
+
+test("queued malformed addresses are skipped and redirected copies are not failed", async () => {
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nDisallow:\n", { status: 200 });
+    if (url.endsWith("/sitemap.xml")) return new Response("missing", { status: 404 });
+    if (url.includes("%22")) return new Response("missing", { status: 404 });
+    if (url === "https://wide.example/alias") {
+      return new Response(null, { status: 301, headers: { location: "https://wide.example/home" } });
+    }
+    if (url === "https://wide.example/home") {
+      return new Response(html("Home", "Homeowners insurance can cover a sudden burst pipe after a freeze."), {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }
+    return new Response(html("Wide home", "Wide home publishes public notes for clients.", ["/home"]), {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+  };
+  const created = createCrawlState("https://wide.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  created.queue.push({ url: "https://wide.example/%22/bundling/%22", depth: 1 });
+  created.queue.push({ url: "https://wide.example/alias", depth: 1 });
+  let state = created;
+  let done = false;
+  for (let i = 0; i < 12 && !done; i += 1) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP }, 3);
+    state = step.state;
+    done = step.done;
+  }
+  const progress = crawlProgress(state);
+  assert.equal(done, true);
+  assert.equal(progress.failed, 0);
+  assert.ok(progress.skippedLinks.some((row) => row.url.includes("%22") && /malformed/i.test(row.reason)));
+  assert.ok(progress.includedLinks.some((row) => row.url.endsWith("/home")));
+  assert.equal(progress.includedLinks.filter((row) => row.url.endsWith("/home")).length, 1);
 });
 
 test("pages larger than the old limit still yield extracted text", async () => {

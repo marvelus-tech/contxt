@@ -25,6 +25,7 @@ const appFiles = [
   "session.html",
   "knowledge.html",
   "knowledge-base.html",
+  "settings.html",
   "privacy.html",
   "terms.html",
   "sign-in.js",

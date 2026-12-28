@@ -164,18 +164,6 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       ...(claim.speaker ? { speaker: claim.speaker } : {}),
     });
     if (isRepeat) duplicatesMerged += 1;
-    if (claim.checkable === false) {
-      record(
-        claim.endMs,
-        "claimExtractor",
-        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
-        claim.type ?? "not checkable",
-        merged.id,
-        undefined,
-        claim,
-      );
-      return;
-    }
     const priorTopicId = topicByMergedClaim.get(merged.id);
     const priorTopic = priorTopicId
       ? topics.find((candidate) => candidate.id === priorTopicId)
@@ -214,6 +202,18 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     const skipPageWithoutCitations =
       config.researchHandle.id.startsWith("web:") ||
       config.researchHandle.id === "hybrid-live";
+    if (claim.checkable === false && facts.length === 0) {
+      record(
+        claim.endMs,
+        "claimExtractor",
+        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+        claim.type ?? "not checkable",
+        merged.id,
+        undefined,
+        claim,
+      );
+      return;
+    }
     if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
