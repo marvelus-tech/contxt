@@ -127,7 +127,47 @@ export function mountTranscriptPanel(options = {}) {
         }),
       );
     }
-    linesEl.parentElement.scrollTop = linesEl.parentElement.scrollHeight;
+    revealTranscriptLines(linesEl.parentElement, linesEl);
+    requestAnimationFrame(() => revealTranscriptLines(linesEl.parentElement, linesEl));
+  }
+
+  function revealTranscriptLines(body, list) {
+    const items = [...list.children];
+    const latest = items.at(-1);
+    if (!latest) {
+      body.scrollTop = 0;
+      return;
+    }
+    body.scrollTop = body.scrollHeight;
+    // Snap past any line that the top edge cuts through, then keep the current line in view.
+    for (let step = 0; step < items.length; step += 1) {
+      const bodyBox = body.getBoundingClientRect();
+      const split = items.find((item) => {
+        const box = item.getBoundingClientRect();
+        return box.top < bodyBox.top + 1 && box.bottom > bodyBox.top + 1;
+      });
+      if (!split) break;
+      body.scrollTop += Math.ceil(split.getBoundingClientRect().bottom - body.getBoundingClientRect().top + 2);
+    }
+    const latestBox = latest.getBoundingClientRect();
+    const bodyBox = body.getBoundingClientRect();
+    if (latestBox.bottom > bodyBox.bottom - 1) {
+      body.scrollTop += Math.ceil(latestBox.bottom - bodyBox.bottom + 2);
+    }
+    // At the end of the transcript, scrolling further cannot hide a cut line.
+    // Lift just enough to show that prior line in full when the current line still fits.
+    const after = body.getBoundingClientRect();
+    const cut = items.find((item) => {
+      const box = item.getBoundingClientRect();
+      return box.top < after.top + 1 && box.bottom > after.top + 1;
+    });
+    if (cut) {
+      const lift = Math.ceil(after.top - cut.getBoundingClientRect().top + 2);
+      const latestAfter = latest.getBoundingClientRect();
+      if (latestAfter.bottom - lift <= after.bottom + 1) {
+        body.scrollTop = Math.max(0, body.scrollTop - lift);
+      }
+    }
   }
 
   function currentLines() {
@@ -147,7 +187,8 @@ export function mountTranscriptPanel(options = {}) {
     if (open) {
       lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
       paintLines(currentLines());
-      closeBtn?.focus();
+      closeBtn?.focus({ preventScroll: true });
+      requestAnimationFrame(() => revealTranscriptLines(linesEl.parentElement, linesEl));
     } else if (lastFocus) {
       lastFocus.focus();
     } else {

@@ -153,6 +153,12 @@ test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => 
   );
   assert.equal(grammaticalSubjectPhrase("coffee contains caffeine."), "coffee");
   assert.equal(grammaticalSubjectPhrase("Insulin is used to treat diabetes."), "Insulin");
+  assert.equal(
+    grammaticalSubjectPhrase(
+      "which is taking place before an audience here in the athletic complex on the campus of Washington University in St. Louis, Missouri.",
+    ),
+    "Washington University",
+  );
 });
 
 test("extractor splits a merged sentence when speech recognition drops the break", async () => {
@@ -171,6 +177,19 @@ test("extractor splits a merged sentence when speech recognition drops the break
   assert.match(claims[0]?.text ?? "", /budget deficit/i);
   assert.doesNotMatch(claims[0]?.text ?? "", /Soviet Union/i);
   assert.match(claims[1]?.text ?? "", /Soviet Union/i);
+});
+
+test("extractor joins a claim split after Mr.", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const claims = await extractor.extract(
+    [
+      { startMs: 0, endMs: 1000, speaker: "CLINTON", text: "Since Mr. Bush and Mr." },
+      { startMs: 1000, endMs: 1800, speaker: "CLINTON", text: "Reagan have been in." },
+    ],
+    { mediaTimeMs: 1800 },
+  );
+  assert.equal(claims.length, 1);
+  assert.equal(claims[0]?.text, "Since Mr. Bush and Mr. Reagan have been in.");
 });
 
 test("extractor marks derivedFromQuestion and resolves they", async () => {

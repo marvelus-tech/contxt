@@ -12,9 +12,9 @@ import {
 
 const nativeFetch = globalThis.fetch.bind(globalThis);
 
-export async function loadApiConfig() {
+export async function loadApiConfig(path = "./api-config.json") {
   try {
-    const res = await fetch("./api-config.json", { cache: "no-store" });
+    const res = await fetch(path, { cache: "no-store" });
     if (!res.ok) return { apiBaseUrl: "" };
     return await res.json();
   } catch {

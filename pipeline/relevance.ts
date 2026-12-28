@@ -415,7 +415,18 @@ function hitHasCitableSnippet(hit: SearchHit): boolean {
 export function pickBestCitableHit(hits: SearchHit[], claimText: string): SearchHit[] {
   if (hits.length === 0) return [];
   const ranked = rankSubjectHits(hits, claimText);
-  const chosen = ranked.find((hit) => hitHasCitableSnippet(hit));
+  const entity = primaryEntityForClaim(claimText) ?? "";
+  const chosen = ranked.find((hit) => {
+    if (!hitHasCitableSnippet(hit)) return false;
+    if (!entity) return true;
+    const title = hit.title ?? "";
+    const hay = `${title} ${hit.content ?? ""}`;
+    if (titleMatchesEntityPhrase(title, entity) || phraseInHaystack(entity, hay)) return true;
+    const tokens = entity.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 3);
+    if (tokens.length === 0) return false;
+    const normalized = hay.toLowerCase();
+    return tokens.filter((token) => normalized.includes(token)).length >= Math.ceil(tokens.length / 2);
+  });
   return chosen ? [chosen] : [];
 }
 

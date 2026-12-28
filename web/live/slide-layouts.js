@@ -6,7 +6,7 @@
 export const FACTS_PER_SLIDE = 3;
 
 const SKIP_IMAGE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
 
 const BOILERPLATE_RE =
   /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i;
@@ -52,6 +52,39 @@ function isMapImage(image) {
   return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
 }
 
+function imageFileHaystack(image) {
+  let file = "";
+  try {
+    file = decodeURIComponent(new URL(String(image?.url ?? ""), "https://example.com").pathname);
+  } catch {
+    file = String(image?.url ?? "");
+  }
+  return `${image?.alt ?? ""} ${file}`;
+}
+
+/** Logos, wordmarks, charts, and diagrams lose the subject when a tile crops them. */
+export function isGraphicImage(image) {
+  return SKIP_IMAGE_RE.test(imageFileHaystack(image)) || shouldSkipWikiFile(imageFileHaystack(image));
+}
+
+/**
+ * Share of the image that stays visible when a tile uses object-fit: cover.
+ * 1 means the aspect ratios match. Below about 0.62 the crop cuts off the subject.
+ */
+export function cropVisibleShare(image, tileRatio = 1) {
+  if (!image?.width || !image?.height || !tileRatio) return null;
+  const ratio = image.width / image.height;
+  return Math.min(ratio, tileRatio) / Math.max(ratio, tileRatio);
+}
+
+export function imageFitsTile(image, tileRatio = 1, minVisible = 0.62) {
+  if (isGraphicImage(image) || isMapImage(image)) return false;
+  const visible = cropVisibleShare(image, tileRatio);
+  // Unknown size stays eligible until the browser reports natural dimensions.
+  if (visible == null) return true;
+  return visible >= minVisible;
+}
+
 export function collectSlideImages(page) {
   const presentation = page?.presentation ?? {};
   const broken = new Set(presentation.brokenImages ?? []);
@@ -60,7 +93,7 @@ export function collectSlideImages(page) {
   const push = (image) => {
     const url = imageUrl(image);
     const key = imageIdentity(url);
-    if (!url || seen.has(key) || broken.has(url) || isMapImage(image)) return;
+    if (!url || seen.has(key) || broken.has(url) || isMapImage(image) || isGraphicImage({ ...image, url })) return;
     if (!/^https?:\/\//i.test(url)) return;
     seen.add(key);
     out.push({
@@ -90,6 +123,36 @@ export function isWideImage(image) {
   return image.width / image.height >= 1.55;
 }
 
+function imageRatio(image) {
+  if (!image?.width || !image?.height) return 1;
+  return image.width / image.height;
+}
+
+export function isPortraitImage(image) {
+  return imageRatio(image) < 0.92;
+}
+
+/** Prefer a portrait or square hero, then secondaries closest to square. */
+export function orderSlideImages(images, layout = "") {
+  if (!images?.length) return [];
+  if (layout !== "mosaic" && layout !== "gallery" && layout !== "image-pair") return images;
+  const ranked = images.map((image, index) => ({ image, index }));
+  if (layout === "image-pair") {
+    return [...ranked]
+      .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index)
+      .map((row) => row.image);
+  }
+  const hero = [...ranked].sort((a, b) => {
+    const aFit = imageRatio(a.image) <= 1.2 ? 0 : 1;
+    const bFit = imageRatio(b.image) <= 1.2 ? 0 : 1;
+    return aFit - bFit || a.index - b.index;
+  })[0];
+  const rest = ranked
+    .filter((row) => row.index !== hero.index)
+    .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index);
+  return [hero.image, ...rest.map((row) => row.image)];
+}
+
 export function isBoilerplateFact(text) {
   return BOILERPLATE_RE.test(String(text ?? ""));
 }
@@ -109,7 +172,7 @@ function titleLooksUnfinished(title) {
   const words = String(title ?? "").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
-  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
 }
 
 function contentTitleWindow(text) {
@@ -146,7 +209,9 @@ function shortCompleteTitle(text) {
   if (clean.length <= 108) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
-    return clean;
+    const windowed = contentTitleWindow(clean);
+    if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+    return trimmed || clean;
   }
   const clauses = clean
     .split(/\s*[,:;]\s*/)
@@ -181,6 +246,7 @@ function weakSlideTitle(title, claim = "") {
   if (!clean) return true;
   if (/^(?:have|has|had|is|are|was|were|did|do|does|been|being|gone)\b/i.test(clean)) return true;
   if (/^(?:ross|american|americans|america|united|united states|people|country|bush|reagan|states|hanoi)$/i.test(clean)) return true;
+  if (/^(?:wikipedia|wikimedia(?: commons)?|britannica|debates\.org|encyclopedia britannica)$/i.test(clean)) return true;
   if (claim) {
     const claimClean = claim.replace(/[.!?]+$/g, "").trim();
     if (
@@ -202,7 +268,9 @@ function usableSlideTitle(title, claim = "") {
 
 export function slideTitleForPage(page) {
   const facts = page?.facts ?? [];
-  const cited = facts.find((fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text));
+  const cited = facts.find(
+    (fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text) && factMatchesPage(page, String(page?.title ?? ""), fact),
+  );
   const sourceTitle = String(cited?.sourceTitle ?? "").trim();
   const claim = String(page?.claims?.[0]?.text ?? page?.currentClaim ?? facts[0]?.text ?? page?.title ?? "Topic").trim();
   const chosen =
@@ -216,22 +284,33 @@ export function slideTitleForPage(page) {
   return chosen.charAt(0).toUpperCase() + chosen.slice(1);
 }
 
+/** Photos that can fill a square tile without losing most of the frame. */
+export function tileSafeImages(images) {
+  return (images ?? []).filter((image) => imageFitsTile(image, 1));
+}
+
 export function chooseSlideLayout(page) {
   if (page?.continuationIndex) return "text";
   const images = collectSlideImages(page);
+  const safe = tileSafeImages(images);
   const datapoints = page?.presentation?.datapoints ?? [];
   const hasFacts = (page?.facts?.length ?? 0) > 0;
   if (!hasFacts && images.length === 0) return "text";
-  if (datapoints.length > 0 && images.length === 0) return "data";
-  if (images.length === 0) return "text";
-  if (datapoints.length > 0 && images.length === 1) return "data";
-  if (images.length === 1) return isWideImage(images[0]) ? "image-wide" : "image-split";
-  if (images.length === 2) return "image-pair";
+  if (datapoints.length > 0 && safe.length === 0) return "data";
+  if (safe.length === 0) {
+    // A wide photo can still lead a wide frame. A wordmark or chart cannot.
+    const wide = images.find((image) => imageFitsTile(image, 16 / 7, 0.55));
+    return wide ? "image-wide" : "text";
+  }
+  if (datapoints.length > 0 && safe.length === 1) return "data";
+  if (safe.length === 1) return isWideImage(safe[0]) && imageFitsTile(safe[0], 16 / 7, 0.55) ? "image-wide" : "image-split";
+  if (safe.length === 2) return "image-pair";
   // Real topics often arrive with 8 images. Vary the visible layout and keep the rest in the gallery.
   const pick = layoutSeed(page) % 4;
-  if (pick === 0) return isWideImage(images[0]) ? "image-wide" : "image-split";
+  const squareCount = safe.filter((image) => Math.abs(imageRatio(image) - 1) <= 0.28).length;
+  if (pick === 0) return isWideImage(safe[0]) ? "image-wide" : "image-split";
   if (pick === 1) return "image-pair";
-  if (pick === 2) return "mosaic";
+  if (pick === 2) return squareCount >= 2 || safe.some(isPortraitImage) ? "mosaic" : "gallery";
   return "gallery";
 }
 
@@ -298,11 +377,13 @@ function sourceLinksHtml(page) {
   for (const fact of page?.facts ?? []) {
     const href = String(fact?.sourceUrl ?? "").trim();
     const knowledge = fact?.provider === "knowledge" || fact?.private === true || knowledgeHost(href);
-    const key = knowledge ? `knowledge:${citationChipLabel(fact, href)}` : href;
+    const labelText = citationChipLabel(fact, href);
+    // Two Wikipedia URLs still read as the same source chip.
+    const key = knowledge ? `knowledge:${labelText}` : labelText.toLowerCase();
     if (seen.has(key)) continue;
     if (!knowledge && !/^https?:\/\//i.test(href)) continue;
     seen.add(key);
-    const label = escapeHtml(citationChipLabel(fact, href));
+    const label = escapeHtml(labelText);
     if (knowledge) {
       chips.push(`<span class="topic-slide__source source-chip">${label}</span>`);
     } else {
@@ -318,10 +399,11 @@ function sourceLinksHtml(page) {
 function mediaFigure(image, { eager = false, extraClass = "" } = {}) {
   const w = image.width || 640;
   const h = image.height || 480;
+  const portrait = isPortraitImage(image) ? " is-portrait" : "";
   const credit = image.credit
     ? `<figcaption class="topic-slide__credit">${escapeHtml(image.credit)}</figcaption>`
     : "";
-  return `<figure class="slide-media ${extraClass}">
+  return `<figure class="slide-media ${extraClass}${portrait}">
     <img class="topic-slide__img" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" width="${w}" height="${h}" loading="${
       eager ? "eager" : "lazy"
     }" decoding="async" data-slide-image="${escapeHtml(image.url)}">
@@ -359,6 +441,113 @@ function keyFactHtml(text) {
 function spokenHtml(hook) {
   if (!hook) return "";
   return `<p class="spoken-hook">"${escapeHtml(hook)}"</p>`;
+}
+
+function normalizeCopy(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function factRepeatsTitle(title, fact) {
+  const heading = normalizeCopy(title);
+  const body = normalizeCopy(fact).replace(/^(?:the|a|an)\s+/, "");
+  if (!heading || !body) return false;
+  if (heading === body) return true;
+  // Wikipedia leads often restate the title, then add the actual fact.
+  return heading.length >= 8 && body.startsWith(heading) && body.length <= heading.length + 48;
+}
+
+function displayFact(title, fact) {
+  const text = String(fact ?? "").trim();
+  if (!factRepeatsTitle(title, text)) return text;
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = text.replace(new RegExp(`^(?:the|a|an)\\s+${escaped}\\s*(?:is|was|are|were)?\\s*|^${escaped}\\s*(?:is|was|are|were)?\\s*`, "i"), "").trim();
+  if (stripped.length >= 24 && normalizeCopy(stripped) !== normalizeCopy(title)) {
+    return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+  }
+  return "";
+}
+
+const WEAK_MATCH_TOKENS = new Set([
+  "which",
+  "where",
+  "there",
+  "their",
+  "about",
+  "during",
+  "united",
+  "states",
+  "after",
+  "before",
+  "being",
+  "other",
+]);
+
+function distinctiveTokens(value) {
+  return normalizeCopy(value)
+    .split(" ")
+    .filter((token) => token.length > 3 && !WEAK_MATCH_TOKENS.has(token));
+}
+
+export function factMatchesPage(page, title, fact) {
+  const source = String(fact?.sourceTitle ?? "").trim();
+  if (!source) return true;
+  const pageHay = normalizeCopy(`${title} ${page?.title ?? ""}`);
+  const sourceNorm = normalizeCopy(source);
+  if (!pageHay || !sourceNorm) return true;
+  if (pageHay.includes(sourceNorm) || sourceNorm.includes(normalizeCopy(title)) || sourceNorm.includes(normalizeCopy(page?.title ?? ""))) {
+    return true;
+  }
+  const pageTokens = distinctiveTokens(pageHay);
+  const sourceTokens = distinctiveTokens(sourceNorm);
+  if (sourceTokens.some((token) => pageHay.includes(token))) return true;
+  if (pageTokens.some((token) => sourceNorm.includes(token))) return true;
+  // A cited sentence can name the topic even when the article title is broader.
+  // Match the page title only. A claim sentence can contain "which" without being about Which?.
+  const factNorm = normalizeCopy(fact?.text ?? "");
+  return pageTokens.some((token) => factNorm.includes(token));
+}
+
+function hookRepeatsTitle(title, hook) {
+  const norm = (value) =>
+    String(value ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const heading = norm(title);
+  const spoken = norm(hook);
+  if (!heading || !spoken) return false;
+  if (heading === spoken) return true;
+  // A quote that only adds a few trailing words is the same line as the title.
+  if (spoken.startsWith(heading) && spoken.length <= heading.length + 24) return true;
+  if (heading.startsWith(spoken) && heading.length <= spoken.length + 24) return true;
+  // A longer quote that still contains the slide title repeats the same line.
+  if (heading.length >= 18 && spoken.includes(heading)) return true;
+  return false;
+}
+
+function factFitsSlide(page, title, text) {
+  const hay = [title, page?.currentClaim, ...(page?.claims ?? []).map((claim) => claim?.text)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  if (!hay.trim()) return true;
+  const numbers = String(text ?? "").match(/\$?\d+(?:\.\d+)?%?/g) ?? [];
+  // Ignore incidental counts like "Fact 1". A real figure that never appears in the claim is the wrong lead.
+  const figures = numbers.filter((token) => {
+    const bare = token.replace(/[%$]/g, "");
+    if (/[%$]|\.\d/.test(token)) return true;
+    // A year is context, not a statistic that has to be repeated in the claim.
+    if (/^(?:19|20)\d{2}$/.test(bare)) return false;
+    return /\d{2,}/.test(bare);
+  });
+  if (!figures.length) return true;
+  if (figures.some((token) => hay.includes(token.replace(/[%$]/g, "")) || hay.includes(token.toLowerCase()))) return true;
+  const words = String(text ?? "").toLowerCase().match(/[a-z]{5,}/g) ?? [];
+  const skip = new Set(["about", "during", "united", "states", "percent", "their", "there", "which", "where"]);
+  return words.some((word) => !skip.has(word) && hay.includes(word));
 }
 
 function datapointHtml(datapoints) {
@@ -413,18 +602,23 @@ function gallerySheetHtml(images) {
     </div>`;
 }
 
-function galleryHtml(images) {
-  const preview = images.slice(0, 4);
+function galleryHtml(images, galleryImages = images) {
+  // Two square secondary tiles keep faces intact. Extra images stay in the gallery.
+  const preview = images.slice(0, 3);
+  const sheetImages = [
+    ...preview,
+    ...galleryImages.filter((image) => !preview.some((shown) => shown.url === image.url)),
+  ];
   return `<div class="slide-gallery" data-gallery>
     <div class="slide-gallery__mosaic" data-count="${preview.length}">${preview
       .map(
         (image, index) =>
           `<button type="button" class="slide-gallery__tile${index === 0 ? " slide-media--hero" : ""}" data-gallery-index="${index}" aria-label="${escapeHtml(
-            image.alt || `Open image ${index + 1} of ${images.length}`,
+            image.alt || `Open image ${index + 1} of ${sheetImages.length}`,
           )}">${mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" })}</button>`,
       )
       .join("")}</div>
-    ${gallerySheetHtml(images)}
+    ${gallerySheetHtml(sheetImages)}
   </div>`;
 }
 
@@ -444,26 +638,56 @@ function bodyCopyHtml(model) {
     ${keyFactHtml(model.keyFact)}
     ${supportListHtml(model.facts, model.keyFact ? 1 : 0)}
     ${spokenHtml(model.hook)}
-    ${sourceLinksHtml(model.page)}`;
+    ${sourceLinksHtml({ ...model.page, facts: model.facts })}`;
 }
 
 export function buildSlideModel(page, helpers = {}) {
-  const facts = (page?.facts ?? []).filter((fact) => !isBoilerplateFact(fact?.text));
   const title = helpers.title ?? slideTitleForPage(page);
+  const facts = (page?.facts ?? [])
+    .filter(
+      (fact) =>
+        !isBoilerplateFact(fact?.text) &&
+        factFitsSlide(page, title, fact?.text) &&
+        factMatchesPage(page, title, fact),
+    )
+    .map((fact) => {
+      const cleaned = displayFact(title, factText(fact));
+      return cleaned ? { ...fact, text: cleaned } : null;
+    })
+    .filter(Boolean);
   const eyebrow = helpers.eyebrow ?? "";
-  const hook = helpers.hook ?? "";
-  const rawKey = helpers.keyFact ?? factText(facts[0]);
-  const keyFact = isBoilerplateFact(rawKey) ? factText(facts[0]) : rawKey;
+  const rawHook = helpers.hook ?? "";
+  const allowedFacts = new Set(facts.map((fact) => normalizeCopy(factText(fact))));
+  const helperKey = String(helpers.keyFact ?? "").trim();
+  // Helpers can pass the raw first citation. Keep it only when that citation survived the page match.
+  const helperAllowed =
+    helperKey &&
+    (allowedFacts.has(normalizeCopy(helperKey)) || allowedFacts.has(normalizeCopy(displayFact(title, helperKey))));
+  const rawKey = helperAllowed ? helperKey : factText(facts[0]);
+  const fittedKey = rawKey && factFitsSlide(page, title, rawKey) ? rawKey : factText(facts[0]);
+  let keyFact = fittedKey && isBoilerplateFact(fittedKey) ? factText(facts[0]) : fittedKey;
+  keyFact = keyFact ? displayFact(title, keyFact) || factText(facts[0]) : "";
+  const claim = String(page?.currentClaim ?? "").trim();
+  // When every cited fact is boilerplate, keep the spoken claim so the card is not title-only.
+  if ((!keyFact || keyFact === title) && claim && claim !== title) keyFact = claim;
+  const hook =
+    hookRepeatsTitle(title, rawHook) || hookRepeatsTitle(keyFact, rawHook) ? "" : rawHook;
   const layout = helpers.layout ?? chooseSlideLayout(page);
+  const collected = collectSlideImages(page);
+  const safe = tileSafeImages(collected);
+  const wideLead = collected.find((image) => imageFitsTile(image, 16 / 7, 0.55));
+  const visible = safe.length ? safe : wideLead ? [wideLead] : [];
+  const images = orderSlideImages(visible, layout);
   return {
     page: { ...page, facts: page?.facts ?? [] },
     facts,
     title,
     eyebrow,
     hook,
-    keyFact: keyFact && keyFact !== title ? keyFact : factText(facts[0]),
+    keyFact: keyFact && normalizeCopy(keyFact) !== normalizeCopy(title) ? keyFact : "",
     layout,
-    images: collectSlideImages(page),
+    images,
+    galleryImages: collected,
     datapoints: page?.presentation?.datapoints ?? [],
     continuation: Boolean(page?.continuationIndex),
     part: (page?.continuationIndex ?? 0) + 1,
@@ -475,6 +699,7 @@ export function renderSlideFrameHtml(page, helpers = {}) {
   const model = buildSlideModel(page, helpers);
   const layout = model.layout;
   const images = model.images;
+  const galleryImages = model.galleryImages?.length ? model.galleryImages : images;
   let media = "";
   if (layout === "data") {
     media = `<div class="slide-layout__media slide-layout__media--data">${
@@ -482,11 +707,11 @@ export function renderSlideFrameHtml(page, helpers = {}) {
     }${datapointHtml(model.datapoints)}</div>`;
   } else if (layout === "image-split") {
     media = images[0]
-      ? `<div class="slide-layout__media">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      ? `<div class="slide-layout__media">${withGalleryAccess(mediaFigure(images[0], { eager: true }), galleryImages)}</div>`
       : "";
   } else if (layout === "image-wide") {
     media = images[0]
-      ? `<div class="slide-layout__media slide-layout__media--wide">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      ? `<div class="slide-layout__media slide-layout__media--wide">${withGalleryAccess(mediaFigure(images[0], { eager: true }), galleryImages)}</div>`
       : "";
   } else if (layout === "image-pair") {
     media = `<div class="slide-layout__media slide-layout__media--pair">${withGalleryAccess(
@@ -494,12 +719,12 @@ export function renderSlideFrameHtml(page, helpers = {}) {
         .slice(0, 2)
         .map((image) => mediaFigure(image, { eager: true }))
         .join(""),
-      images,
+      galleryImages,
     )}</div>`;
   } else if (layout === "mosaic") {
-    media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
+    media = `<div class="slide-layout__media">${galleryHtml(images, galleryImages)}</div>`;
   } else if (layout === "gallery") {
-    media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
+    media = `<div class="slide-layout__media">${galleryHtml(images, galleryImages)}</div>`;
   }
 
   const loading =
@@ -525,15 +750,22 @@ function markBroken(img) {
   if (fallback) fallback.hidden = false;
 }
 
-export function bindSlideInteractions(root, { onBrokenImage } = {}) {
+export function bindSlideInteractions(root, { onBrokenImage, onImageMeasured } = {}) {
   if (!root) return;
   for (const img of root.querySelectorAll("img[data-slide-image]")) {
     if (img.dataset.bound === "1") continue;
     img.dataset.bound = "1";
+    const reportSize = () => {
+      if (img.naturalWidth && img.naturalHeight) {
+        onImageMeasured?.(img.getAttribute("data-slide-image"), img.naturalWidth, img.naturalHeight);
+      }
+    };
     img.addEventListener("error", () => {
       markBroken(img);
       onBrokenImage?.(img.getAttribute("data-slide-image"));
     });
+    if (img.complete) reportSize();
+    else img.addEventListener("load", reportSize);
   }
 
   for (const gallery of root.querySelectorAll("[data-gallery]")) {

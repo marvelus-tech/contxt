@@ -3,6 +3,8 @@
  * Logic mirrors pipeline/topic-media.ts and pipeline/datapoints.ts.
  */
 
+import { factMatchesPage } from "./slide-layouts.js";
+
 const YEAR_RE = /\b(1\d{3}|20\d{2})\b/;
 const MONTH_RE =
   "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
@@ -19,7 +21,7 @@ const UNITS_SCALE = {
 };
 
 const SKIP_FILE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
 
 export function imageIdentity(url) {
   try {
@@ -156,6 +158,28 @@ function scoreProminence(text, match, claimType) {
   return score;
 }
 
+function figureFitsPage(page, match, factText) {
+  const claims = [
+    page?.currentClaim,
+    page?.title,
+    ...(page?.claims ?? []).map((claim) => claim?.text),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // Pages built only from facts, such as unit fixtures, keep the extracted figure.
+  if (!claims.trim()) return true;
+  const hay = claims.toLowerCase();
+  const digits = String(match.value ?? "").replace(/[^\d.]/g, "");
+  if (digits && hay.includes(digits)) return true;
+  const raw = String(match.raw ?? "").toLowerCase();
+  if (raw && hay.includes(raw)) return true;
+  const words = String(factText ?? "")
+    .toLowerCase()
+    .match(/[a-z]{5,}/g) ?? [];
+  const skip = new Set(["about", "during", "united", "states", "percent", "their", "there", "which", "where"]);
+  return words.some((word) => !skip.has(word) && hay.includes(word));
+}
+
 function numberInTitle(value, titles) {
   const raw = String(value ?? "").trim();
   // Scale phrases such as "$4 trillion" stay visible even when the slide title repeats them.
@@ -185,6 +209,7 @@ export function extractDatapointsForPage(page) {
     const wikiTitle = wikipediaTitleFromUrl(fact.sourceUrl);
     if (wikiTitle) skipTitles.push(wikiTitle);
     if (numberInTitle(match.value, skipTitles)) return;
+    if (!figureFitsPage(page, match, text)) return;
     candidates.push({
       value: match.value,
       unit: match.unit,
@@ -393,10 +418,21 @@ async function fetchWikiLeadThumbs(titles, signal) {
   return titles.map((title) => leadImageCache.get(String(title).trim().toLowerCase()) ?? null);
 }
 
-export async function resolveTopicHeroImage(page, { signal } = {}) {
+/** Wikipedia titles that belong to this topic. Mismatched citations are skipped. */
+export function wikiTitlesForPage(page) {
+  const titles = [];
+  const pageTitle = String(page?.title ?? "").trim();
   for (const fact of page?.facts ?? []) {
+    if (!factMatchesPage(page, pageTitle, fact)) continue;
     const title = wikipediaTitleFromUrl(fact?.sourceUrl);
-    if (!title) continue;
+    if (title && !titles.includes(title)) titles.push(title);
+  }
+  if (!titles.length && pageTitle) titles.push(pageTitle);
+  return titles;
+}
+
+export async function resolveTopicHeroImage(page, { signal } = {}) {
+  for (const title of wikiTitlesForPage(page)) {
     const image = await fetchWikiThumb(title, signal);
     if (image?.heroImageUrl) return image;
   }
@@ -434,21 +470,66 @@ async function fetchWikiExtraImages(title, signal, limit = 8) {
     });
     if (images.length >= limit) break;
   }
+  await fillImageSizes(images, signal);
   extraImageCache.set(key, images);
   return images;
 }
 
-export async function resolveTopicImages(page, { signal } = {}) {
-  const titles = [];
-  for (const fact of page?.facts ?? []) {
-    const title = wikipediaTitleFromUrl(fact?.sourceUrl);
-    if (title && !titles.includes(title)) titles.push(title);
+function fileTitleFromUrl(url) {
+  try {
+    const path = decodeURIComponent(new URL(url).pathname);
+    const file = path.split("/").pop() ?? "";
+    return file.replace(/^\d+px-/, "");
+  } catch {
+    return "";
   }
+}
+
+async function fillImageSizes(images, signal) {
+  const missing = images.filter((image) => !image.width || !image.height);
+  if (!missing.length) return;
+  const titles = missing
+    .map((image) => fileTitleFromUrl(image.url))
+    .filter(Boolean)
+    .map((name) => `File:${name}`);
+  if (!titles.length) return;
+  try {
+    const body = await withWikiSlot(() =>
+      wikiJson(
+        wikiApi({
+          action: "query",
+          prop: "imageinfo",
+          iiprop: "size",
+          titles: titles.slice(0, 12).join("|"),
+        }),
+        signal,
+      ),
+    );
+    const sizes = new Map();
+    for (const page of Object.values(body.query?.pages ?? {})) {
+      const info = page?.imageinfo?.[0];
+      const name = String(page?.title ?? "").replace(/^File:/i, "").replace(/ /g, "_").toLowerCase();
+      if (info?.width && info?.height && name) sizes.set(name, info);
+    }
+    for (const image of missing) {
+      const name = fileTitleFromUrl(image.url).replace(/ /g, "_").toLowerCase();
+      const info = sizes.get(name);
+      if (!info) continue;
+      image.width = info.width;
+      image.height = info.height;
+    }
+  } catch {
+    /* natural size is measured again when the image loads */
+  }
+}
+
+export async function resolveTopicImages(page, { signal } = {}) {
+  const titles = wikiTitlesForPage(page);
   const images = [];
   const seen = new Set();
   const push = (image) => {
     const key = imageIdentity(image.url);
-    if (!image?.url || seen.has(key) || isMapImage(image)) return;
+    if (!image?.url || seen.has(key) || isMapImage(image) || shouldSkipWikiFile(image.url) || shouldSkipWikiFile(image.alt)) return;
     seen.add(key);
     images.push(image);
   };

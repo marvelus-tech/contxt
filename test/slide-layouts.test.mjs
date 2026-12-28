@@ -7,8 +7,27 @@ import {
   slidePartsForPage,
   slideTitleForPage,
 } from "../web/live/slide-layouts.js";
-import { extractDatapointsForPage, shouldSkipWikiFile } from "../web/live/topic-presentation.js";
+import { extractDatapointsForPage, shouldSkipWikiFile, wikiTitlesForPage } from "../web/live/topic-presentation.js";
 import { shouldSkipWikiFile as skipFromLayouts } from "../web/live/slide-layouts.js";
+
+test("wide wordmarks and charts stay out of square tiles", () => {
+  const page = {
+    id: "crop",
+    facts: [{ text: "A cited fact about the campus." }],
+    presentation: {
+      images: [
+        { url: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Campus_photo.jpg", alt: "Campus photo", width: 800, height: 1000 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/b/b2/WHICH_LOGO_POS_RGB.jpg", alt: "Which logo", width: 1200, height: 280 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Income_chart.jpg", alt: "Income chart", width: 1400, height: 700 },
+      ],
+    },
+  };
+  const html = renderSlideFrameHtml(page, { title: "Campus" });
+  assert.match(html, /Campus_photo/);
+  assert.doesNotMatch(html, /WHICH_LOGO/);
+  assert.doesNotMatch(html, /Income_chart/);
+  assert.match(html, /slide-layout--image-split|slide-layout--image-wide|slide-layout--data/);
+});
 
 test("chooseSlideLayout picks text, image, mosaic, gallery, and data layouts", () => {
   assert.equal(chooseSlideLayout({ facts: [{ text: "A cited fact." }] }), "text");
@@ -103,6 +122,20 @@ test("broken images are omitted and continuation slides split long topics", () =
   assert.doesNotMatch(continuedHtml, /example.com\/1.jpg/);
 });
 
+test("slide titles ignore a bare source site name", () => {
+  assert.equal(
+    slideTitleForPage({
+      title: "Apollo 11",
+      currentClaim: "Apollo 11 landed the first humans on the Moon in July 1969.",
+      facts: [{
+        text: "Apollo 11 was the American spaceflight that first landed humans on the Moon.",
+        sourceTitle: "Wikipedia",
+      }],
+    }),
+    "Apollo 11 landed the first humans on the Moon in July 1969",
+  );
+});
+
 test("slide titles skip boilerplate and knowledge sources stay unlabeled links", () => {
   assert.equal(
     slideTitleForPage({
@@ -138,6 +171,8 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.equal(skipFromLayouts("File:Flag_of_the_United_States.svg"), true);
   assert.equal(shouldSkipWikiFile("File:Egypt_location_map.png"), true);
   assert.equal(shouldSkipWikiFile("File:Africa_map.jpg"), true);
+  assert.equal(shouldSkipWikiFile("File:WHICH_LOGO_POS_RGB.jpg"), true);
+  assert.equal(shouldSkipWikiFile("File:Consumers_Association_chart.png"), true);
   assert.deepEqual(
     collectSlideImages({
       presentation: {
@@ -156,6 +191,112 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
       facts: [{ text: "Gross federal debt was about $4 trillion during 1992." }],
     })[0]?.value,
     "$4 trillion",
+  );
+  assert.equal(
+    extractDatapointsForPage({
+      title: "Cold War",
+      currentClaim: "We're living in a new world after the Cold War, and what works in this new world is a commitment to invest in American jobs.",
+      facts: [{ text: "The U.S. unemployment rate peaked near 7.8 percent in June 1992." }],
+    }).length,
+    0,
+  );
+  const repeated = renderSlideFrameHtml(
+    {
+      title: "I was not put on the ballot by either of the two parties",
+      currentClaim: "I was not put on the ballot by either of the two parties.",
+      facts: [{ text: "Ross Perot ran as an independent in 1992." }],
+    },
+    {
+      title: "I was not put on the ballot by either of the two parties",
+      hook: "I was not put on the ballot by either of the two parties.",
+    },
+  );
+  assert.doesNotMatch(repeated, /spoken-hook/);
+  const continuedQuote = renderSlideFrameHtml(
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+      facts: [{ text: "George H. W. Bush was president from 1989 to 1993." }],
+    },
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      hook: "Since Mr. Bush and Mr. Reagan have been in.",
+    },
+  );
+  assert.doesNotMatch(continuedQuote, /spoken-hook/);
+  const containedQuote = renderSlideFrameHtml(
+    {
+      title: "5.5 million people came together",
+      currentClaim: "5.5 million people came together.",
+      facts: [{ text: "Ross Perot ran as an independent in 1992." }],
+    },
+    {
+      title: "5.5 million people came together",
+      hook: "I think the principal issue that separates me is that 5.5 million people came together on their own.",
+    },
+  );
+  assert.doesNotMatch(containedQuote, /spoken-hook/);
+  const coldWar = renderSlideFrameHtml(
+    {
+      title: "Cold War",
+      currentClaim:
+        "We're living in a new world after the Cold War, and what works in this new world is a commitment to invest in American jobs.",
+      facts: [
+        {
+          text: "The U.S. unemployment rate peaked near 7.8 percent in June 1992.",
+          sourceUrl: "https://fred.stlouisfed.org/series/UNRATE",
+        },
+        {
+          text: "BLS publishes national and state employment and wage statistics.",
+          sourceUrl: "https://www.bls.gov/data/",
+        },
+      ],
+    },
+    { title: "Cold War", keyFact: "The U.S. unemployment rate peaked near 7.8 percent in June 1992." },
+  );
+  assert.doesNotMatch(coldWar, /7\.8/);
+  assert.doesNotMatch(coldWar, /fred\.stlouisfed\.org/);
+  assert.match(coldWar, /BLS publishes/);
+  assert.match(coldWar, /bls\.gov/);
+  const dated = renderSlideFrameHtml(
+    {
+      title: "5.5 million people came together",
+      currentClaim: "5.5 million people came together on their own and put me on the ballot.",
+      facts: [
+        {
+          text: "Perot ran in 1992 as an independent after a nationwide petition drive.",
+          sourceUrl: "https://www.debates.org/voter-education/debate-transcripts/october-11-1992-first-half-debate-transcript/",
+        },
+      ],
+    },
+    { title: "5.5 million people came together" },
+  );
+  assert.match(dated, /Perot ran in 1992/);
+  assert.match(dated, /debates\.org/);
+  const bush = renderSlideFrameHtml(
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+      facts: [
+        {
+          text: "This claim was spoken in the opening of the 11 Oct 1992 presidential debate in St. Louis.",
+          sourceUrl: "https://www.debates.org/",
+        },
+      ],
+    },
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      hook: "Since Mr. Bush and Mr. Reagan have been in.",
+    },
+  );
+  assert.match(bush, /have been in/);
+  assert.doesNotMatch(bush, /spoken-hook/);
+  assert.equal(
+    slideTitleForPage({
+      title: "Since Mr. Bush and Mr. Reagan have",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+    }),
+    "Since Mr. Bush and Mr. Reagan",
   );
   assert.equal(
     slideTitleForPage({
@@ -197,4 +338,103 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.match(many, /View 8 images/);
   assert.match(many, /role="dialog"/);
   assert.doesNotMatch(many, /[—–]/);
+});
+
+test("slide copy drops a repeated title and duplicate source chips", () => {
+  const html = renderSlideFrameHtml({
+    id: "everest",
+    title: "Mount Everest",
+    facts: [
+      {
+        text: "Mount Everest is Earth's highest mountain above sea level.",
+        sourceTitle: "Mount Everest",
+        sourceUrl: "https://en.wikipedia.org/wiki/Mount_Everest",
+      },
+      {
+        text: "It lies in the Mahalangur Himal sub-range of the Himalayas.",
+        sourceTitle: "Mount Everest",
+        sourceUrl: "https://en.wikipedia.org/wiki/Mount_Everest#Geography",
+      },
+    ],
+  });
+  assert.match(html, /Earth(?:'|&#39;)s highest mountain above sea level/);
+  assert.equal((html.match(/>Wikipedia</g) ?? []).length, 1);
+  const reef = renderSlideFrameHtml({
+    id: "reef",
+    title: "Great Barrier Reef",
+    facts: [{
+      text: "The Great Barrier Reef is the world's largest coral reef system.",
+      sourceTitle: "Great Barrier Reef",
+      sourceUrl: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+    }],
+  });
+  assert.match(reef, /world(?:'|&#39;)s largest coral reef system/i);
+  assert.doesNotMatch(reef, /The Great Barrier Reef is the world/);
+  const liveMismatch = renderSlideFrameHtml({
+    id: "washu-live",
+    title: "Washington University",
+    currentClaim:
+      "which is taking place before an audience here in the athletic complex on the campus of Washington University in St. Louis, Missouri.",
+    facts: [
+      {
+        text: "The brand name is used by the Consumers' Association, a registered charity and company limited by guarantee that owns several businesses, including Which?",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      },
+    ],
+  });
+  assert.doesNotMatch(liveMismatch, /Consumers/);
+  assert.match(liveMismatch, /Washington University/);
+  const mismatched = renderSlideFrameHtml({
+    id: "washu",
+    title: "Washington University",
+    currentClaim: "Washington University",
+    facts: [
+      {
+        text: "Which? is a British brand that publishes product reviews.",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      },
+    ],
+  });
+  assert.doesNotMatch(mismatched, /British brand/);
+  const mismatchedHelper = renderSlideFrameHtml(
+    {
+      id: "washu",
+      title: "Washington University",
+      currentClaim: "Washington University",
+      facts: [
+        {
+          text: "Which? is a British brand that publishes product reviews.",
+          sourceTitle: "Which?",
+          sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+        },
+      ],
+    },
+    { keyFact: "is a British brand that publishes product reviews." },
+  );
+  assert.doesNotMatch(mismatchedHelper, /British brand/);
+  assert.deepEqual(
+    wikiTitlesForPage({
+      title: "Washington University",
+      currentClaim: "Washington University",
+      facts: [{
+        text: "Which? is a British brand that publishes product reviews.",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      }],
+    }),
+    ["Washington University"],
+  );
+  const related = renderSlideFrameHtml({
+    id: "moon",
+    title: "Moon walk",
+    currentClaim: "Moon walk",
+    facts: [{
+      text: "Aldrin walked on the Moon during Apollo 11.",
+      sourceTitle: "Apollo 11",
+      sourceUrl: "https://en.wikipedia.org/wiki/Apollo_11",
+    }],
+  });
+  assert.match(related, /Aldrin walked on the Moon/);
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Recording Moments tab must show the Moments panel, then Transcript must restore the transcript.
+ * Recording Topics tab must show the topics panel, then Transcript must restore the transcript.
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -84,9 +84,9 @@ async function checkViewport(browser, url, viewport) {
   await page.click("#btn-timeline");
   await page.waitForTimeout(80);
   const opened = await panelState(page);
-  assert.equal(opened.expanded, "true", `${viewport.width}: Moments aria-expanded`);
+  assert.equal(opened.expanded, "true", `${viewport.width}: Topics aria-expanded`);
   assert.match(opened.railClass, /\bis-moments\b/, `${viewport.width}: rail missing is-moments`);
-  assert.equal(opened.momentsVisible, true, `${viewport.width}: Moments panel is not visible`);
+  assert.equal(opened.momentsVisible, true, `${viewport.width}: Topics panel is not visible`);
   assert.equal(opened.transcriptVisible, false, `${viewport.width}: transcript stayed hidden`);
 
   await page.click("#btn-close-moments");

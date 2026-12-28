@@ -81,8 +81,8 @@ export async function mountAccountChip({
 
   const mySessions = document.createElement("a");
   mySessions.setAttribute("role", "menuitem");
-  mySessions.href = sessionsHref ?? new URL("sessions.html", resolveSignInPageUrl(signInPath, location.href)).href;
-  mySessions.textContent = "My sessions";
+  mySessions.href = sessionsHref ?? new URL("../sessions/", resolveSignInPageUrl(signInPath, location.href)).href;
+  mySessions.textContent = "Sessions";
 
   const signOut = document.createElement("button");
   signOut.type = "button";

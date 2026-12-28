@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Saved session</title>
-  <meta name="description" content="Browse a saved CNTXT session with cited topic cards, moments timeline, and presentation mode.">
+  <meta name="description" content="Browse a saved CNTXT session, share the slides, and play the cited topic slideshow with sources and transcript.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/session.html">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="transcript-panel.css">
 </head>
 <body class="cntxt-shell record-shell saved-layout">
-  <a class="skip" href="#insight-stage">Skip to insights</a>
+  <a class="skip" href="#insight-stage">Skip to slides</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="../">
@@ -27,7 +27,6 @@
       <nav class="cntxt-top__desktop" aria-label="Session">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
           <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
         </ul>
@@ -44,7 +43,6 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="../sessions/">Sessions</a>
-        <a href="sessions.html">My sessions</a>
         <a href="../sessions/1992-debate/">Demo</a>
         <a href="../sessions/help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
@@ -54,11 +52,8 @@
 
   <main class="cntxt-main session-layout record-layout saved-layout">
     <div class="session-head session-head--slim page-head">
-      <p class="page-kicker">
-        <a class="back-link" href="sessions.html">My sessions</a>
-      </p>
       <h1 id="session-title" class="page-title">Saved session</h1>
-      <p class="session-meta" id="session-meta">Read only, from your account</p>
+      <p class="session-meta" id="session-meta"></p>
     </div>
 
     <div id="load-status" class="status-banner cntxt-wrap" role="status">Loading snapshot…</div>
@@ -67,19 +62,24 @@
       <section class="insight-stage" id="insight-stage" aria-labelledby="insight-heading">
         <div class="insight-stage__head insight-stage__head--live">
           <h2 id="insight-heading" class="sr-only">Topic slides</h2>
-          <nav class="carousel-nav" aria-label="Browse moments">
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous insight" title="Previous insight">
+          <nav class="carousel-nav" aria-label="Browse slides">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-prev" aria-label="Previous slide" title="Previous slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <p class="carousel-nav__count" id="carousel-count" aria-live="polite">-</p>
-            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next insight" title="Next insight">
+            <button type="button" class="icon-btn carousel-nav__btn" id="btn-next" aria-label="Next slide" title="Next slide">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
             </button>
           </nav>
           <button type="button" class="btn-tonal browse-btn" id="btn-browse" aria-expanded="false" aria-controls="moments-panel">
-            Browse moments
+            Topics
           </button>
-          <a class="btn-primary" id="nav-present" href="#" hidden>Present</a>
+          <button type="button" class="btn-secondary" id="btn-share" hidden>Share</button>
+          <a class="btn-primary btn-slideshow" id="nav-present" href="#" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5v11l9-5.5-9-5.5z"/></svg><span>Play slideshow</span></a>
+          <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
+            <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Transcript</span>
+          </button>
         </div>
         <article id="topic-detail" class="insight-deck" data-presentation="v1" tabindex="-1" aria-live="polite"></article>
       </section>
@@ -87,18 +87,18 @@
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
           <div>
-            <h2 id="moments-heading">Moments in this session</h2>
+            <h2 id="moments-heading">Topics in this session</h2>
             <p class="moments-panel__help">Topics from your speech. Select one to open it.</p>
           </div>
           <button type="button" class="btn-ghost moments-panel__close" id="btn-close-moments">Close</button>
         </div>
         <p class="moments-peek" id="moments-peek"></p>
         <div class="moments-panel__tools">
-          <label class="sr-only" for="topic-search">Search moments</label>
-          <input id="topic-search" type="search" placeholder="Search moments" autocomplete="off">
+          <label class="sr-only" for="topic-search">Search topics</label>
+          <input id="topic-search" type="search" placeholder="Search topics" autocomplete="off">
           <details class="refine">
-            <summary>Filter moments</summary>
-            <div class="refine__body filters" role="group" aria-label="Moments filters">
+            <summary>Filter topics</summary>
+            <div class="refine__body filters" role="group" aria-label="Topic filters">
               <button type="button" class="chip is-on" data-filter="all">All</button>
               <button type="button" class="chip" data-filter="page-updated">Updated</button>
               <button type="button" class="chip" data-filter="claim-not-checkable">Skipped</button>
@@ -116,9 +116,9 @@
         <nav class="cntxt-foot__group" aria-label="Product">
           <p class="cntxt-foot__label" id="foot-product">Product</p>
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
-            <li><a href="sessions.html">My sessions</a></li>
             <li><a href="../sessions/">Sessions</a></li>
             <li><a href="../sessions/record/">Record</a></li>
+            <li><a href="../sessions/1992-debate/">Demo</a></li>
           </ul>
         </nav>
         <nav class="cntxt-foot__group" aria-label="Help">
@@ -134,17 +134,13 @@
     </div>
   </footer>
   <script type="module" src="../footer.js"></script>
-  <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
-    <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span>Transcript</span>
-  </button>
   <script type="module" src="session-view.js"></script>
   <script type="module">
     const { mountAccountChip } = await import("../account-chip.js");
     await mountAccountChip({
       apiConfigPath: "./api-config.json",
       signInPath: "index.html",
-      sessionsHref: "sessions.html",
+      sessionsHref: "../sessions/",
     });
   </script>
 </body>

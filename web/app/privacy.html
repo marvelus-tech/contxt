@@ -59,7 +59,7 @@
     <ul>
       <li><strong>Account identity.</strong> If you sign in with Google, we receive profile fields Google shares with us (such as email and name). If you use a magic email link, we store your email address to send and verify one-time sign-in links via Resend.</li>
       <li><strong>Session data you save.</strong> Titles and JSON snapshots you choose to save after Record stay tied to your account. They are not shown in a public directory.</li>
-      <li><strong>Share links.</strong> If you create a read-only share link for a session, we store a random token so anyone with that URL can view that snapshot until you revoke it.</li>
+      <li><strong>Share links.</strong> If you create a view-only share link for a session, we store a random token so anyone with that URL can view that snapshot until you revoke it.</li>
       <li><strong>Live audio.</strong> During Record, your browser sends microphone audio to Deepgram using a short-lived token from our Cloudflare Worker. Audio is processed for transcription; we do not use it to build a public audio library.</li>
       <li><strong>Research requests from your browser.</strong> Finished claims can trigger Wikipedia API calls from your device to fetch cited facts. Those requests go to Wikipedia, not through your saved session storage.</li>
     </ul>
@@ -98,7 +98,7 @@
     <h2>Retention and deletion</h2>
     <p>
       Saved sessions remain until you delete them or delete your account from
-      <a href="sessions.html">My sessions</a>. Magic-link tokens expire quickly. You can download a JSON backup
+      <a href="../sessions/">Sessions</a>. Magic-link tokens expire quickly. You can download a JSON backup
       from Record without opening an account.
     </p>
 
@@ -151,7 +151,7 @@
     await mountAccountChip({
       apiConfigPath: "./api-config.json",
       signInPath: "index.html",
-      sessionsHref: "sessions.html",
+      sessionsHref: "../sessions/",
     });
   </script>
 </body>

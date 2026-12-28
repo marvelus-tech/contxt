@@ -1,3 +1,23 @@
+.session-start {
+  margin: 0 0 1.25rem;
+}
+.session-start label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 650;
+  margin-bottom: 0.4rem;
+}
+.session-start__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.session-start input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.sessions-demo { margin: 1rem 0 1.25rem; }
+
 .app-main {
   width: 100%;
   max-width: var(--cntxt-content-max);

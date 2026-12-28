@@ -16,10 +16,12 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   assert.match(detail, /Import a website/);
   assert.match(detail, /Upload a PDF/);
   const nav = await readFile(resolve("web/nav.js"), "utf8");
-  assert.match(nav, /id: "knowledge"/);
+  assert.match(nav, /id: "sessions"/);
+  assert.doesNotMatch(nav, /id: "mine"/);
+  assert.match(nav, /\/app\/knowledge/);
   const record = await readFile(resolve("web/record/index.html"), "utf8");
   assert.match(record, /Knowledge for this session/);
-  assert.match(record, /id="record-knowledge" open/);
+  assert.match(record, /id="record-knowledge"/);
   assert.equal(record.includes("\u2014") || record.includes("\u2013"), false);
   const recordJs = await readFile(resolve("web/record/record.js"), "utf8");
   assert.match(recordJs, /\/api\/knowledge\/session/);

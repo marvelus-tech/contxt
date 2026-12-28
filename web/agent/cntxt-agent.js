@@ -1,12 +1,12 @@
 // web/agent/site-routes.ts
 var CNTXT_PUBLIC_ROUTES = {
   landing: { path: "/", label: "CNTXT home and product overview" },
-  sessions_hub: { path: "sessions/", label: "Sessions hub (record and demos)" },
+  sessions_hub: { path: "sessions/", label: "Sessions list, recording start, and demo" },
   record_live: { path: "sessions/record/", label: "Live record workspace" },
   demo_1992: { path: "sessions/1992-debate/", label: "Public preloaded session demo" },
   play_deck: { path: "play/", label: "Play ingest lab (maintainer facing)" },
   app_sign_in: { path: "app/", label: "Sign in and account entry" },
-  app_sessions: { path: "app/sessions.html", label: "Private saved sessions list" },
+  app_sessions: { path: "sessions/", label: "Private saved sessions list" },
   app_knowledge: { path: "app/knowledge.html", label: "Private knowledge bases" },
   help_faq: { path: "sessions/help/faq.html", label: "FAQ" },
   help_live_research: { path: "sessions/help/live-research.html", label: "How live research works" },

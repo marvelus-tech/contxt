@@ -27,7 +27,7 @@ function renderDeck(pages) {
       slidePartsForPage(page).map((part) => {
         const frame = renderSlideFrameHtml(part.page, {
           title: pageHeadline(page),
-          eyebrow: `Topic ${index + 1} of ${pages.length}`,
+          eyebrow: `Slide ${index + 1} of ${pages.length}`,
           hook: String(page.currentClaim ?? "").trim(),
           keyFact: part.page.facts?.[0]?.text ?? "",
         });
@@ -81,7 +81,7 @@ let current = 0;
 try {
   const loaded = await loadSnapshot();
   if (back) back.href = loaded.back;
-  document.title = `CNTXT | Present · ${loaded.title ?? "Session"}`;
+  document.title = `CNTXT | Slideshow · ${loaded.title ?? "Session"}`;
   pages.push(...loaded.pages);
   mountTranscriptPanel({
     trigger: document.getElementById("btn-transcript"),
@@ -120,7 +120,7 @@ try {
   const empty = err && typeof err === "object" && "empty" in err;
   document.querySelector(".present-nav")?.setAttribute("hidden", "");
   root.innerHTML = empty
-    ? `<section class="present-page"><h1>Nothing to present</h1><p class="muted">Open a saved session or a share link, then choose Present.</p><p><a href="sessions.html">Back to my sessions</a></p></section>`
+    ? `<section class="present-page"><h1>Nothing to play</h1><p class="muted">Open a saved session or a share link, then choose Play slideshow.</p><p><a href="../sessions/">Back to Sessions</a></p></section>`
     : `<p class="muted present-page">${escapeHtml(err instanceof Error ? err.message : "Load failed.")}</p>`;
 }
 

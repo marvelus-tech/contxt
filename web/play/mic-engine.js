@@ -620,6 +620,10 @@ function grammaticalSubjectPhrase(claimText) {
   nounPhrase = nounPhrase.replace(/^(?:in|on|by|during)\s+['\u2019]?\d{1,4}\s*,?\s+/i, "").replace(/^(?:the|a|an)\s+/i, "").replace(/[,:;]+$/g, "").trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
+  if (/^(?:which|who|whom|whose|what)$/i.test(nounPhrase)) {
+    const named = claimSubjectPhrases(claimText)[0];
+    if (named) return named;
+  }
   return nounPhrase;
 }
 function subjectLookupPhrases(claimText) {
@@ -628,6 +632,7 @@ function subjectLookupPhrases(claimText) {
   const add = (raw) => {
     const phrase = (raw ?? "").replace(/\s+/g, " ").trim();
     if (phrase.length < 2) return;
+    if (/^(?:which|who|whom|whose|what)$/i.test(phrase)) return;
     const key = phrase.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
@@ -1470,7 +1475,18 @@ function hitHasCitableSnippet(hit) {
 function pickBestCitableHit(hits, claimText) {
   if (hits.length === 0) return [];
   const ranked = rankSubjectHits(hits, claimText);
-  const chosen = ranked.find((hit) => hitHasCitableSnippet(hit));
+  const entity = primaryEntityForClaim(claimText) ?? "";
+  const chosen = ranked.find((hit) => {
+    if (!hitHasCitableSnippet(hit)) return false;
+    if (!entity) return true;
+    const title = hit.title ?? "";
+    const hay = `${title} ${hit.content ?? ""}`;
+    if (titleMatchesEntityPhrase(title, entity) || phraseInHaystack(entity, hay)) return true;
+    const tokens = entity.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 3);
+    if (tokens.length === 0) return false;
+    const normalized = hay.toLowerCase();
+    return tokens.filter((token) => normalized.includes(token)).length >= Math.ceil(tokens.length / 2);
+  });
   return chosen ? [chosen] : [];
 }
 
@@ -1950,7 +1966,31 @@ async function resolveSubjectPage(claimText, fetchImpl) {
     else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
   }
   if (!picked) return null;
-  return { page: picked, subject: specific || subject || picked.title };
+  const spoken = specific || subject || prefixSeed;
+  if (spoken && !pageMatchesSpokenTopic(picked, spoken)) return null;
+  return { page: picked, subject: spoken || picked.title };
+}
+function pageMatchesSpokenTopic(page, spoken) {
+  if (!spoken.trim()) return true;
+  if (titleCarriesSubject(page.title, spoken)) return true;
+  const opening = `${page.title} ${page.extract.slice(0, 320)}`;
+  if (phraseInHaystack(spoken, opening)) return true;
+  const tokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  if (tokens.length === 0) return false;
+  const hay = normalizeMatchHaystack(opening);
+  const hits = tokens.filter((token) => hay.includes(token)).length;
+  return hits >= Math.ceil(tokens.length / 2);
+}
+function citationMatchesPage(text, pageTitle, spoken, claimText) {
+  const hay = normalizeMatchHaystack(text);
+  const titleTokens = subjectTokens(pageTitle).filter((token) => token.length > 3);
+  const spokenTokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  const claimTokens = subjectTokens(claimText).filter((token) => token.length > 3);
+  const namesPage = titleTokens.some((token) => hay.includes(token));
+  const namesSpoken = spokenTokens.some((token) => hay.includes(token));
+  const sharesClaim = claimTokens.some((token) => hay.includes(token));
+  if (/^(?:he|she|they|it|this|that)\b/i.test(text.trim()) && !namesPage && !namesSpoken && !sharesClaim) return false;
+  return true;
 }
 function specificNumberedEntity(claimText) {
   return extractEntityPhrases(claimText).find(
@@ -2008,6 +2048,7 @@ async function citeWikipediaClaim(claimText, fetchImpl) {
     fetchImpl
   );
   if (!text || !isMeaningfulFactText(text, resolved.page.title)) return null;
+  if (!citationMatchesPage(text, resolved.page.title, resolved.subject, claimText)) return null;
   return {
     text,
     sourceUrl: wikipediaUrlForTitle(resolved.page.title),
@@ -2113,8 +2154,10 @@ var HeuristicClaimExtractor = class {
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim())
       ).flatMap((sentence) => splitMergedUtterance(sentence));
-      const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
-      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
+      const complete = sentences.filter(
+        (sentence) => /[.!?]["')\]]?$/.test(sentence) && !TRAILING_ABBREVIATION2.test(sentence)
+      );
+      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence) || TRAILING_ABBREVIATION2.test(sentence)).at(-1) ?? "";
       this.carrySegment = this.carry ? segment : void 0;
       for (const sentence of complete) {
         const claim = this.toClaim(sentence.trim(), {
@@ -2343,7 +2386,7 @@ function titleLooksUnfinished(title) {
   const words = title.split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
-  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
 }
 function contentTitleWindow(text) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -2370,7 +2413,9 @@ function shortCompleteTitle(text) {
   if (clean.length <= TOPIC_TITLE_MAX) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
-    return clean;
+    const windowed2 = contentTitleWindow(clean);
+    if (windowed2) return windowed2.charAt(0).toUpperCase() + windowed2.slice(1);
+    return trimmed || clean;
   }
   const clauses = clean.split(/\s*[,:;]\s*/).map((clause) => dropDanglingTitle(clause)).filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause)).filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|when)\b/i.test(clause)).filter((clause) => !/^[a-z]/.test(clause));
   if (clauses[0] && clauses[1]) {
@@ -2418,9 +2463,8 @@ function formatClock(ms) {
 function deckHeadline(page) {
   const claim = (page.currentClaim ?? "").trim();
   const title = (page.title ?? "").trim();
-  if (!claim) return title;
-  if (!title || title.endsWith("\u2026") || claim.length > title.length + 4) return claim;
-  return title;
+  if (title && !title.endsWith("\u2026")) return title;
+  return claim || title;
 }
 function deckClaimRedundant(title, claim) {
   const headline = title.trim();

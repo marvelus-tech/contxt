@@ -297,6 +297,11 @@ export function grammaticalSubjectPhrase(claimText: string): string | undefined 
     .trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
+  // "which is taking place ... Washington University" is not about the word "which".
+  if (/^(?:which|who|whom|whose|what)$/i.test(nounPhrase)) {
+    const named = claimSubjectPhrases(claimText)[0];
+    if (named) return named;
+  }
   return nounPhrase;
 }
 
@@ -307,6 +312,7 @@ export function subjectLookupPhrases(claimText: string): string[] {
   const add = (raw: string | undefined) => {
     const phrase = (raw ?? "").replace(/\s+/g, " ").trim();
     if (phrase.length < 2) return;
+    if (/^(?:which|who|whom|whose|what)$/i.test(phrase)) return;
     const key = phrase.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
