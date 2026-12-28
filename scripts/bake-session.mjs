@@ -138,8 +138,23 @@ const meta = {
 };
 
 const artifactNames = ["deck.html", "timeline.json", "claims.json", "scorecard.json"];
-const uiNames = ["index.html", "session.css", "session.js", "ingest.js", "README.txt"];
-const liveUi = ["topic-presentation.js"];
+const uiNames = [
+  "index.html",
+  "session.css",
+  "session.js",
+  "ingest.js",
+  "README.txt",
+  "slide-layouts.js",
+  "transcript-panel.js",
+  "topic-presentation.js",
+];
+const liveUi = [
+  "topic-presentation.js",
+  "slide-layouts.js",
+  "slide-layouts.css",
+  "transcript-panel.js",
+  "transcript-panel.css",
+];
 
 for (const file of artifactNames) {
   await cp(join(result.runDir, file), join(sessionDir, file));

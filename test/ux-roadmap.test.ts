@@ -4,7 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 
-import { displayPageTitle } from "../pipeline/stages.js";
+import { displayPageTitle, HeuristicTopicGrouper, normalizeClaim } from "../pipeline/stages.js";
+import type { Claim, Topic } from "../pipeline/types.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -44,13 +45,61 @@ test("deriveLiveStatus researching between claim and facts", async () => {
   assert.equal(status.state, "researching");
 });
 
-test("displayPageTitle prefers claim over title-case stems", () => {
+test("displayPageTitle keeps a short complete topic title", () => {
   const title = displayPageTitle(
     "Federal Budget Deficit",
     "In 1992 the federal budget deficit was over three hundred billion dollars.",
   );
-  assert.match(title, /1992/);
+  assert.equal(title, "Federal Budget Deficit");
   assert.ok(title.length <= 56);
+  assert.doesNotMatch(title, /…/);
+  const spoken = displayPageTitle(
+    "",
+    "I think the principal issue that separates me is that 5.5 million people came together on their own and put me on the ballot.",
+  );
+  assert.equal(spoken, "5.5 million people came together");
+  assert.doesNotMatch(spoken, /\bthat$/);
+  assert.equal(
+    displayPageTitle("Ross", "Ross gave a good answer, but I've got to respond directly to Mr."),
+    "Ross gave a good answer, but I've got to respond directly",
+  );
+  assert.equal(
+    displayPageTitle("American", "And I just find it impossible to understand how an American can demonstrate against his own country in a foreign land."),
+    displayPageTitle("", "And I just find it impossible to understand how an American can demonstrate against his own country in a foreign land."),
+  );
+  assert.notEqual(
+    displayPageTitle("Americans", "When over 50,000 other Americans did."),
+    "Americans",
+  );
+});
+
+test("a Clinton statement does not join a Ross Perot topic", async () => {
+  const grouper = new HeuristicTopicGrouper();
+  const topics: Topic[] = [];
+  const perot: Claim = {
+    id: "claim-perot",
+    text: "I don't have any experience in running up a $4 trillion debt.",
+    normalized: normalizeClaim("I don't have any experience in running up a $4 trillion debt."),
+    startMs: 0,
+    endMs: 1000,
+    speaker: "Ross Perot",
+    checkable: true,
+    type: "factual",
+  };
+  const clinton: Claim = {
+    id: "claim-clinton",
+    text: "I have a lot of experience creating jobs in Arkansas.",
+    normalized: normalizeClaim("I have a lot of experience creating jobs in Arkansas."),
+    startMs: 2000,
+    endMs: 3000,
+    speaker: "Bill Clinton",
+    checkable: true,
+    type: "factual",
+  };
+  const first = await grouper.group(perot, topics);
+  const second = await grouper.group(clinton, topics);
+  assert.equal(first.id, "topic-1");
+  assert.notEqual(second.id, first.id);
 });
 
 test("deck builder emits cntxt-top shell", async () => {

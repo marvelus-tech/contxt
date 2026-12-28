@@ -162,6 +162,73 @@ test("PDF facts use a topic title rather than the file name", () => {
   assert.match(facts[0]?.citationLabel ?? "", /report\.pdf, page 2/);
 });
 
+test("PDF retrieval cites the page that answers the question", () => {
+  const facts = retrieveKnowledgeFacts("How long does the rooftop warranty last?", [
+    {
+      id: "p1",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "This handbook explains the rooftop warranty, installation steps, and maintenance visits.",
+      url: null,
+      title: "guide.pdf",
+      filename: "guide.pdf",
+      page_number: 1,
+      source_kind: "pdf",
+    },
+    {
+      id: "p2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "The rooftop warranty lasts 25 years from the installation date.",
+      url: null,
+      title: "guide.pdf",
+      filename: "guide.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.equal(facts.length >= 1, true);
+  assert.equal(facts[0]?.pageNumber, 2);
+  assert.match(facts[0]?.citationLabel ?? "", /guide\.pdf, page 2/);
+  assert.match(facts[0]?.text ?? "", /25 years/);
+});
+
+test("FAQ questions cite the following answer", () => {
+  const facts = retrieveKnowledgeFacts("How much does the support agent cost per month?", [
+    {
+      id: "faq",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "How much does the support agent cost per month? The support agent is $399 a month.",
+      url: "https://marvelus.cc/faq",
+      title: "Questions",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /\$399/);
+  assert.doesNotMatch(facts[0]?.text ?? "", /\?/);
+});
+
+test("retrieval prefers a complete prose sentence over a keyword list", () => {
+  const facts = retrieveKnowledgeFacts("support agent reviews bookings", [
+    {
+      id: "mix",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "support agent, missed calls, reviews, bookings, seo, ads, local service. The support agent reviews bookings after every completed job.",
+      url: "https://marvelus.cc/aftercare",
+      title: "Aftercare",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /reviews bookings after every completed job/);
+  assert.doesNotMatch(facts[0]?.text ?? "", /missed calls, reviews, bookings/);
+});
+
 test("retrieveKnowledgeFacts cites website URL and PDF page", () => {
   const facts = retrieveKnowledgeFacts("Northwind solar canopies for civic buildings", [
     {

@@ -40,7 +40,7 @@ async function prepPublishedTree() {
 async function panelState(page) {
   return page.evaluate(() => {
     const panel = document.getElementById("moments-panel");
-    const transcript = document.getElementById("record-transcript-panel");
+    const transcript = document.getElementById("cntxt-transcript-sheet");
     const rail = document.getElementById("record-rail");
     const visible = (el) => {
       if (!el) return false;
@@ -78,21 +78,27 @@ async function checkViewport(browser, url, viewport) {
   await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
   await page.waitForSelector("#btn-timeline", { timeout: 10_000 });
 
+  const initial = await panelState(page);
+  assert.equal(initial.transcriptVisible, false, `${viewport.width}: transcript should start hidden`);
+
   await page.click("#btn-timeline");
   await page.waitForTimeout(80);
   const opened = await panelState(page);
   assert.equal(opened.expanded, "true", `${viewport.width}: Moments aria-expanded`);
   assert.match(opened.railClass, /\bis-moments\b/, `${viewport.width}: rail missing is-moments`);
   assert.equal(opened.momentsVisible, true, `${viewport.width}: Moments panel is not visible`);
-  assert.equal(opened.transcriptVisible, false, `${viewport.width}: transcript stayed visible`);
+  assert.equal(opened.transcriptVisible, false, `${viewport.width}: transcript stayed hidden`);
 
-  await page.click("#btn-rail-transcript");
+  await page.click("#btn-close-moments");
   await page.waitForTimeout(80);
-  const closed = await panelState(page);
-  assert.equal(closed.expanded, "false", `${viewport.width}: Moments stayed expanded`);
-  assert.doesNotMatch(closed.railClass, /\bis-moments\b/, `${viewport.width}: rail stayed on Moments`);
-  assert.equal(closed.transcriptVisible, true, `${viewport.width}: Transcript panel is not visible`);
-  assert.equal(closed.momentsVisible, false, `${viewport.width}: Moments panel stayed visible`);
+  await page.click("#btn-transcript");
+  await page.waitForTimeout(80);
+  const transcriptOpen = await panelState(page);
+  assert.equal(transcriptOpen.transcriptVisible, true, `${viewport.width}: Transcript panel is not visible`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(80);
+  const transcriptClosed = await panelState(page);
+  assert.equal(transcriptClosed.transcriptVisible, false, `${viewport.width}: Escape did not close transcript`);
   await context.close();
 }
 

@@ -1,0 +1,275 @@
+/* Optional transcript sheet. Light card, large type, recording stays reachable. */
+
+.transcript-launch {
+  position: fixed;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  top: 42%;
+  z-index: 18;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--ink);
+  box-shadow: var(--depth-2);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.transcript-launch__meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 0.9rem;
+  height: 0.85rem;
+}
+
+.transcript-launch__meter span {
+  display: block;
+  width: 2px;
+  height: 35%;
+  border-radius: 99px;
+  background: var(--ink);
+}
+
+.transcript-launch.is-listening .transcript-launch__meter span,
+.transcript-launch.is-hearing .transcript-launch__meter span {
+  background: var(--record);
+}
+
+.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(1) { height: 55%; }
+.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(2) { height: 90%; }
+.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(3) { height: 40%; }
+
+.transcript-launch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+body.transcript-open .transcript-launch {
+  visibility: hidden;
+}
+
+@media (min-width: 821px) {
+  body.record-live .record-layout,
+  body.saved-layout .session-layout,
+  body:has(.saved-layout) .session-layout,
+  body.present-shell .present-main {
+    padding-left: 6.5rem;
+  }
+
+  body.record-live.transcript-open .record-layout,
+  body.saved-layout.transcript-open .session-layout,
+  body:has(.saved-layout).transcript-open .session-layout,
+  body.present-shell.transcript-open .present-main {
+    padding-left: min(30.5rem, 40vw);
+  }
+}
+
+.transcript-sheet[hidden] {
+  display: none;
+}
+
+.transcript-sheet {
+  position: fixed;
+  z-index: 22;
+  inset: 5.2rem auto calc(6.4rem + env(safe-area-inset-bottom, 0px)) 1rem;
+  width: min(28rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.transcript-sheet__card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #fff;
+  color: #161513;
+  border-radius: 28px;
+  box-shadow: var(--depth-3);
+  padding: 1.6rem 1.55rem 1.15rem;
+  box-sizing: border-box;
+}
+
+.transcript-sheet__head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.transcript-sheet__status {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.transcript-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: 1.1rem 0;
+  padding-right: 0.2rem;
+}
+
+.transcript-sheet__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1.45;
+}
+
+.transcript-sheet__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.transcript-sheet__lines li {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.transcript-sheet__lines li.is-prior {
+  color: #8a847c;
+}
+
+.transcript-sheet__lines li.is-latest {
+  color: #161513;
+  font-weight: 550;
+}
+
+.transcript-sheet__lines li[data-animate="enter"],
+.transcript-sheet__partial .is-fresh {
+  animation: transcript-word-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.transcript-sheet__partial {
+  margin: 0.85rem 0 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  line-height: 1.35;
+  color: #161513;
+}
+
+.transcript-sheet__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+}
+
+.transcript-sheet__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@keyframes transcript-word-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 820px) {
+  .record-layout .record-body {
+    padding-bottom: 3.8rem;
+  }
+
+  .record-layout .insight-deck,
+  body.saved-layout .insight-deck,
+  body.saved-layout .topic-slide,
+  body:has(.saved-layout) .topic-slide,
+  body.present-shell .present-page {
+    padding-right: var(--cntxt-gutter, 1rem);
+    padding-bottom: 6.75rem;
+    box-sizing: border-box;
+  }
+
+  .record-layout .topic-slide {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .transcript-launch {
+    top: auto;
+    right: max(0.85rem, env(safe-area-inset-right, 0px));
+    left: auto;
+    bottom: var(--record-dock-clearance, calc(10.4rem + env(safe-area-inset-bottom, 0px)));
+    min-width: 2.75rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .transcript-launch__meter {
+    width: 1.05rem;
+    height: 1rem;
+  }
+
+  .transcript-launch__meter span {
+    width: 3px;
+  }
+
+  .transcript-launch span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .transcript-sheet {
+    inset: auto 0 var(--record-dock-clearance, calc(10.4rem + env(safe-area-inset-bottom, 0px))) 0;
+    width: 100%;
+    height: min(58vh, 28rem);
+  }
+
+  .transcript-sheet__card {
+    border-radius: 24px 24px 0 0;
+    padding: 1.2rem 1.1rem 0.95rem;
+  }
+}
+
+body.saved-layout .transcript-launch,
+body:not(.record-live) .transcript-launch {
+  top: auto;
+  bottom: 1.25rem;
+}
+
+body.present-shell .transcript-launch {
+  bottom: var(--record-dock-clearance, calc(5.4rem + env(safe-area-inset-bottom, 0px)));
+}
+
+@media (max-width: 820px) {
+  body.present-shell .transcript-launch {
+    left: auto;
+    right: max(0.85rem, env(safe-area-inset-right, 0px));
+    bottom: calc(5.7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.present-shell .spoken-hook {
+    margin-bottom: 0.35rem;
+  }
+}
+
+@media (max-width: 820px) {
+  body.present-shell .transcript-sheet {
+    bottom: var(--record-dock-clearance, calc(5.4rem + env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transcript-sheet__lines li[data-animate="enter"],
+  .transcript-sheet__partial .is-fresh {
+    animation: none;
+  }
+}

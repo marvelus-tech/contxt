@@ -34,6 +34,15 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   assert.match(listJs, /parseUtcTimestamp/);
   const insight = await readFile(resolve("web/live/insight-workspace.js"), "utf8");
   assert.match(insight, /citationLabel/);
+  assert.match(insight, /Your knowledge/);
+  assert.match(insight, /isPrivateKnowledgeCitation/);
+  const slides = await readFile(resolve("web/live/slide-layouts.js"), "utf8");
+  assert.match(slides, /Your knowledge/);
+  assert.doesNotMatch(slides, /href="https:\/\/knowledge\.cntxt\.app/);
+  const play = await readFile(resolve("web/play/play.js"), "utf8");
+  assert.match(play, /Your knowledge/);
+  const landing = await readFile(resolve("web/landing/index.html"), "utf8");
+  assert.match(landing, /href="app\/knowledge\.html"/);
   const worker = await readFile(resolve("workers/api/src/index.ts"), "utf8");
   assert.match(worker, /handleKnowledgeApi/);
   assert.match(worker, /redactPrivateKnowledgeFromSnapshot/);

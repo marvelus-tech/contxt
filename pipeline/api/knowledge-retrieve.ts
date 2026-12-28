@@ -57,10 +57,11 @@ function looksLikeProse(sentence: string): boolean {
   if (/\bmay refer to\b/i.test(clean)) return false;
   const commas = (clean.match(/,/g) ?? []).length;
   const words = clean.split(/\s+/).filter(Boolean);
-  if (commas >= 5 && !/[.!?]/.test(clean)) return false;
-  if (commas >= 4 && commas / Math.max(words.length, 1) > 0.28 && !/\b(is|are|was|were|has|have|costs?|includes?)\b/i.test(clean)) {
+  if (commas >= 4 && !/[.!?]/.test(clean)) return false;
+  if (commas >= 3 && commas / Math.max(words.length, 1) > 0.22 && !/\b(is|are|was|were|has|have|costs?|includes?|covers?|lasts?)\b/i.test(clean)) {
     return false;
   }
+  if (!/[.!?]["')\]]?$/.test(clean) && words.length < 8) return false;
   return /[A-Za-z]{3,}/.test(clean);
 }
 
@@ -126,26 +127,52 @@ function meaningfulMatch(queryTokens: string[], hits: number, score: number): bo
   return score >= KNOWLEDGE_LIMITS.retrieveMinScore;
 }
 
+function stemToken(token: string): string {
+  return token.length > 4 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token;
+}
+
+function sentenceScore(sentence: string, queryTokens: string[], query: string): number {
+  const tokens = contentTokens(sentence);
+  const unique = new Set(tokens);
+  const stemmed = new Set(tokens.map(stemToken));
+  let hits = 0;
+  for (const q of queryTokens) {
+    if (unique.has(q) || stemmed.has(stemToken(q))) hits += 1;
+  }
+  const complete = /[.!?]["')\]]?$/.test(sentence) ? 2 : 0;
+  const lengthBonus = tokens.length >= 8 ? 1 : 0;
+  const priceBonus = asksPrice(query) && hasPrice(sentence) ? 6 : 0;
+  const questionPenalty = /\?["')\]]?$/.test(sentence) ? 8 : 0;
+  const durationBonus =
+    /\b(how long|lasts?|duration)\b/i.test(query) && /\b\d+\s+(years?|months?|days?|weeks?)\b/i.test(sentence)
+      ? 6
+      : 0;
+  return hits * 3 + complete + lengthBonus + priceBonus + durationBonus - questionPenalty;
+}
+
 function bestSentence(text: string, queryTokens: string[], query: string): string {
   const cleaned = cleanKnowledgeSnippet(text);
-  const sentences = cleaned.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(looksLikeProse);
+  const raw = cleaned.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const sentences = raw.filter(looksLikeProse);
   if (!sentences.length) return "";
   let best = sentences[0]!;
   let bestScore = -1;
-  for (const sentence of sentences) {
-    const tokens = contentTokens(sentence);
-    const unique = new Set(tokens);
-    let hits = 0;
-    for (const q of queryTokens) if (unique.has(q)) hits += 1;
-    const complete = /[.!?]["')\]]?$/.test(sentence) ? 2 : 0;
-    const lengthBonus = tokens.length >= 8 ? 1 : 0;
-    const priceBonus = asksPrice(query) && hasPrice(sentence) ? 6 : 0;
-    const score = hits * 3 + complete + lengthBonus + priceBonus;
+  let bestIndex = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    const sentence = raw[i]!;
+    if (!looksLikeProse(sentence) && !/\?["')\]]?$/.test(sentence)) continue;
+    const score = sentenceScore(sentence, queryTokens, query);
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
+      bestIndex = i;
     }
   }
+  if (/\?["')\]]?$/.test(best)) {
+    const answer = raw.slice(bestIndex + 1).find((sentence) => looksLikeProse(sentence) && !/\?["')\]]?$/.test(sentence));
+    if (answer) best = answer;
+  }
+  if (!looksLikeProse(best)) return "";
   return best.replace(/\.{2,}/g, ".").slice(0, 320);
 }
 
@@ -176,9 +203,14 @@ export function retrieveKnowledgeFacts(
       if (/\(disambiguation\)/i.test(chunk.title ?? "") || /\bmay refer to\b/i.test(chunk.text.slice(0, 180))) return false;
       return true;
     })
-    .map((chunk) => ({ chunk, ...scoreChunk(queryTokens, chunk, query) }))
+    .map((chunk) => {
+      const scored = scoreChunk(queryTokens, chunk, query);
+      const answer = bestSentence(chunk.text, queryTokens, query);
+      const answerScore = answer ? sentenceScore(answer, queryTokens, query) : 0;
+      return { chunk, ...scored, answerScore };
+    })
     .filter((row) => meaningfulMatch(queryTokens, row.hits, row.score))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.answerScore - a.answerScore || b.score - a.score);
 
   const facts: Fact[] = [];
   const seen = new Set<string>();

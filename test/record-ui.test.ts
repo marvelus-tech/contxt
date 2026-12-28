@@ -25,6 +25,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(html, /record-spectrum__cols/);
   assert.match(html, /record-dock__bar/);
   assert.match(html, /record-rail/);
+  assert.match(html, /id="btn-transcript"/);
   assert.match(html, /id="record-timer"/);
   assert.match(html, /id="btn-record-stop"/);
   assert.match(html, /id="btn-record-pause"/);
@@ -100,10 +101,19 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(workspace, /insight-deck/);
   assert.match(workspace, /btnBrowse\.hidden = live/);
   assert.match(workspace, /patchPagePresentation/);
-  assert.match(workspace, /topic-slide__frame--present/);
+  assert.match(workspace, /slide-layouts\.js/);
+  const layouts = await readRecord("web/live/slide-layouts.js");
+  assert.match(layouts, /chooseSlideLayout/);
+  assert.match(layouts, /image-split/);
+  assert.match(layouts, /gallery/);
+  assert.match(layouts, /topic-slide__frame--present/);
+  const transcriptPanel = await readRecord("web/live/transcript-panel.js");
+  assert.match(transcriptPanel, /Escape/);
+  assert.match(recordJs, /mountTranscriptPanel/);
 
   assert.match(recordHtml, /data-presentation="v1"/);
-  assert.match(recordCss, /\.topic-slide__hero-stat/);
+  const layoutCss = await readRecord("web/live/slide-layouts.css");
+  assert.match(layoutCss, /\.topic-slide__hero-stat/);
   assert.match(recordJs, /topic-presentation\.js/);
   assert.match(recordJs, /schedulePresentationEnrichment/);
   assert.match(recordJs, /btn-record-stop/);

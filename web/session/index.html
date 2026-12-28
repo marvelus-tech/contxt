@@ -15,8 +15,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
 </head>
-<body class="cntxt-shell">
+<body class="cntxt-shell saved-layout">
   <a class="skip" href="#insight-stage">Skip to insights</a>
   <header class="cntxt-top">
     <div class="cntxt-top__inner">
@@ -102,7 +104,7 @@
           </button>
           <a class="btn-primary" href="deck.html">Present</a>
         </div>
-        <article id="topic-detail" class="insight-hero" tabindex="-1">
+        <article id="topic-detail" class="insight-hero insight-deck" data-presentation="v1" tabindex="-1">
           <p class="muted">Loading…</p>
         </article>
       </section>
@@ -155,6 +157,10 @@
     </div>
   </footer>
   <script type="module" src="../../footer.js"></script>
+  <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-label="Open transcript">
+    <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span>Transcript</span>
+  </button>
   <script src="session.js" type="module"></script>
 </body>
 </html>

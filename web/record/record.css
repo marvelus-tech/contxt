@@ -204,6 +204,11 @@ body.record-live .record-body {
   min-width: 0;
 }
 
+.record-transcript-panel[hidden],
+.record-transcript-panel.sr-only {
+  display: none !important;
+}
+
 .record-transcript-panel {
   background: var(--record-card);
   border: 1px solid rgba(27, 26, 23, 0.05);

@@ -47,6 +47,7 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /id="places"/);
   assert.match(html, /id="knowledge"/);
   assert.match(html, /Give CNTXT more context by adding your own knowledge base or your company's\./);
+  assert.match(html, /href="app\/knowledge\.html"/);
   assert.match(html, /Lectures/);
   assert.match(html, /Meetings/);
   assert.match(html, /Podcasts/);

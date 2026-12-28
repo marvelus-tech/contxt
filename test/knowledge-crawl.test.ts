@@ -10,6 +10,7 @@ import {
   parseRobotsTxt,
   robotsAllows,
   extractReadableText,
+  distinctPageTitle,
 } from "../pipeline/api/knowledge-html.js";
 import {
   hostnameLooksInternal,
@@ -268,6 +269,29 @@ test("Tavily extract replaces duplicate public page text", async () => {
   assert.ok(revenue, "revenue page included");
   assert.match(revenue?.text ?? "", /revenue capture score/);
   assert.match(revenue?.title ?? "", /Revenue capture score|revenue capture score/i);
+});
+
+test("weak extracted headings fall back to a readable URL title", () => {
+  assert.equal(
+    distinctPageTitle("Marvelus", "https://marvelus.cc/cost-of-missed-calls", "Twenty minutes. The average missed call costs a booked job.", "Marvelus"),
+    "Cost Of Missed Calls",
+  );
+  assert.equal(
+    distinctPageTitle("Marvelus", "https://marvelus.cc/illustrative-pricing", "Illustrative only. Prices depend on the service area.", "Marvelus"),
+    "Illustrative Pricing",
+  );
+  assert.equal(
+    distinctPageTitle("Marvelus", "https://marvelus.cc/not-as-a-crm", "Not as a CRM. The agent books the job and stops there.", "Marvelus"),
+    "Not As A Crm",
+  );
+  assert.equal(
+    distinctPageTitle("Seo", "https://marvelus.cc/services/seo", "Seo. Local pages explain the service area.", "Marvelus"),
+    "Services Seo",
+  );
+  assert.equal(
+    distinctPageTitle("Cost Of Missed Calls", "https://marvelus.cc/cost-of-missed-calls", "Cost Of Missed Calls. A missed call can lose the job.", "Marvelus"),
+    "Cost Of Missed Calls",
+  );
 });
 
 test("pages larger than the old limit still yield extracted text", async () => {

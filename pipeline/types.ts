@@ -50,6 +50,7 @@ export interface Topic {
   title: string;
   tokens: string[];
   claimIds: string[];
+  speaker?: string;
 }
 
 export interface Fact {

@@ -265,9 +265,8 @@ async function checkState(page, viewport, phase) {
   if (phase === "empty") {
     await scrollClear(page, "#record-coach", label);
     await scrollClear(page, ".insight-deck__empty", label);
-    await scrollClear(page, "#record-transcript-heading", label);
-    await scrollClear(page, "#transcript-empty", label);
     await assertControlReachable(page, "#btn-mic", label);
+    await assertControlReachable(page, "#btn-transcript", label);
     return;
   }
 
@@ -278,8 +277,7 @@ async function checkState(page, viewport, phase) {
     ".topic-slide.is-active .topic-slide__img",
   ];
   for (const sel of cardBits) await scrollClear(page, sel, label);
-  await scrollClear(page, "#record-transcript-heading", label);
-  await scrollClear(page, "#transcript li:last-child", label);
+  await assertControlReachable(page, "#btn-transcript", label);
 
   if (phase === "live" || phase === "paused") {
     await assertControlReachable(page, "#btn-record-pause", label);

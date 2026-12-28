@@ -45,6 +45,32 @@ export function titleFromUrlPath(pageUrl: string): string {
   }
 }
 
+function weakPageTitle(title: string): boolean {
+  const clean = title.replace(/\s*\(partial\)\s*$/i, "").trim();
+  if (!clean) return true;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length <= 2) return true;
+  if (/^(twenty minutes|illustrative only|not as a crm|seo)\b/i.test(clean)) return true;
+  if (/^(not|illustrative|twenty)\b/i.test(clean) && words.length <= 4) return true;
+  return false;
+}
+
+function readableUrlTitle(pageUrl: string): string {
+  const pathTitle = titleFromUrlPath(pageUrl);
+  if (pathTitle && pathTitle !== "Home" && !weakPageTitle(pathTitle)) return pathTitle;
+  try {
+    const parts = new URL(pageUrl).pathname.split("/").filter(Boolean).slice(-2);
+    const joined = parts
+      .map((part) => decodeURIComponent(part).replace(/[-_]+/g, " ").trim())
+      .filter(Boolean)
+      .join(" ");
+    if (!joined) return pathTitle;
+    return joined.replace(/\b[a-z]/g, (char) => char.toUpperCase()).slice(0, 120);
+  } catch {
+    return pathTitle;
+  }
+}
+
 export function distinctPageTitle(
   htmlTitle: string,
   pageUrl: string,
@@ -60,10 +86,9 @@ export function distinctPageTitle(
   if (!pathTitle || pathTitle === "Home") return htmlTitle || pathTitle || pageUrl;
   const sharedSiteTitle = Boolean(siteTitle && htmlTitle === siteTitle);
   const htmlHasPath = htmlTitle.toLowerCase().includes(pathTitle.toLowerCase());
-  if (!htmlTitle || sharedSiteTitle || !htmlHasPath) {
-    return shortHeading || pathTitle;
-  }
-  return htmlTitle;
+  const candidate = !htmlTitle || sharedSiteTitle || !htmlHasPath ? shortHeading || pathTitle : htmlTitle;
+  if (weakPageTitle(candidate)) return readableUrlTitle(pageUrl) || pathTitle;
+  return candidate;
 }
 
 function preferredRegion(html: string): string {
