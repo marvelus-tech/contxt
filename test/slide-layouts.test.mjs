@@ -10,6 +10,25 @@ import {
 import { extractDatapointsForPage, shouldSkipWikiFile, wikiTitlesForPage } from "../web/live/topic-presentation.js";
 import { shouldSkipWikiFile as skipFromLayouts } from "../web/live/slide-layouts.js";
 
+test("wide wordmarks and charts stay out of square tiles", () => {
+  const page = {
+    id: "crop",
+    facts: [{ text: "A cited fact about the campus." }],
+    presentation: {
+      images: [
+        { url: "https://upload.wikimedia.org/wikipedia/commons/a/a1/Campus_photo.jpg", alt: "Campus photo", width: 800, height: 1000 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/b/b2/WHICH_LOGO_POS_RGB.jpg", alt: "Which logo", width: 1200, height: 280 },
+        { url: "https://upload.wikimedia.org/wikipedia/commons/c/c3/Income_chart.jpg", alt: "Income chart", width: 1400, height: 700 },
+      ],
+    },
+  };
+  const html = renderSlideFrameHtml(page, { title: "Campus" });
+  assert.match(html, /Campus_photo/);
+  assert.doesNotMatch(html, /WHICH_LOGO/);
+  assert.doesNotMatch(html, /Income_chart/);
+  assert.match(html, /slide-layout--image-split|slide-layout--image-wide|slide-layout--data/);
+});
+
 test("chooseSlideLayout picks text, image, mosaic, gallery, and data layouts", () => {
   assert.equal(chooseSlideLayout({ facts: [{ text: "A cited fact." }] }), "text");
   assert.equal(
@@ -149,6 +168,8 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.equal(skipFromLayouts("File:Flag_of_the_United_States.svg"), true);
   assert.equal(shouldSkipWikiFile("File:Egypt_location_map.png"), true);
   assert.equal(shouldSkipWikiFile("File:Africa_map.jpg"), true);
+  assert.equal(shouldSkipWikiFile("File:WHICH_LOGO_POS_RGB.jpg"), true);
+  assert.equal(shouldSkipWikiFile("File:Consumers_Association_chart.png"), true);
   assert.deepEqual(
     collectSlideImages({
       presentation: {
@@ -346,6 +367,21 @@ test("slide copy drops a repeated title and duplicate source chips", () => {
   });
   assert.match(reef, /world(?:'|&#39;)s largest coral reef system/i);
   assert.doesNotMatch(reef, /The Great Barrier Reef is the world/);
+  const liveMismatch = renderSlideFrameHtml({
+    id: "washu-live",
+    title: "Washington University",
+    currentClaim:
+      "which is taking place before an audience here in the athletic complex on the campus of Washington University in St. Louis, Missouri.",
+    facts: [
+      {
+        text: "The brand name is used by the Consumers' Association, a registered charity and company limited by guarantee that owns several businesses, including Which?",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      },
+    ],
+  });
+  assert.doesNotMatch(liveMismatch, /Consumers/);
+  assert.match(liveMismatch, /Washington University/);
   const mismatched = renderSlideFrameHtml({
     id: "washu",
     title: "Washington University",

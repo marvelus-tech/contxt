@@ -690,8 +690,9 @@ const micControl = bindMicrophone({
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
-    schedulePresentationEnrichment(snapshot);
-    void repairSnapshotCitationFacts(snapshot);
+    void repairSnapshotCitationFacts(snapshot).finally(() => {
+      schedulePresentationEnrichment(snapshot);
+    });
   },
 });
 

@@ -21,7 +21,7 @@ const UNITS_SCALE = {
 };
 
 const SKIP_FILE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
 
 export function imageIdentity(url) {
   try {
@@ -470,8 +470,57 @@ async function fetchWikiExtraImages(title, signal, limit = 8) {
     });
     if (images.length >= limit) break;
   }
+  await fillImageSizes(images, signal);
   extraImageCache.set(key, images);
   return images;
+}
+
+function fileTitleFromUrl(url) {
+  try {
+    const path = decodeURIComponent(new URL(url).pathname);
+    const file = path.split("/").pop() ?? "";
+    return file.replace(/^\d+px-/, "");
+  } catch {
+    return "";
+  }
+}
+
+async function fillImageSizes(images, signal) {
+  const missing = images.filter((image) => !image.width || !image.height);
+  if (!missing.length) return;
+  const titles = missing
+    .map((image) => fileTitleFromUrl(image.url))
+    .filter(Boolean)
+    .map((name) => `File:${name}`);
+  if (!titles.length) return;
+  try {
+    const body = await withWikiSlot(() =>
+      wikiJson(
+        wikiApi({
+          action: "query",
+          prop: "imageinfo",
+          iiprop: "size",
+          titles: titles.slice(0, 12).join("|"),
+        }),
+        signal,
+      ),
+    );
+    const sizes = new Map();
+    for (const page of Object.values(body.query?.pages ?? {})) {
+      const info = page?.imageinfo?.[0];
+      const name = String(page?.title ?? "").replace(/^File:/i, "").replace(/ /g, "_").toLowerCase();
+      if (info?.width && info?.height && name) sizes.set(name, info);
+    }
+    for (const image of missing) {
+      const name = fileTitleFromUrl(image.url).replace(/ /g, "_").toLowerCase();
+      const info = sizes.get(name);
+      if (!info) continue;
+      image.width = info.width;
+      image.height = info.height;
+    }
+  } catch {
+    /* natural size is measured again when the image loads */
+  }
 }
 
 export async function resolveTopicImages(page, { signal } = {}) {
@@ -480,7 +529,7 @@ export async function resolveTopicImages(page, { signal } = {}) {
   const seen = new Set();
   const push = (image) => {
     const key = imageIdentity(image.url);
-    if (!image?.url || seen.has(key) || isMapImage(image)) return;
+    if (!image?.url || seen.has(key) || isMapImage(image) || shouldSkipWikiFile(image.url) || shouldSkipWikiFile(image.alt)) return;
     seen.add(key);
     images.push(image);
   };

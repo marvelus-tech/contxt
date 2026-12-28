@@ -343,20 +343,24 @@
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: baseline;
   column-gap: 0.55rem;
-  row-gap: 0.15rem;
+  row-gap: 0.35rem;
   margin: 0;
   min-width: 0;
   max-width: 100%;
   padding: 0.65rem 0.85rem 0.7rem;
   background: var(--tint);
   border-radius: 16px;
+  font-size: inherit;
+  line-height: 1.2;
+  letter-spacing: 0;
 }
 
 .slide-stat__label {
   grid-column: 1 / -1;
   display: block;
-  margin-top: 0.4rem;
+  margin-top: 0.15rem;
   line-height: 1.35;
+  font-size: 0.92rem;
 }
 
 .slide-layout__media--data {
@@ -527,6 +531,11 @@
   display: grid;
   gap: 0.65rem;
   padding: 0.7rem;
+}
+
+.slide-gallery__sheet .topic-slide__img {
+  object-fit: contain;
+  background: var(--sunken);
 }
 
 .slide-gallery.is-open .slide-gallery__mosaic,

@@ -153,6 +153,12 @@ test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => 
   );
   assert.equal(grammaticalSubjectPhrase("coffee contains caffeine."), "coffee");
   assert.equal(grammaticalSubjectPhrase("Insulin is used to treat diabetes."), "Insulin");
+  assert.equal(
+    grammaticalSubjectPhrase(
+      "which is taking place before an audience here in the athletic complex on the campus of Washington University in St. Louis, Missouri.",
+    ),
+    "Washington University",
+  );
 });
 
 test("extractor splits a merged sentence when speech recognition drops the break", async () => {

@@ -6,7 +6,7 @@
 export const FACTS_PER_SLIDE = 3;
 
 const SKIP_IMAGE_RE =
-  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
+  /(?:^|[:\s_/-])(?:icon|logo|wordmark|chart|diagram|graph|plot|schematic|financial[_ -]?history|flag_of|signature|autograph|seal|seal_of|coat_of_arms|insignia|bookplate|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document|map|maps|location_map|locator_map|relief_map)(?:$|[\s_./-])/i;
 
 const BOILERPLATE_RE =
   /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i;
@@ -52,6 +52,39 @@ function isMapImage(image) {
   return /(?:^|[\s_/-])(?:map|maps|location[_-]?map|locator[_-]?map)(?:$|[\s_./-])/i.test(hay);
 }
 
+function imageFileHaystack(image) {
+  let file = "";
+  try {
+    file = decodeURIComponent(new URL(String(image?.url ?? ""), "https://example.com").pathname);
+  } catch {
+    file = String(image?.url ?? "");
+  }
+  return `${image?.alt ?? ""} ${file}`;
+}
+
+/** Logos, wordmarks, charts, and diagrams lose the subject when a tile crops them. */
+export function isGraphicImage(image) {
+  return SKIP_IMAGE_RE.test(imageFileHaystack(image)) || shouldSkipWikiFile(imageFileHaystack(image));
+}
+
+/**
+ * Share of the image that stays visible when a tile uses object-fit: cover.
+ * 1 means the aspect ratios match. Below about 0.62 the crop cuts off the subject.
+ */
+export function cropVisibleShare(image, tileRatio = 1) {
+  if (!image?.width || !image?.height || !tileRatio) return null;
+  const ratio = image.width / image.height;
+  return Math.min(ratio, tileRatio) / Math.max(ratio, tileRatio);
+}
+
+export function imageFitsTile(image, tileRatio = 1, minVisible = 0.62) {
+  if (isGraphicImage(image) || isMapImage(image)) return false;
+  const visible = cropVisibleShare(image, tileRatio);
+  // Unknown size stays eligible until the browser reports natural dimensions.
+  if (visible == null) return true;
+  return visible >= minVisible;
+}
+
 export function collectSlideImages(page) {
   const presentation = page?.presentation ?? {};
   const broken = new Set(presentation.brokenImages ?? []);
@@ -60,7 +93,7 @@ export function collectSlideImages(page) {
   const push = (image) => {
     const url = imageUrl(image);
     const key = imageIdentity(url);
-    if (!url || seen.has(key) || broken.has(url) || isMapImage(image)) return;
+    if (!url || seen.has(key) || broken.has(url) || isMapImage(image) || isGraphicImage({ ...image, url })) return;
     if (!/^https?:\/\//i.test(url)) return;
     seen.add(key);
     out.push({
@@ -251,23 +284,33 @@ export function slideTitleForPage(page) {
   return chosen.charAt(0).toUpperCase() + chosen.slice(1);
 }
 
+/** Photos that can fill a square tile without losing most of the frame. */
+export function tileSafeImages(images) {
+  return (images ?? []).filter((image) => imageFitsTile(image, 1));
+}
+
 export function chooseSlideLayout(page) {
   if (page?.continuationIndex) return "text";
   const images = collectSlideImages(page);
+  const safe = tileSafeImages(images);
   const datapoints = page?.presentation?.datapoints ?? [];
   const hasFacts = (page?.facts?.length ?? 0) > 0;
   if (!hasFacts && images.length === 0) return "text";
-  if (datapoints.length > 0 && images.length === 0) return "data";
-  if (images.length === 0) return "text";
-  if (datapoints.length > 0 && images.length === 1) return "data";
-  if (images.length === 1) return isWideImage(images[0]) ? "image-wide" : "image-split";
-  if (images.length === 2) return "image-pair";
+  if (datapoints.length > 0 && safe.length === 0) return "data";
+  if (safe.length === 0) {
+    // A wide photo can still lead a wide frame. A wordmark or chart cannot.
+    const wide = images.find((image) => imageFitsTile(image, 16 / 7, 0.55));
+    return wide ? "image-wide" : "text";
+  }
+  if (datapoints.length > 0 && safe.length === 1) return "data";
+  if (safe.length === 1) return isWideImage(safe[0]) && imageFitsTile(safe[0], 16 / 7, 0.55) ? "image-wide" : "image-split";
+  if (safe.length === 2) return "image-pair";
   // Real topics often arrive with 8 images. Vary the visible layout and keep the rest in the gallery.
   const pick = layoutSeed(page) % 4;
-  const squareCount = images.filter((image) => Math.abs(imageRatio(image) - 1) <= 0.28).length;
-  if (pick === 0) return isWideImage(images[0]) ? "image-wide" : "image-split";
+  const squareCount = safe.filter((image) => Math.abs(imageRatio(image) - 1) <= 0.28).length;
+  if (pick === 0) return isWideImage(safe[0]) ? "image-wide" : "image-split";
   if (pick === 1) return "image-pair";
-  if (pick === 2) return squareCount >= 2 || images.some(isPortraitImage) ? "mosaic" : "gallery";
+  if (pick === 2) return squareCount >= 2 || safe.some(isPortraitImage) ? "mosaic" : "gallery";
   return "gallery";
 }
 
@@ -427,19 +470,44 @@ function displayFact(title, fact) {
   return "";
 }
 
+const WEAK_MATCH_TOKENS = new Set([
+  "which",
+  "where",
+  "there",
+  "their",
+  "about",
+  "during",
+  "united",
+  "states",
+  "after",
+  "before",
+  "being",
+  "other",
+]);
+
+function distinctiveTokens(value) {
+  return normalizeCopy(value)
+    .split(" ")
+    .filter((token) => token.length > 3 && !WEAK_MATCH_TOKENS.has(token));
+}
+
 export function factMatchesPage(page, title, fact) {
   const source = String(fact?.sourceTitle ?? "").trim();
   if (!source) return true;
-  const spoken = normalizeCopy(`${title} ${page?.title ?? ""} ${page?.currentClaim ?? ""}`);
+  const pageHay = normalizeCopy(`${title} ${page?.title ?? ""}`);
   const sourceNorm = normalizeCopy(source);
-  if (!spoken || !sourceNorm) return true;
-  if (spoken.includes(sourceNorm) || sourceNorm.includes(normalizeCopy(title))) return true;
-  const spokenTokens = spoken.split(" ").filter((token) => token.length > 3);
-  const sourceTokens = sourceNorm.split(" ").filter((token) => token.length > 3);
-  if (sourceTokens.some((token) => spoken.includes(token))) return true;
+  if (!pageHay || !sourceNorm) return true;
+  if (pageHay.includes(sourceNorm) || sourceNorm.includes(normalizeCopy(title)) || sourceNorm.includes(normalizeCopy(page?.title ?? ""))) {
+    return true;
+  }
+  const pageTokens = distinctiveTokens(pageHay);
+  const sourceTokens = distinctiveTokens(sourceNorm);
+  if (sourceTokens.some((token) => pageHay.includes(token))) return true;
+  if (pageTokens.some((token) => sourceNorm.includes(token))) return true;
   // A cited sentence can name the topic even when the article title is broader.
+  // Match the page title only. A claim sentence can contain "which" without being about Which?.
   const factNorm = normalizeCopy(fact?.text ?? "");
-  return spokenTokens.some((token) => factNorm.includes(token));
+  return pageTokens.some((token) => factNorm.includes(token));
 }
 
 function hookRepeatsTitle(title, hook) {
@@ -534,19 +602,23 @@ function gallerySheetHtml(images) {
     </div>`;
 }
 
-function galleryHtml(images) {
+function galleryHtml(images, galleryImages = images) {
   // Two square secondary tiles keep faces intact. Extra images stay in the gallery.
   const preview = images.slice(0, 3);
+  const sheetImages = [
+    ...preview,
+    ...galleryImages.filter((image) => !preview.some((shown) => shown.url === image.url)),
+  ];
   return `<div class="slide-gallery" data-gallery>
     <div class="slide-gallery__mosaic" data-count="${preview.length}">${preview
       .map(
         (image, index) =>
           `<button type="button" class="slide-gallery__tile${index === 0 ? " slide-media--hero" : ""}" data-gallery-index="${index}" aria-label="${escapeHtml(
-            image.alt || `Open image ${index + 1} of ${images.length}`,
+            image.alt || `Open image ${index + 1} of ${sheetImages.length}`,
           )}">${mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" })}</button>`,
       )
       .join("")}</div>
-    ${gallerySheetHtml(images)}
+    ${gallerySheetHtml(sheetImages)}
   </div>`;
 }
 
@@ -601,7 +673,11 @@ export function buildSlideModel(page, helpers = {}) {
   const hook =
     hookRepeatsTitle(title, rawHook) || hookRepeatsTitle(keyFact, rawHook) ? "" : rawHook;
   const layout = helpers.layout ?? chooseSlideLayout(page);
-  const images = orderSlideImages(collectSlideImages(page), layout);
+  const collected = collectSlideImages(page);
+  const safe = tileSafeImages(collected);
+  const wideLead = collected.find((image) => imageFitsTile(image, 16 / 7, 0.55));
+  const visible = safe.length ? safe : wideLead ? [wideLead] : [];
+  const images = orderSlideImages(visible, layout);
   return {
     page: { ...page, facts: page?.facts ?? [] },
     facts,
@@ -611,6 +687,7 @@ export function buildSlideModel(page, helpers = {}) {
     keyFact: keyFact && normalizeCopy(keyFact) !== normalizeCopy(title) ? keyFact : "",
     layout,
     images,
+    galleryImages: collected,
     datapoints: page?.presentation?.datapoints ?? [],
     continuation: Boolean(page?.continuationIndex),
     part: (page?.continuationIndex ?? 0) + 1,
@@ -622,6 +699,7 @@ export function renderSlideFrameHtml(page, helpers = {}) {
   const model = buildSlideModel(page, helpers);
   const layout = model.layout;
   const images = model.images;
+  const galleryImages = model.galleryImages?.length ? model.galleryImages : images;
   let media = "";
   if (layout === "data") {
     media = `<div class="slide-layout__media slide-layout__media--data">${
@@ -629,11 +707,11 @@ export function renderSlideFrameHtml(page, helpers = {}) {
     }${datapointHtml(model.datapoints)}</div>`;
   } else if (layout === "image-split") {
     media = images[0]
-      ? `<div class="slide-layout__media">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      ? `<div class="slide-layout__media">${withGalleryAccess(mediaFigure(images[0], { eager: true }), galleryImages)}</div>`
       : "";
   } else if (layout === "image-wide") {
     media = images[0]
-      ? `<div class="slide-layout__media slide-layout__media--wide">${withGalleryAccess(mediaFigure(images[0], { eager: true }), images)}</div>`
+      ? `<div class="slide-layout__media slide-layout__media--wide">${withGalleryAccess(mediaFigure(images[0], { eager: true }), galleryImages)}</div>`
       : "";
   } else if (layout === "image-pair") {
     media = `<div class="slide-layout__media slide-layout__media--pair">${withGalleryAccess(
@@ -641,12 +719,12 @@ export function renderSlideFrameHtml(page, helpers = {}) {
         .slice(0, 2)
         .map((image) => mediaFigure(image, { eager: true }))
         .join(""),
-      images,
+      galleryImages,
     )}</div>`;
   } else if (layout === "mosaic") {
-    media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
+    media = `<div class="slide-layout__media">${galleryHtml(images, galleryImages)}</div>`;
   } else if (layout === "gallery") {
-    media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
+    media = `<div class="slide-layout__media">${galleryHtml(images, galleryImages)}</div>`;
   }
 
   const loading =
@@ -672,15 +750,22 @@ function markBroken(img) {
   if (fallback) fallback.hidden = false;
 }
 
-export function bindSlideInteractions(root, { onBrokenImage } = {}) {
+export function bindSlideInteractions(root, { onBrokenImage, onImageMeasured } = {}) {
   if (!root) return;
   for (const img of root.querySelectorAll("img[data-slide-image]")) {
     if (img.dataset.bound === "1") continue;
     img.dataset.bound = "1";
+    const reportSize = () => {
+      if (img.naturalWidth && img.naturalHeight) {
+        onImageMeasured?.(img.getAttribute("data-slide-image"), img.naturalWidth, img.naturalHeight);
+      }
+    };
     img.addEventListener("error", () => {
       markBroken(img);
       onBrokenImage?.(img.getAttribute("data-slide-image"));
     });
+    if (img.complete) reportSize();
+    else img.addEventListener("load", reportSize);
   }
 
   for (const gallery of root.querySelectorAll("[data-gallery]")) {

@@ -426,12 +426,19 @@ export function createInsightWorkspace(refs, options = {}) {
       const headline = insightHeadline(topic, live);
       headlineCounts.set(headline, (headlineCounts.get(headline) ?? 0) + 1);
     }
+    const pageHeadlines = pages.map((topic) => insightHeadline(topic, live).toLowerCase());
     for (const event of feedEvents) {
       if (!eventMatchesFilter(event)) continue;
       const ownerId = event.refId && pageById.has(event.refId)
         ? event.refId
         : pages.find((topic) => (topic.claimIds ?? []).includes(event.refId))?.id;
       const page = ownerId ? pageById.get(ownerId) : null;
+      // A skipped claim that later became a topic should not list that topic twice.
+      if (!page && FEED_SKIP_TYPES.has(event.type)) {
+        const claim = String(event.claim ?? "").toLowerCase();
+        const covered = pageHeadlines.some((headline) => headline.length > 3 && claim.includes(headline));
+        if (covered) continue;
+      }
       // One topic can create and update several times. Show it once.
       if (page?.id) {
         if (seenTopics.has(page.id)) continue;
@@ -798,6 +805,21 @@ export function createInsightWorkspace(refs, options = {}) {
           const broken = new Set(current.presentation?.brokenImages ?? []);
           broken.add(url);
           current.presentation = { ...(current.presentation ?? {}), brokenImages: [...broken] };
+          pageById.set(topicId, current);
+          upsertSlide(current, { isNew: false });
+          if (pageIdFromSlideId(selectedId) === topicId) syncDeckClasses();
+        },
+        onImageMeasured(url, width, height) {
+          const current = pageById.get(topicId);
+          if (!current || !url || !width || !height) return;
+          const images = (current.presentation?.images ?? []).map((image) => {
+            const src = image.url ?? image.heroImageUrl ?? "";
+            if (src !== url || (image.width === width && image.height === height)) return image;
+            return { ...image, width, height };
+          });
+          const changed = images.some((image, index) => image !== (current.presentation?.images ?? [])[index]);
+          if (!changed) return;
+          current.presentation = { ...(current.presentation ?? {}), images };
           pageById.set(topicId, current);
           upsertSlide(current, { isNew: false });
           if (pageIdFromSlideId(selectedId) === topicId) syncDeckClasses();
