@@ -425,7 +425,7 @@
     }
     .know-copy h2 {
       margin: 0;
-      max-width: 16ch;
+      max-width: 18ch;
       font-size: clamp(2.1rem, 5vw, 3.5rem);
       font-weight: 500;
       letter-spacing: -0.045em;
@@ -433,144 +433,67 @@
     }
     .know-copy p {
       margin: 1rem 0 0;
-      max-width: 32rem;
+      max-width: 28rem;
       color: var(--muted);
       font-size: 1.02rem;
       line-height: 1.55;
     }
     .know-visual {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-      gap: 0.85rem 0.95rem;
-      align-items: start;
-      width: min(100%, 34.5rem);
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 0.75rem;
+      align-items: stretch;
+      width: min(100%, 28rem);
       margin-left: auto;
     }
-    .know-inputs,
-    .know-out {
-      display: grid;
-      gap: 0.7rem;
-    }
-    .know-site,
-    .know-pdf,
-    .know-base,
+    .know-source,
     .know-cite {
-      position: relative;
       margin: 0;
-      background: #fff;
-      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.42);
-    }
-    .know-site {
-      width: 100%;
-      padding: 0.7rem 0.75rem 0.8rem;
-      transform: rotate(-2.2deg);
-    }
-    .know-site__bar {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      margin-bottom: 0.55rem;
-      color: #6f6a63;
-      font-size: 0.68rem;
-    }
-    .know-site__dot {
-      width: 0.42rem;
-      height: 0.42rem;
-      border-radius: 999px;
-      background: #d8d2c6;
-    }
-    .know-site__nav {
-      display: flex;
-      gap: 0.55rem;
-      margin: 0 0 0.5rem;
-      color: #6f6a63;
-      font-size: 0.62rem;
-      font-weight: 650;
-    }
-    .know-site__hero {
-      height: 3.6rem;
-      background:
-        linear-gradient(180deg, rgba(27, 79, 134, 0.08), transparent 70%),
-        linear-gradient(135deg, #d7e4f2, #f3efe4 62%, #c9d7c4);
-    }
-    .know-site__name {
-      margin: 0.55rem 0 0;
-      font-size: 0.92rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .know-site__line {
-      margin: 0.2rem 0 0;
-      color: #6f6a63;
-      font-size: 0.72rem;
-    }
-    .know-pdf {
-      width: min(100%, 12.4rem);
-      margin-left: 1.15rem;
-      padding: 0.7rem 0.7rem 0.8rem;
-      transform: rotate(2.4deg);
-      z-index: 2;
-    }
-    .know-pdf__mark {
-      display: inline-block;
-      margin-bottom: 0.45rem;
-      padding: 0.12rem 0.35rem;
-      background: #1b4f86;
-      color: #fff;
-      font-size: 0.62rem;
-      font-weight: 750;
-      letter-spacing: 0.04em;
-    }
-    .know-pdf p { margin: 0; font-size: 0.78rem; font-weight: 650; line-height: 1.3; }
-    .know-base {
-      width: 100%;
       padding: 0.85rem 0.9rem 0.95rem;
-      z-index: 1;
+      background: #fff;
+      border: 1px solid rgba(27, 79, 134, 0.1);
+      box-shadow: 0 8px 18px -16px rgba(17, 16, 14, 0.28);
     }
-    .know-base__kicker,
+    .know-source__kicker,
     .know-cite__kicker {
       margin: 0;
-      color: #6f6a63;
+      color: #1b4f86;
       font-size: 0.68rem;
       font-weight: 750;
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
-    .know-base__title,
-    .know-cite__title {
-      margin: 0.28rem 0 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .know-base ul {
-      margin: 0.65rem 0 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 0.32rem;
-    }
-    .know-base li {
-      padding: 0.38rem 0.48rem;
-      background: #f3f0e8;
-      font-size: 0.76rem;
+    .know-source__row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      margin: 0.55rem 0 0;
+      color: #3f3b36;
+      font-size: 0.82rem;
       font-weight: 600;
+      line-height: 1.3;
+    }
+    .know-source__row span {
+      color: #1b4f86;
+      font-size: 0.68rem;
+      font-weight: 750;
+      letter-spacing: 0.03em;
     }
     .know-cite {
-      width: 100%;
-      padding: 0.9rem 0.95rem 1rem;
-      background: #1b4f86;
-      color: #fff;
-      z-index: 2;
-      transform: rotate(-1.2deg);
+      background: #f4f8fc;
     }
-    .know-cite__kicker { color: #d5e4f3; }
-    .know-cite p { margin: 0.4rem 0 0; font-size: 0.9rem; line-height: 1.35; font-weight: 600; }
-    .know-cite__source {
-      margin-top: 0.55rem;
-      color: #d5e4f3;
-      font-size: 0.72rem;
+    .know-cite__title {
+      margin: 0.35rem 0 0;
+      font-size: 1.02rem;
       font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+    }
+    .know-cite__source {
+      margin: 0.45rem 0 0;
+      color: #1b4f86;
+      font-size: 0.74rem;
+      font-weight: 650;
     }
 
     .team-section { padding-top: 2rem; }
@@ -811,15 +734,7 @@
         grid-template-columns: 1fr;
         width: 100%;
         margin-left: 0;
-        gap: 0.75rem;
-      }
-      .know-site,
-      .know-pdf,
-      .know-base,
-      .know-cite {
-        width: 100%;
-        margin-left: 0;
-        transform: none;
+        gap: 0.65rem;
       }
       .how-visual__photo { margin-left: 0; }
       .team-head {
@@ -1148,40 +1063,20 @@
       </div>
       <div class="know-grid">
         <div class="know-copy">
-          <h2 id="knowledge-heading">Give CNTXT more context by adding your own knowledge base or your company's.</h2>
-          <p>Enter a website address and CNTXT imports its pages, then shows how many were included. You can also upload PDFs.</p>
-          <p>During a conversation, when something related comes up, CNTXT brings up the relevant information and cites the source.</p>
+          <h2 id="knowledge-heading">Leverage your company's info as a knowledge base.</h2>
+          <p>Add your website or PDFs, and CNTXT cites them during conversations.</p>
         </div>
         <div class="know-visual" aria-hidden="true">
-          <div class="know-inputs">
-            <article class="know-site">
-              <div class="know-site__bar"><span class="know-site__dot"></span><span class="know-site__dot"></span><span class="know-site__dot"></span> northline.example</div>
-              <div class="know-site__nav"><span>Warranty</span><span>Install</span><span>About</span></div>
-              <div class="know-site__hero"></div>
-              <p class="know-site__name">Northline Solar</p>
-              <p class="know-site__line">18 pages included</p>
-            </article>
-            <article class="know-pdf">
-              <span class="know-pdf__mark">PDF</span>
-              <p>Rooftop warranty guide</p>
-            </article>
-          </div>
-          <div class="know-out">
-            <article class="know-base">
-              <p class="know-base__kicker">Knowledge base</p>
-              <p class="know-base__title">Northline Solar</p>
-              <ul>
-                <li>Website import, 18 pages</li>
-                <li>Rooftop warranty guide.pdf</li>
-              </ul>
-            </article>
-            <article class="know-cite">
-              <p class="know-cite__kicker">Cited from your knowledge base</p>
-              <p class="know-cite__title">25-year panel warranty</p>
-              <p>Northline covers materials and workmanship for 25 years on installed arrays.</p>
-              <p class="know-cite__source">northline.example/warranty</p>
-            </article>
-          </div>
+          <article class="know-source">
+            <p class="know-source__kicker">Your sources</p>
+            <p class="know-source__row"><span>Web</span> northline.example</p>
+            <p class="know-source__row"><span>PDF</span> Warranty guide</p>
+          </article>
+          <article class="know-cite">
+            <p class="know-cite__kicker">Cited</p>
+            <p class="know-cite__title">25-year panel warranty</p>
+            <p class="know-cite__source">northline.example</p>
+          </article>
         </div>
       </div>
     </section>
