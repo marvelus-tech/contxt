@@ -155,6 +155,100 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
     "$4 trillion",
   );
   assert.equal(
+    extractDatapointsForPage({
+      title: "Cold War",
+      currentClaim: "We're living in a new world after the Cold War, and what works in this new world is a commitment to invest in American jobs.",
+      facts: [{ text: "The U.S. unemployment rate peaked near 7.8 percent in June 1992." }],
+    }).length,
+    0,
+  );
+  const repeated = renderSlideFrameHtml(
+    {
+      title: "I was not put on the ballot by either of the two parties",
+      currentClaim: "I was not put on the ballot by either of the two parties.",
+      facts: [{ text: "Ross Perot ran as an independent in 1992." }],
+    },
+    {
+      title: "I was not put on the ballot by either of the two parties",
+      hook: "I was not put on the ballot by either of the two parties.",
+    },
+  );
+  assert.doesNotMatch(repeated, /spoken-hook/);
+  const continuedQuote = renderSlideFrameHtml(
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+      facts: [{ text: "George H. W. Bush was president from 1989 to 1993." }],
+    },
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      hook: "Since Mr. Bush and Mr. Reagan have been in.",
+    },
+  );
+  assert.doesNotMatch(continuedQuote, /spoken-hook/);
+  const coldWar = renderSlideFrameHtml(
+    {
+      title: "Cold War",
+      currentClaim:
+        "We're living in a new world after the Cold War, and what works in this new world is a commitment to invest in American jobs.",
+      facts: [
+        {
+          text: "The U.S. unemployment rate peaked near 7.8 percent in June 1992.",
+          sourceUrl: "https://fred.stlouisfed.org/series/UNRATE",
+        },
+        {
+          text: "BLS publishes national and state employment and wage statistics.",
+          sourceUrl: "https://www.bls.gov/data/",
+        },
+      ],
+    },
+    { title: "Cold War", keyFact: "The U.S. unemployment rate peaked near 7.8 percent in June 1992." },
+  );
+  assert.doesNotMatch(coldWar, /7\.8/);
+  assert.doesNotMatch(coldWar, /fred\.stlouisfed\.org/);
+  assert.match(coldWar, /BLS publishes/);
+  assert.match(coldWar, /bls\.gov/);
+  const dated = renderSlideFrameHtml(
+    {
+      title: "5.5 million people came together",
+      currentClaim: "5.5 million people came together on their own and put me on the ballot.",
+      facts: [
+        {
+          text: "Perot ran in 1992 as an independent after a nationwide petition drive.",
+          sourceUrl: "https://www.debates.org/voter-education/debate-transcripts/october-11-1992-first-half-debate-transcript/",
+        },
+      ],
+    },
+    { title: "5.5 million people came together" },
+  );
+  assert.match(dated, /Perot ran in 1992/);
+  assert.match(dated, /debates\.org/);
+  const bush = renderSlideFrameHtml(
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+      facts: [
+        {
+          text: "This claim was spoken in the opening of the 11 Oct 1992 presidential debate in St. Louis.",
+          sourceUrl: "https://www.debates.org/",
+        },
+      ],
+    },
+    {
+      title: "Since Mr. Bush and Mr. Reagan",
+      hook: "Since Mr. Bush and Mr. Reagan have been in.",
+    },
+  );
+  assert.match(bush, /have been in/);
+  assert.doesNotMatch(bush, /spoken-hook/);
+  assert.equal(
+    slideTitleForPage({
+      title: "Since Mr. Bush and Mr. Reagan have",
+      currentClaim: "Since Mr. Bush and Mr. Reagan have been in.",
+    }),
+    "Since Mr. Bush and Mr. Reagan",
+  );
+  assert.equal(
     slideTitleForPage({
       title: "Ross",
       currentClaim: "Ross gave a good answer, but I've got to respond directly to Mr.",

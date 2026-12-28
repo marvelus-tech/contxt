@@ -109,7 +109,7 @@ function titleLooksUnfinished(title) {
   const words = String(title ?? "").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
-  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
 }
 
 function contentTitleWindow(text) {
@@ -146,7 +146,9 @@ function shortCompleteTitle(text) {
   if (clean.length <= 108) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
-    return clean;
+    const windowed = contentTitleWindow(clean);
+    if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+    return trimmed || clean;
   }
   const clauses = clean
     .split(/\s*[,:;]\s*/)
@@ -361,6 +363,44 @@ function spokenHtml(hook) {
   return `<p class="spoken-hook">"${escapeHtml(hook)}"</p>`;
 }
 
+function hookRepeatsTitle(title, hook) {
+  const norm = (value) =>
+    String(value ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const heading = norm(title);
+  const spoken = norm(hook);
+  if (!heading || !spoken) return false;
+  if (heading === spoken) return true;
+  // A quote that only adds a few trailing words is the same line as the title.
+  if (spoken.startsWith(heading) && spoken.length <= heading.length + 24) return true;
+  if (heading.startsWith(spoken) && heading.length <= spoken.length + 24) return true;
+  return false;
+}
+
+function factFitsSlide(page, title, text) {
+  const hay = [title, page?.currentClaim, ...(page?.claims ?? []).map((claim) => claim?.text)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  if (!hay.trim()) return true;
+  const numbers = String(text ?? "").match(/\$?\d+(?:\.\d+)?%?/g) ?? [];
+  // Ignore incidental counts like "Fact 1". A real figure that never appears in the claim is the wrong lead.
+  const figures = numbers.filter((token) => {
+    const bare = token.replace(/[%$]/g, "");
+    if (/[%$]|\.\d/.test(token)) return true;
+    // A year is context, not a statistic that has to be repeated in the claim.
+    if (/^(?:19|20)\d{2}$/.test(bare)) return false;
+    return /\d{2,}/.test(bare);
+  });
+  if (!figures.length) return true;
+  if (figures.some((token) => hay.includes(token.replace(/[%$]/g, "")) || hay.includes(token.toLowerCase()))) return true;
+  const words = String(text ?? "").toLowerCase().match(/[a-z]{5,}/g) ?? [];
+  const skip = new Set(["about", "during", "united", "states", "percent", "their", "there", "which", "where"]);
+  return words.some((word) => !skip.has(word) && hay.includes(word));
+}
+
 function datapointHtml(datapoints) {
   if (!datapoints?.length) return "";
   const cards = datapoints
@@ -414,7 +454,8 @@ function gallerySheetHtml(images) {
 }
 
 function galleryHtml(images) {
-  const preview = images.slice(0, 4);
+  // Two square secondary tiles keep faces intact. Extra images stay in the gallery.
+  const preview = images.slice(0, 3);
   return `<div class="slide-gallery" data-gallery>
     <div class="slide-gallery__mosaic" data-count="${preview.length}">${preview
       .map(
@@ -444,16 +485,24 @@ function bodyCopyHtml(model) {
     ${keyFactHtml(model.keyFact)}
     ${supportListHtml(model.facts, model.keyFact ? 1 : 0)}
     ${spokenHtml(model.hook)}
-    ${sourceLinksHtml(model.page)}`;
+    ${sourceLinksHtml({ ...model.page, facts: model.facts })}`;
 }
 
 export function buildSlideModel(page, helpers = {}) {
-  const facts = (page?.facts ?? []).filter((fact) => !isBoilerplateFact(fact?.text));
   const title = helpers.title ?? slideTitleForPage(page);
+  const facts = (page?.facts ?? []).filter(
+    (fact) => !isBoilerplateFact(fact?.text) && factFitsSlide(page, title, fact?.text),
+  );
   const eyebrow = helpers.eyebrow ?? "";
-  const hook = helpers.hook ?? "";
+  const rawHook = helpers.hook ?? "";
   const rawKey = helpers.keyFact ?? factText(facts[0]);
-  const keyFact = isBoilerplateFact(rawKey) ? factText(facts[0]) : rawKey;
+  const fittedKey = factFitsSlide(page, title, rawKey) ? rawKey : factText(facts[0]);
+  let keyFact = isBoilerplateFact(fittedKey) ? factText(facts[0]) : fittedKey;
+  const claim = String(page?.currentClaim ?? "").trim();
+  // When every cited fact is boilerplate, keep the spoken claim so the card is not title-only.
+  if ((!keyFact || keyFact === title) && claim && claim !== title) keyFact = claim;
+  const hook =
+    hookRepeatsTitle(title, rawHook) || hookRepeatsTitle(keyFact, rawHook) ? "" : rawHook;
   const layout = helpers.layout ?? chooseSlideLayout(page);
   return {
     page: { ...page, facts: page?.facts ?? [] },

@@ -113,7 +113,7 @@ body.transcript-open .transcript-launch {
   min-height: 0;
   overflow: auto;
   margin: 1.1rem 0;
-  padding-right: 0.2rem;
+  padding: 0.35rem 0.2rem 0.15rem 0;
 }
 
 .transcript-sheet__empty {
@@ -239,10 +239,18 @@ body.transcript-open .transcript-launch {
   }
 }
 
-body.saved-layout .transcript-launch,
-body:not(.record-live) .transcript-launch {
-  top: auto;
-  bottom: 1.25rem;
+@media (max-width: 820px) {
+  body.saved-layout .transcript-launch,
+  body:not(.record-live) .transcript-launch {
+    top: auto;
+    bottom: 1.25rem;
+  }
+
+  body.saved-layout .transcript-sheet,
+  body:not(.record-live) .transcript-sheet {
+    bottom: 0.75rem;
+    height: min(72vh, 34rem);
+  }
 }
 
 body.present-shell .transcript-launch {
@@ -254,6 +262,16 @@ body.present-shell .transcript-launch {
     left: auto;
     right: max(0.85rem, env(safe-area-inset-right, 0px));
     bottom: calc(5.7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.present-shell .present-page {
+    padding-right: 3.6rem;
+    padding-bottom: 5.5rem;
+  }
+
+  body.record-live .topic-slide,
+  .record-layout .topic-slide {
+    padding-bottom: 3.4rem;
   }
 
   body.present-shell .spoken-hook {

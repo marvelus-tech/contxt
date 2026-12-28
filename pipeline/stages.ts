@@ -134,8 +134,14 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim()),
       ).flatMap((sentence) => splitMergedUtterance(sentence));
-      const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
-      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
+      // "Mr." looks like a sentence end, but the next segment usually finishes the name.
+      const complete = sentences.filter(
+        (sentence) => /[.!?]["')\]]?$/.test(sentence) && !TRAILING_ABBREVIATION.test(sentence),
+      );
+      this.carry =
+        sentences
+          .filter((sentence) => !/[.!?]["')\]]?$/.test(sentence) || TRAILING_ABBREVIATION.test(sentence))
+          .at(-1) ?? "";
       this.carrySegment = this.carry ? segment : undefined;
 
       for (const sentence of complete) {
@@ -424,7 +430,7 @@ function titleLooksUnfinished(title: string): boolean {
   const words = title.split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const last = words[words.length - 1]!.replace(/[^A-Za-z]/g, "");
-  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
 }
 
 function contentTitleWindow(text: string): string {
@@ -457,7 +463,9 @@ function shortCompleteTitle(text: string): string {
   if (clean.length <= TOPIC_TITLE_MAX) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
-    return clean;
+    const windowed = contentTitleWindow(clean);
+    if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+    return trimmed || clean;
   }
   const clauses = clean
     .split(/\s*[,:;]\s*/)
@@ -524,13 +532,12 @@ function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
-/** Presentation deck uses the full spoken claim when the stored title was shortened. */
+/** Deck headings stay on the stored topic title, not a later claim on the same page. */
 function deckHeadline(page: Page): string {
   const claim = (page.currentClaim ?? "").trim();
   const title = (page.title ?? "").trim();
-  if (!claim) return title;
-  if (!title || title.endsWith("…") || claim.length > title.length + 4) return claim;
-  return title;
+  if (title && !title.endsWith("…")) return title;
+  return claim || title;
 }
 
 /** Skip repeating the same claim under a truncated deck headline. */

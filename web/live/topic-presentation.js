@@ -156,6 +156,28 @@ function scoreProminence(text, match, claimType) {
   return score;
 }
 
+function figureFitsPage(page, match, factText) {
+  const claims = [
+    page?.currentClaim,
+    page?.title,
+    ...(page?.claims ?? []).map((claim) => claim?.text),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // Pages built only from facts, such as unit fixtures, keep the extracted figure.
+  if (!claims.trim()) return true;
+  const hay = claims.toLowerCase();
+  const digits = String(match.value ?? "").replace(/[^\d.]/g, "");
+  if (digits && hay.includes(digits)) return true;
+  const raw = String(match.raw ?? "").toLowerCase();
+  if (raw && hay.includes(raw)) return true;
+  const words = String(factText ?? "")
+    .toLowerCase()
+    .match(/[a-z]{5,}/g) ?? [];
+  const skip = new Set(["about", "during", "united", "states", "percent", "their", "there", "which", "where"]);
+  return words.some((word) => !skip.has(word) && hay.includes(word));
+}
+
 function numberInTitle(value, titles) {
   const raw = String(value ?? "").trim();
   // Scale phrases such as "$4 trillion" stay visible even when the slide title repeats them.
@@ -185,6 +207,7 @@ export function extractDatapointsForPage(page) {
     const wikiTitle = wikipediaTitleFromUrl(fact.sourceUrl);
     if (wikiTitle) skipTitles.push(wikiTitle);
     if (numberInTitle(match.value, skipTitles)) return;
+    if (!figureFitsPage(page, match, text)) return;
     candidates.push({
       value: match.value,
       unit: match.unit,

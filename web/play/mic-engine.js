@@ -2113,8 +2113,10 @@ var HeuristicClaimExtractor = class {
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim())
       ).flatMap((sentence) => splitMergedUtterance(sentence));
-      const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
-      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
+      const complete = sentences.filter(
+        (sentence) => /[.!?]["')\]]?$/.test(sentence) && !TRAILING_ABBREVIATION2.test(sentence)
+      );
+      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence) || TRAILING_ABBREVIATION2.test(sentence)).at(-1) ?? "";
       this.carrySegment = this.carry ? segment : void 0;
       for (const sentence of complete) {
         const claim = this.toClaim(sentence.trim(), {
@@ -2343,7 +2345,7 @@ function titleLooksUnfinished(title) {
   const words = title.split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const last = words[words.length - 1].replace(/[^A-Za-z]/g, "");
-  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might)$/i.test(last);
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
 }
 function contentTitleWindow(text) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -2370,7 +2372,9 @@ function shortCompleteTitle(text) {
   if (clean.length <= TOPIC_TITLE_MAX) {
     const trimmed = dropDanglingTitle(clean);
     if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
-    return clean;
+    const windowed2 = contentTitleWindow(clean);
+    if (windowed2) return windowed2.charAt(0).toUpperCase() + windowed2.slice(1);
+    return trimmed || clean;
   }
   const clauses = clean.split(/\s*[,:;]\s*/).map((clause) => dropDanglingTitle(clause)).filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause)).filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|when)\b/i.test(clause)).filter((clause) => !/^[a-z]/.test(clause));
   if (clauses[0] && clauses[1]) {
@@ -2418,9 +2422,8 @@ function formatClock(ms) {
 function deckHeadline(page) {
   const claim = (page.currentClaim ?? "").trim();
   const title = (page.title ?? "").trim();
-  if (!claim) return title;
-  if (!title || title.endsWith("\u2026") || claim.length > title.length + 4) return claim;
-  return title;
+  if (title && !title.endsWith("\u2026")) return title;
+  return claim || title;
 }
 function deckClaimRedundant(title, claim) {
   const headline = title.trim();
