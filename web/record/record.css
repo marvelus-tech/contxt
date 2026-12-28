@@ -111,8 +111,7 @@ body.record-live .record-body {
   }
 
   body.record-live .spoken-hook {
-    padding-top: 0.45rem;
-    padding-bottom: 0.45rem;
+    padding: 0;
   }
 
   body.record-live .insight-stage {
@@ -320,8 +319,7 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
   }
 
   body.record-live .spoken-hook {
-    padding-top: 0.35rem;
-    padding-bottom: 0.35rem;
+    padding: 0;
   }
 }
 
@@ -528,8 +526,8 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
 
 .record-shell .topic-slide__source,
 .record-shell .fact-card__source {
-  color: var(--record-source);
-  border-bottom-color: color-mix(in srgb, var(--record-source) 45%, transparent);
+  color: var(--muted);
+  border-bottom-color: transparent;
 }
 
 .record-shell .topic-slide__frame {
@@ -572,7 +570,7 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
   .record-shell {
     --record-dock-h: 8.6rem;
   }
-  .record-dock.is-capturing .record-dock__bar {
+  .record-dock.is-transport .record-dock__bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -588,18 +586,18 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
     padding-top: 0.55rem;
     padding-bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
   }
-  .record-dock.is-capturing .record-timer {
+  .record-dock.is-transport .record-timer {
     grid-area: timer;
     min-width: 0;
   }
-  .record-dock.is-capturing .record-spectrum {
+  .record-dock.is-transport .record-spectrum {
     grid-area: spectrum;
     width: 100%;
     min-width: 0;
     max-width: none;
     height: 1.35rem;
   }
-  .record-dock.is-capturing .record-dock__transport-cluster--live {
+  .record-dock.is-transport .record-dock__transport-cluster--live {
     grid-area: controls;
     margin-left: 0;
     justify-content: flex-end;
@@ -791,8 +789,8 @@ body.saved-layout .record-layout .workspace {
 
 .deck-nav__btn:not(:disabled):hover,
 .deck-nav__btn:not(:disabled):focus-visible {
-  background: color-mix(in srgb, var(--record-primary) 8%, var(--record-card));
-  outline: 2px solid color-mix(in srgb, var(--record-primary) 40%, transparent);
+  background: var(--hot);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -1353,9 +1351,13 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
 .record-timer__phase {
   font-family: var(--sans);
   font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  pointer-events: none;
 }
 
 .record-dock.is-live .record-timer,
@@ -1376,11 +1378,11 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
   display: none;
 }
 
-.record-dock.is-capturing .record-dock__transport-cluster--idle {
+.record-dock.is-transport .record-dock__transport-cluster--idle {
   display: none;
 }
 
-.record-dock.is-capturing .record-dock__transport-cluster--live {
+.record-dock.is-transport .record-dock__transport-cluster--live {
   display: flex;
 }
 
@@ -1461,10 +1463,7 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
 .record-transport-btn--pause.is-arming {
   cursor: wait;
   pointer-events: none;
-  background: color-mix(in srgb, var(--record) 38%, var(--paper));
-  color: color-mix(in srgb, var(--ink) 82%, var(--record));
-  border-color: color-mix(in srgb, var(--record) 28%, var(--line));
-  box-shadow: none;
+  opacity: 0.72;
 }
 
 .record-transport-btn--pause.is-arming .record-transport-btn__glyph--pause {

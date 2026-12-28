@@ -1,50 +1,38 @@
 /* Optional transcript sheet. Light card, large type, recording stays reachable. */
 
-.transcript-launch {
-  position: fixed;
-  left: max(0.75rem, env(safe-area-inset-left, 0px));
-  top: 42%;
-  z-index: 18;
+.transcript-launch,
+.browse-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 2.75rem;
-  padding: 0.35rem 0.7rem 0.35rem 0.55rem;
+  padding: 0.35rem 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--depth-2);
+  box-shadow: none;
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.transcript-launch__meter {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  width: 0.9rem;
-  height: 0.85rem;
+.transcript-launch__icon {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.transcript-launch__meter span {
-  display: block;
-  width: 2px;
-  height: 35%;
-  border-radius: 99px;
-  background: var(--ink);
+.transcript-launch.is-listening,
+.transcript-launch.is-hearing {
+  border-color: var(--line-strong);
 }
-
-.transcript-launch.is-listening .transcript-launch__meter span,
-.transcript-launch.is-hearing .transcript-launch__meter span {
-  background: var(--record);
-}
-
-.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(1) { height: 55%; }
-.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(2) { height: 90%; }
-.transcript-launch.is-hearing .transcript-launch__meter span:nth-child(3) { height: 40%; }
 
 .transcript-launch:focus-visible {
   outline: 2px solid var(--accent);

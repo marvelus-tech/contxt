@@ -78,6 +78,7 @@ const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
 const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
+const micUnavailable = btnMic?.disabled === true;
 const btnRecordStop = document.getElementById("btn-record-stop");
 const btnRecordPause = document.getElementById("btn-record-pause");
 const recordTimerEl = document.getElementById("record-timer");
@@ -183,6 +184,7 @@ let timerAnchorMs = 0;
 let timerRaf = 0;
 let lastMicPhase = "idle";
 let resumeArmPending = false;
+let stopPending = false;
 
 function formatElapsed(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -225,6 +227,15 @@ function resetTimer() {
   paintTimer();
 }
 
+function setStopTransport(stopping) {
+  if (!btnRecordStop) return;
+  const labelEl = btnRecordStop.querySelector(".record-transport-btn__text");
+  btnRecordStop.disabled = stopping;
+  btnRecordStop.toggleAttribute("aria-busy", stopping);
+  btnRecordStop.setAttribute("aria-label", stopping ? "Stopping recording" : "Stop recording");
+  if (labelEl) labelEl.textContent = stopping ? "Stopping…" : "Stop";
+}
+
 function updatePauseTransport(phase) {
   if (!btnRecordPause) return;
   const labelEl = btnRecordPause.querySelector(".record-transport-btn__text");
@@ -239,17 +250,16 @@ function updatePauseTransport(phase) {
     if (glyph) glyph.hidden = false;
     return;
   }
-  if (phase === "live") {
+  // Reconnecting is a connection status, not a pause action. Keep Pause usable.
+  if (phase === "live" || phase === "reconnecting") {
     btnRecordPause.setAttribute("aria-label", "Pause recording");
     if (labelEl) labelEl.textContent = "Pause";
     if (glyph) glyph.hidden = false;
     return;
   }
-  if (prepPhases.has(phase) && capturingPhases.has(phase)) {
-    let copy = resumeArmPending ? "Resuming…" : "Starting…";
-    if (phase === "reconnecting") copy = resumeArmPending ? "Resuming…" : "Reconnecting…";
-    btnRecordPause.setAttribute("aria-label", copy);
-    if (labelEl) labelEl.textContent = copy;
+  if (resumeArmPending && prepPhases.has(phase)) {
+    btnRecordPause.setAttribute("aria-label", "Resuming recording");
+    if (labelEl) labelEl.textContent = "Resuming…";
     btnRecordPause.classList.add("is-arming");
     btnRecordPause.disabled = true;
     btnRecordPause.setAttribute("aria-busy", "true");
@@ -316,14 +326,18 @@ function setIdleTransportLabel(phase) {
   if (failedPhases.has(phase)) {
     label = "Start again";
   }
+  const starting = phase === "requesting-permission" || phase === "connecting";
+  btnMic.disabled = micUnavailable || starting;
+  btnMic.toggleAttribute("aria-busy", starting);
   btnMic.setAttribute("aria-label", phase === "idle" || !phase ? "Start recording" : label);
   micLabel.textContent = label;
 }
 
-function setTimerPhaseText() {
+function setTimerPhaseText(phase) {
   if (!recordTimerPhase) return;
-  recordTimerPhase.hidden = true;
-  recordTimerPhase.textContent = "";
+  const copy = phase === "reconnecting" ? "Reconnecting…" : "";
+  recordTimerPhase.hidden = !copy;
+  recordTimerPhase.textContent = copy;
 }
 
 function applyBandLit(band, litCount) {
@@ -473,29 +487,37 @@ function updateMicChrome(phase) {
   const live = phase === "live";
   const paused = phase === "paused";
   const capturing = capturingPhases.has(phase);
+  const showTransport =
+    phase === "live" ||
+    phase === "paused" ||
+    phase === "reconnecting" ||
+    phase === "stopping" ||
+    (resumeArmPending && prepPhases.has(phase));
   setIdleTransportLabel(phase);
-  setTimerPhaseText();
+  setTimerPhaseText(phase);
   recordDock?.classList.toggle("is-live", live);
   recordDock?.classList.toggle("is-paused", paused);
   if (liveChip) {
-    const showChip = live || paused;
+    const showChip = live || paused || phase === "reconnecting";
     liveChip.hidden = !showChip;
     liveChip.textContent = paused ? "Paused" : "Live";
   }
-  recordDock?.classList.toggle("is-capturing", capturing);
+  recordDock?.classList.toggle("is-capturing", capturing || phase === "stopping");
+  recordDock?.classList.toggle("is-transport", showTransport);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
-  recordLayout?.classList.toggle("is-capturing", capturing);
+  recordLayout?.classList.toggle("is-capturing", capturing || phase === "stopping");
   const postSession = phase === "stopped";
   recordDock?.classList.toggle("is-post-session", postSession);
   recordLayout?.classList.toggle("is-post-session", postSession);
   workspace.updateLiveContext({
-    recordPhase: postSession ? "stopped" : paused ? "paused" : capturing ? "live" : "idle",
+    recordPhase: phase || "idle",
     isLive: live,
   });
   if (paused) transcriptUi?.setListening("paused");
   else if (live) transcriptUi?.setListening("listening");
   else transcriptUi?.setListening("idle");
   updatePauseTransport(phase);
+  setStopTransport(phase === "stopping" || stopPending);
   if (phase === "live") {
     statusEl.dataset.live = "true";
   } else {
@@ -660,6 +682,9 @@ const micControl = bindMicrophone({
   onPhase(notice) {
     const phase = notice.phase;
     const priorPhase = lastMicPhase;
+    if (phase === "stopped" || phase === "idle" || failedPhases.has(phase)) {
+      stopPending = false;
+    }
     if (priorPhase === "paused" && prepPhases.has(phase)) {
       resumeArmPending = true;
     }
@@ -802,6 +827,13 @@ const micControl = bindMicrophone({
 paintTimer();
 setIdleTransportLabel("idle");
 
+btnRecordStop?.addEventListener("click", () => {
+  if (stopPending) return;
+  stopPending = true;
+  setStopTransport(true);
+  workspace.updateLiveContext({ recordPhase: "stopping", isLive: false });
+});
+
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
   resetTimer();
@@ -822,6 +854,11 @@ btnSaveAccount?.addEventListener("click", async () => {
   const title = params.get("name")?.trim() || "live-session";
   statusEl.textContent = "Saving to your account…";
   statusEl.classList.remove("is-bad");
+  const saveLabel = btnSaveAccount.textContent;
+  btnSaveAccount.disabled = true;
+  btnSaveAccount.setAttribute("aria-busy", "true");
+  btnSaveAccount.textContent = "Saving…";
+  workspace.updateLiveContext({ recordPhase: "saving", isLive: false });
   try {
     const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
@@ -834,6 +871,11 @@ btnSaveAccount?.addEventListener("click", async () => {
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
     statusEl.classList.add("is-bad");
+  } finally {
+    btnSaveAccount.disabled = false;
+    btnSaveAccount.removeAttribute("aria-busy");
+    btnSaveAccount.textContent = saveLabel || "Save to my account";
+    workspace.updateLiveContext({ recordPhase: "stopped", isLive: false });
   }
 });
 

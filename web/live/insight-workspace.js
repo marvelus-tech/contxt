@@ -570,9 +570,9 @@ export function createInsightWorkspace(refs, options = {}) {
     const sourceLink = citationText
       ? citationHref
         ? `<a class="fact-card__source source-chip" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-            citationText,
+            `Source: ${citationText}`,
           )}</a>`
-        : `<span class="fact-card__source source-chip">${escapeHtml(citationText)}</span>`
+        : `<span class="fact-card__source source-chip">${escapeHtml(`Source: ${citationText}`)}</span>`
       : "";
     return `<li class="fact-card"${animateAttrs}>
         <div class="fact-card__head">
@@ -717,6 +717,18 @@ export function createInsightWorkspace(refs, options = {}) {
         sessionMeta.textContent = "Session complete. Save your slides or record again.";
       } else if (recordPhase === "paused") {
         sessionMeta.textContent = "Recording paused. Tap Resume to continue.";
+      } else if (recordPhase === "requesting-permission") {
+        sessionMeta.textContent = "Allow the microphone to start recording";
+      } else if (recordPhase === "connecting") {
+        sessionMeta.textContent = "Connecting…";
+      } else if (recordPhase === "reconnecting") {
+        sessionMeta.textContent = "Reconnecting…";
+      } else if (recordPhase === "stopping") {
+        sessionMeta.textContent = "Stopping…";
+      } else if (recordPhase === "saving") {
+        sessionMeta.textContent = "Saving to your account…";
+      } else if (["denied", "no-device", "insecure", "token-missing", "token-error", "error"].includes(recordPhase)) {
+        sessionMeta.textContent = "Recording stopped. Tap Record to try again.";
       } else if (!sessionIsLive) {
         sessionMeta.textContent = "Tap Record when you are ready to speak";
       } else {
@@ -737,7 +749,7 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
             break;
           case "insight":
-            sessionMeta.textContent = "";
+            sessionMeta.textContent = "Recording";
             break;
           default:
             sessionMeta.textContent = "Slides appear as you speak";

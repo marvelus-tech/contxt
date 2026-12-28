@@ -379,7 +379,7 @@ test("slide copy drops a repeated title and duplicate source chips", () => {
     ],
   });
   assert.match(html, /Earth(?:'|&#39;)s highest mountain above sea level/);
-  assert.equal((html.match(/>Wikipedia</g) ?? []).length, 1);
+  assert.equal((html.match(/>Source: Wikipedia</g) ?? []).length, 1);
   const reef = renderSlideFrameHtml({
     id: "reef",
     title: "Great Barrier Reef",

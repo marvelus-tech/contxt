@@ -53,7 +53,7 @@ async function setPhase(page, phase) {
   await page.evaluate((next) => {
     const dock = document.querySelector(".record-dock");
     const layout = document.querySelector(".record-layout");
-    dock?.classList.remove("is-capturing", "is-live", "is-paused", "is-post-session", "is-metering");
+    dock?.classList.remove("is-capturing", "is-transport", "is-live", "is-paused", "is-post-session", "is-metering", "is-connecting");
     layout?.classList.remove("is-capturing", "is-post-session");
     const actions = document.getElementById("session-actions");
     if (next === "empty") {
@@ -68,7 +68,7 @@ async function setPhase(page, phase) {
       if (actions) actions.hidden = false;
       return;
     }
-    dock?.classList.add("is-capturing", "is-metering");
+    dock?.classList.add("is-capturing", "is-transport", "is-metering");
     layout?.classList.add("is-capturing");
     if (next === "paused") dock?.classList.add("is-paused");
     else dock?.classList.add("is-live");

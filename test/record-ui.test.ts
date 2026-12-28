@@ -45,7 +45,7 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordCss, /minmax\(0,\s*1fr\)|overflow:\s*auto/);
   assert.match(recordCss, /\.record-dock__transport-cluster--live/);
   assert.match(recordCss, /\.record-transport-btn--pause/);
-  assert.match(recordCss, /\.record-dock\.is-capturing \.record-dock__transport-cluster--live/);
+  assert.match(recordCss, /\.record-dock\.is-transport \.record-dock__transport-cluster--live/);
   assert.doesNotMatch(recordCss, /\.research-pill::before/);
   assert.doesNotMatch(recordCss, /\.record-dock\.is-live \.record-dock__status\s*\{[^}]*font-size:\s*0/);
   assert.doesNotMatch(html, /record-dock__bars/);
@@ -68,6 +68,9 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /updatePauseTransport/);
   assert.match(recordJs, /Resuming/);
   assert.match(recordJs, /is-arming/);
+  assert.match(recordJs, /Reconnecting/);
+  assert.match(recordJs, /is-transport/);
+  assert.match(recordJs, /Stopping/);
   assert.match(recordJs, /createInsightWorkspace/);
   assert.match(recordJs, /appendTranscriptLine/);
   assert.match(recordJs, /onSnapshot/);

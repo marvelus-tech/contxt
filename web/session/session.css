@@ -330,36 +330,38 @@
 .fact-card__source,
 .source-chip,
 .topic-slide__source {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+  display: inline;
   font-family: var(--sans);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   letter-spacing: 0;
   text-transform: none;
-  font-weight: 650;
+  font-weight: 500;
   text-decoration: none;
-  color: var(--source);
-  background: var(--source-soft);
+  color: var(--muted);
+  background: transparent;
   border: 0;
-  border-radius: 999px;
-  padding: 0.4rem 0.75rem;
-  min-height: 2.25rem;
+  border-radius: 0;
+  padding: 0;
+  min-height: 0;
   box-sizing: border-box;
 }
 
-.fact-card__source:hover {
-  background: var(--hot);
+.fact-card__source:hover,
+a.source-chip:hover,
+a.topic-slide__source:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 .spoken-hook {
   margin: 0.85rem 0 0;
-  padding: 0.8rem 0.9rem;
+  padding: 0;
   font-size: 0.95rem;
   line-height: 1.45;
   color: var(--speech);
-  background: var(--speech-soft);
-  border-radius: 14px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   font-style: italic;
 }
 

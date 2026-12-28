@@ -401,7 +401,7 @@ function sourceLinksHtml(page) {
     if (seen.has(key)) continue;
     if (!knowledge && !/^https?:\/\//i.test(href)) continue;
     seen.add(key);
-    const label = escapeHtml(labelText);
+    const label = escapeHtml(`Source: ${labelText}`);
     if (knowledge) {
       chips.push(`<span class="topic-slide__source source-chip">${label}</span>`);
     } else {
@@ -610,7 +610,7 @@ function gallerySheetHtml(images) {
         }">${mediaFigure(image)}</button>`,
     )
     .join("");
-  return `<button type="button" class="btn-tonal slide-gallery__open" data-gallery-open>View ${images.length} images</button>
+  return `<button type="button" class="slide-gallery__open" data-gallery-open>View ${images.length} images</button>
     <div class="slide-gallery__sheet" hidden data-gallery-sheet role="dialog" aria-modal="true" aria-label="Image gallery" tabindex="-1">
       <div class="slide-gallery__track" data-gallery-track>${thumbs}</div>
       <div class="slide-gallery__nav">
