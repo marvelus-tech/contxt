@@ -253,6 +253,15 @@ function classifyClaim(text, context = {}) {
   }
   return { keep: true, type, checkable };
 }
+var FOLLOW_UP_STOP = new Set(
+  "a an and are as at be but by did do does for from had has have happened how i if in is it its kids maybe me mine my no of ok okay on or so that the their them then there they this to too was we well were what when where which who why will with yes you your about".split(
+    " "
+  )
+);
+function isMeaningfulFollowUp(claimText) {
+  const tokens = claimText.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+  return tokens.some((token) => token.length > 2 && !FOLLOW_UP_STOP.has(token));
+}
 function stripQuestionTail(text) {
   return text.replace(/\?+["')\]]?\s*$/u, "").trim();
 }
@@ -2205,16 +2214,16 @@ var HeuristicClaimExtractor = class {
       derivedFromQuestion = rewrite.derivedFromQuestion;
     }
     const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
-    const shortQuestion = derivedFromQuestion && claimText.split(/\s+/).filter(Boolean).length >= 2;
-    if (!verdict.keep && !(shortQuestion && verdict.reason === "filler")) {
+    const followUp = derivedFromQuestion && verdict.reason === "filler" && isMeaningfulFollowUp(claimText);
+    if (!verdict.keep && !followUp) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return void 0;
     }
-    if (shortQuestion) {
+    if (followUp) {
       verdict.keep = true;
-      verdict.type = verdict.type ?? "factual";
-      verdict.checkable = true;
+      verdict.type = verdict.type ?? "opinion";
+      verdict.checkable = false;
     }
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
@@ -2947,17 +2956,46 @@ function createPipelineSession(config) {
       ...claim.speaker ? { speaker: claim.speaker } : {}
     });
     if (isRepeat) duplicatesMerged += 1;
-    const priorTopicId = topicByMergedClaim.get(merged.id);
-    const priorTopic = priorTopicId ? topics.find((candidate) => candidate.id === priorTopicId) : void 0;
     const researchContext = {
       discourse: discourseBuffer.snapshot(claim.endMs)
     };
+    let knowledgeFacts;
+    if (claim.checkable === false) {
+      const pendingTopic = {
+        id: "pending",
+        title: claim.text,
+        tokens: [],
+        claimIds: [claim.id]
+      };
+      const proposedFacts = await timed(
+        "researcher",
+        () => config.researcher.research(claim, pendingTopic, researchContext)
+      );
+      factsProposed += proposedFacts.length;
+      const cited = proposedFacts.filter(isCitedFact);
+      factsDroppedForNoSource += proposedFacts.length - cited.length;
+      knowledgeFacts = cited.filter((fact) => fact.provider === "knowledge" || fact.private);
+      if (!knowledgeFacts.length) {
+        record(
+          claim.endMs,
+          "claimExtractor",
+          isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+          claim.type ?? "not checkable",
+          merged.id,
+          void 0,
+          claim
+        );
+        return;
+      }
+    }
+    const priorTopicId = topicByMergedClaim.get(merged.id);
+    const priorTopic = priorTopicId ? topics.find((candidate) => candidate.id === priorTopicId) : void 0;
     const topic = priorTopic ?? await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext));
     if (priorTopic) priorTopic.claimIds.push(claim.id);
     topicByMergedClaim.set(merged.id, topic.id);
     record(claim.endMs, "topicGrouper", "topic-grouped", topic.title, topic.id, void 0, claim);
     const existingPage = pages.get(topic.id);
-    let facts = [];
+    let facts = knowledgeFacts ?? [];
     if (priorTopic) {
       record(
         claim.endMs,
@@ -2968,7 +3006,7 @@ function createPipelineSession(config) {
         void 0,
         claim
       );
-    } else {
+    } else if (!knowledgeFacts) {
       const proposedFacts = await timed(
         "researcher",
         () => config.researcher.research(claim, topic, researchContext)

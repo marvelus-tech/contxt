@@ -210,6 +210,26 @@ test("extractor marks derivedFromQuestion and resolves they", async () => {
   assert.match(second[0]?.text ?? "", /poisonous/i);
 });
 
+test("short follow-up questions stay available and filler questions are dropped", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const follow = await extractor.extract(
+    [{ startMs: 0, endMs: 1000, text: "Does that apply to renters too?" }],
+    { mediaTimeMs: 1000 },
+  );
+  assert.equal(follow.length, 1);
+  assert.equal(follow[0]?.derivedFromQuestion, true);
+  assert.equal(follow[0]?.checkable, false);
+  assert.match(follow[0]?.text ?? "", /renters/i);
+
+  for (const text of ["And what happened?", "Well?", "Maybe?", "Kids?"]) {
+    const dropped = await extractor.extract(
+      [{ startMs: 0, endMs: 1000, text }],
+      { mediaTimeMs: 1000 },
+    );
+    assert.equal(dropped.length, 0, text);
+  }
+});
+
 test("replay sends only checkable claims to pages and lists all claims with types", async () => {
   const directory = await mkdtemp(join(tmpdir(), "contxt-claims-"));
   try {

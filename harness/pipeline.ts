@@ -164,13 +164,43 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       ...(claim.speaker ? { speaker: claim.speaker } : {}),
     });
     if (isRepeat) duplicatesMerged += 1;
+    const researchContext: ResearchContext = {
+      discourse: discourseBuffer.snapshot(claim.endMs),
+    };
+    // Opinions and short follow-ups stay off the topic list unless private knowledge answers them.
+    // Public demo facts would otherwise turn filler lines into slides and regroup the saved debate.
+    let knowledgeFacts: Fact[] | undefined;
+    if (claim.checkable === false) {
+      const pendingTopic: Topic = {
+        id: "pending",
+        title: claim.text,
+        tokens: [],
+        claimIds: [claim.id],
+      };
+      const proposedFacts = await timed("researcher", () =>
+        config.researcher.research(claim, pendingTopic, researchContext),
+      );
+      factsProposed += proposedFacts.length;
+      const cited = proposedFacts.filter(isCitedFact);
+      factsDroppedForNoSource += proposedFacts.length - cited.length;
+      knowledgeFacts = cited.filter((fact) => fact.provider === "knowledge" || fact.private);
+      if (!knowledgeFacts.length) {
+        record(
+          claim.endMs,
+          "claimExtractor",
+          isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+          claim.type ?? "not checkable",
+          merged.id,
+          undefined,
+          claim,
+        );
+        return;
+      }
+    }
     const priorTopicId = topicByMergedClaim.get(merged.id);
     const priorTopic = priorTopicId
       ? topics.find((candidate) => candidate.id === priorTopicId)
       : undefined;
-    const researchContext: ResearchContext = {
-      discourse: discourseBuffer.snapshot(claim.endMs),
-    };
     const topic =
       priorTopic ??
       (await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext)));
@@ -179,7 +209,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     record(claim.endMs, "topicGrouper", "topic-grouped", topic.title, topic.id, undefined, claim);
 
     const existingPage = pages.get(topic.id);
-    let facts: Fact[] = [];
+    let facts: Fact[] = knowledgeFacts ?? [];
     if (priorTopic) {
       record(
         claim.endMs,
@@ -190,7 +220,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
         undefined,
         claim,
       );
-    } else {
+    } else if (!knowledgeFacts) {
       const proposedFacts = await timed("researcher", () =>
         config.researcher.research(claim, topic, researchContext),
       );
