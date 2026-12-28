@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CNTXT | Live session</title>
+  <title>CNTXT | Session</title>
   <meta name="description" content="Record a live CNTXT session. Finished sentences become cited topic slides with Wikipedia facts while you speak.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/record/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/record/">
-  <meta property="og:title" content="CNTXT | Live session">
+  <meta property="og:title" content="CNTXT | Session">
   <meta property="og:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="CNTXT | Live session">
+  <meta name="twitter:title" content="CNTXT | Session">
   <meta name="twitter:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
@@ -38,7 +38,6 @@
         </ul>
       </nav>
       <div class="cntxt-top__end">
-        <a class="cntxt-link cntxt-link--cta" href="./" data-cntxt-record aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
         <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
         <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
           <span class="sr-only">Open menu</span>
@@ -66,11 +65,8 @@
     </aside>
 
     <div class="session-head session-head--slim page-head">
-      <p class="page-kicker">
-        <span class="meta-chip meta-chip--live" id="live-chip" hidden>Live</span>
-      </p>
-      <h1 id="session-title" class="page-title">Live session</h1>
-      <p class="session-meta" id="session-meta">Tap Record when you are ready to speak</p>
+      <h1 id="session-title" class="page-title">Session</h1>
+      <p class="session-meta" id="session-meta" hidden>Tap Record when you are ready to speak</p>
       <p class="session-research-info__body sr-only" id="research-note" aria-hidden="true">Wikipedia · 0 lookups</p>
       <details class="record-knowledge" id="record-knowledge">
         <summary>Knowledge for this session</summary>
@@ -264,6 +260,7 @@
           </button>
         </div>
       </div>
+      <p id="record-dock-status" class="record-dock__status" role="status" aria-live="polite" hidden></p>
       <p id="mic-status" class="sr-only mic-status" role="status" aria-live="polite">Microphone is idle.</p>
       <p id="heard-now" class="sr-only heard-now" aria-live="polite" hidden></p>
       <p class="sr-only speech-teaser" id="speech-teaser" aria-live="polite" hidden></p>

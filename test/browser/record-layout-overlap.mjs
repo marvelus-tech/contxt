@@ -21,14 +21,6 @@ const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
 ];
 
-const HEADER_LABEL = {
-  empty: "Record",
-  live: "Recording",
-  paused: "Paused",
-  reconnecting: "Reconnecting",
-  stopped: "Record",
-};
-
 function rectsOverlap(a, b) {
   const gap = 1;
   return a.top < b.bottom - gap && a.bottom > b.top + gap && a.left < b.right && a.right > b.left;
@@ -251,25 +243,25 @@ async function assertMeterClearOfTimer(page, label) {
 
 async function assertHeaderState(page, phase, label) {
   const result = await page.evaluate(() => {
-    const cta = document.querySelector("[data-cntxt-record] span");
+    const cta = document.querySelector(".cntxt-top__end [data-cntxt-record]");
+    const chip = document.getElementById("live-chip");
+    const title = document.getElementById("session-title")?.textContent?.trim() ?? "";
     const meta = document.getElementById("session-meta");
-    const head = document.querySelector(".session-head");
+    const phaseText = document.getElementById("record-timer-phase");
     return {
-      cta: cta?.textContent?.trim() ?? "",
-      meta: meta?.textContent?.trim() ?? "",
-      metaVisible: Boolean(meta && head && getComputedStyle(head).display !== "none" && getComputedStyle(meta).display !== "none"),
+      headerCta: Boolean(cta),
+      liveChip: Boolean(chip && !chip.hidden && getComputedStyle(chip).display !== "none"),
+      title,
+      metaVisible: Boolean(meta && getComputedStyle(meta).display !== "none"),
+      phaseText: phaseText && !phaseText.hidden ? phaseText.textContent?.trim() ?? "" : "",
     };
   });
-  assert.equal(result.cta, HEADER_LABEL[phase], `${label}: header says ${result.cta}`);
-  if (phase === "paused" || phase === "reconnecting" || phase === "live") {
-    assert.ok(result.metaVisible, `${label}: recording status is hidden`);
-  }
-  if (phase === "paused") {
-    assert.equal(result.meta, "Recording paused. Tap Resume to continue.", `${label}: paused status`);
-  }
-  if (phase === "reconnecting") {
-    assert.equal(result.meta, "Reconnecting…", `${label}: reconnecting status`);
-  }
+  assert.equal(result.headerCta, false, `${label}: record page still shows a header recording control`);
+  assert.equal(result.liveChip, false, `${label}: Live label is still visible`);
+  assert.equal(result.title, "Session", `${label}: heading is ${result.title}`);
+  assert.equal(result.metaVisible, false, `${label}: session status is still shown above the tray`);
+  if (phase === "paused") assert.equal(result.phaseText, "Paused", `${label}: paused status`);
+  if (phase === "reconnecting") assert.equal(result.phaseText, "Reconnecting…", `${label}: reconnecting status`);
 }
 
 async function assertControlReachable(page, selector, label) {

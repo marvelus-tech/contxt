@@ -126,7 +126,10 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordJs, /record-timer/);
   assert.match(recordJs, /is-capturing/);
   assert.match(recordJs, /is-paused/);
-  assert.match(recordJs, /liveChip\.hidden/);
+  assert.doesNotMatch(recordHtml, /id="live-chip"/);
+  assert.match(recordHtml, /id="session-title"[^>]*>Session</);
+  assert.doesNotMatch(recordHtml, /Live session/);
+  assert.match(recordJs, /record-dock-status/);
   assert.match(recordCss, /\.meta-chip\[hidden\]|grid-template-areas/);
   assert.doesNotMatch(recordCss, /record-transport-btn--stop[\s\S]{0,180}clip:\s*rect/);
   assert.doesNotMatch(workspace, /so far · live/);

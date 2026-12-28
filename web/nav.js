@@ -146,8 +146,10 @@ export function mountSharedNav() {
         el.remove();
       }
     });
-    // Keep Record on the record page so the current page stays marked.
-    if (header.querySelector(".cntxt-top__desktop, .cntxt-nav-mobile, .landing-nav-mobile, [data-cntxt-record]")) {
+    // The record page already has Record in the bottom tray. Other pages keep the header link that starts a session.
+    if (current === "record") {
+      end.querySelector("[data-cntxt-record]")?.remove();
+    } else if (header.querySelector(".cntxt-top__desktop, .cntxt-nav-mobile, .landing-nav-mobile, [data-cntxt-record]")) {
       ensureRecordCta(end, recordHref, current);
     }
   }

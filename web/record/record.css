@@ -280,20 +280,6 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
     gap: 0.75rem;
   }
 
-  /* Longer recording labels still have to leave the menu button on screen. */
-  body.record-live .cntxt-top__inner {
-    gap: 0.4rem;
-  }
-
-  body.record-live .cntxt-brand {
-    gap: 0;
-    font-size: 0;
-  }
-
-  body.record-live .cntxt-link--cta {
-    padding-inline: 0.7rem;
-  }
-
   body.record-live .transcript-launch span {
     position: absolute;
     width: 1px;
@@ -647,6 +633,10 @@ body.record-live .record-coach {
 }
 
 .record-layout .session-head .session-meta[hidden] {
+  display: none;
+}
+
+body.record-live .session-head .session-meta {
   display: none;
 }
 
@@ -1331,7 +1321,8 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
   }
 }
 
-.record-timer__phase {
+.record-timer__phase,
+.record-dock__status {
   font-family: var(--sans);
   font-size: 0.72rem;
   font-weight: 500;
@@ -1339,8 +1330,22 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
   color: var(--muted);
   background: transparent;
   border: 0;
+  border-radius: 0;
   padding: 0;
+  box-shadow: none;
   pointer-events: none;
+}
+
+.record-dock__status {
+  max-width: var(--cntxt-content-max);
+  margin: 0.15rem auto 0;
+  padding: 0 var(--cntxt-gutter) 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.record-dock__status[hidden] {
+  display: none;
 }
 
 .record-dock.is-live .record-timer,
@@ -1874,11 +1879,12 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
 
 .mic-status.is-bad {
   color: #8b2e2e;
-  font-weight: 650;
-  padding: 0.55rem 0.75rem;
-  border-radius: 2px;
-  border: 1px solid color-mix(in srgb, var(--record) 32%, var(--line));
-  background: color-mix(in srgb, var(--paper) 94%, white);
+  font-weight: 500;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .partial-line {
