@@ -127,6 +127,7 @@ const btnTimeline = document.getElementById("btn-timeline");
 const transcriptUi = mountTranscriptPanel({
   trigger: document.getElementById("btn-transcript"),
   sourceList: document.getElementById("transcript"),
+  mode: "live",
 });
 
 function syncRecordRail() {
@@ -417,10 +418,11 @@ function schedulePresentationEnrichment(snapshot) {
   for (const page of snapshot?.pages ?? []) {
     const factCount = page.facts?.length ?? 0;
     if (factCount === 0) continue;
-  const hasPresentation =
+    const hasPresentation =
       page.presentation?.imageStatus === "ready" ||
       page.presentation?.imageStatus === "miss";
     if (hasPresentation && (page.presentation?.datapoints?.length ?? 0) > 0) continue;
+    if (page.presentation?.imageStatus === "retry" && page.presentation?.retryAt > Date.now()) continue;
     if (!page.presentation?.datapoints?.length) {
       workspace.patchPagePresentation(page.id, {
         datapoints: extractDatapointsForPage(page),
@@ -431,12 +433,19 @@ function schedulePresentationEnrichment(snapshot) {
     }
     enqueuePageEnrichment(page.id, async (signal) => {
       const presentation = await enrichPagePresentation(page, { signal });
+      if (presentation.imageStatus === "retry") {
+        workspace.patchPagePresentation(page.id, { ...presentation, retryAt: Date.now() + 1500 });
+        window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
+        return;
+      }
       workspace.patchPagePresentation(page.id, presentation);
     }).catch(() => {
       workspace.patchPagePresentation(page.id, {
-        imageStatus: "miss",
+        imageStatus: "retry",
+        retryAt: Date.now() + 1500,
         datapoints: extractDatapointsForPage(page),
       });
+      window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
     });
   }
 }

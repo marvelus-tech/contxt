@@ -5,6 +5,7 @@ import {
   bindSlideInteractions,
   renderSlideFrameHtml,
   slidePartsForPage,
+  slideTitleForPage,
 } from "./slide-layouts.js";
 import { mountTranscriptPanel } from "./transcript-panel.js";
 
@@ -17,15 +18,7 @@ function escapeHtml(text) {
 }
 
 function pageHeadline(page) {
-  const fact = page.facts?.[0];
-  const fromSource = String(fact?.sourceTitle ?? "").trim();
-  if (fromSource) return fromSource;
-  const claim = String(page.currentClaim ?? "").trim();
-  if (claim) {
-    const sentence = claim.match(/^[^.!?]+[.!?]?/)?.[0]?.trim();
-    return sentence || claim;
-  }
-  return String(page.title ?? "Topic").trim() || "Topic";
+  return slideTitleForPage(page);
 }
 
 function renderDeck(pages) {
@@ -92,6 +85,7 @@ try {
   pages.push(...loaded.pages);
   mountTranscriptPanel({
     trigger: document.getElementById("btn-transcript"),
+    mode: "saved",
     lines: loaded.transcript ?? [],
   });
   const html = renderDeck(loaded.pages);
@@ -102,8 +96,24 @@ try {
     enqueuePageEnrichment(page.id, async (signal) => {
       page.presentation = await enrichPagePresentation(page, { signal });
       const htmlNext = renderDeck(loaded.pages);
+      const keep = current;
       root.innerHTML = htmlNext;
       bindSlideInteractions(root);
+      current = keep;
+      document.querySelectorAll(".present-page")[current]?.scrollIntoView({ block: "start" });
+      if (page.presentation?.imageStatus === "retry") {
+        window.setTimeout(() => {
+          enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+            page.presentation = await enrichPagePresentation(page, { signal: retrySignal });
+            const again = renderDeck(loaded.pages);
+            const stay = current;
+            root.innerHTML = again;
+            bindSlideInteractions(root);
+            current = stay;
+            document.querySelectorAll(".present-page")[current]?.scrollIntoView({ block: "start" });
+          }).catch(() => {});
+        }, 1200);
+      }
     }).catch(() => {});
   }
 } catch (err) {
@@ -114,9 +124,21 @@ try {
     : `<p class="muted present-page">${escapeHtml(err instanceof Error ? err.message : "Load failed.")}</p>`;
 }
 
+function syncCurrentFromScroll() {
+  const sections = [...document.querySelectorAll(".present-page")];
+  if (!sections.length) return;
+  const marker = window.scrollY + Math.min(180, window.innerHeight * 0.28);
+  let best = 0;
+  sections.forEach((section, index) => {
+    if (section.offsetTop <= marker) best = index;
+  });
+  current = best;
+}
+
 function move(step) {
   const sections = [...document.querySelectorAll(".present-page")];
   if (!sections.length) return;
+  syncCurrentFromScroll();
   current = Math.max(0, Math.min(sections.length - 1, current + step));
   sections[current]?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

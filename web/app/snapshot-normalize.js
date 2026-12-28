@@ -8,8 +8,9 @@ function claimTextsFromTimeline(timeline) {
   const seen = new Set();
   for (const event of timeline ?? []) {
     const text = String(event?.claim ?? event?.detail ?? "").trim();
-    if (!text || seen.has(text)) continue;
-    seen.add(text);
+    const id = String(event?.refId ?? event?.id ?? `${event?.mediaMs ?? ""}:${text}`);
+    if (!text || seen.has(id)) continue;
+    seen.add(id);
     out.push({ text, mediaMs: Number(event?.mediaMs ?? 0) });
   }
   return out;

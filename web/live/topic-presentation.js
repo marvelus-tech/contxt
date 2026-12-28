@@ -4,6 +4,12 @@
  */
 
 const YEAR_RE = /\b(1\d{3}|20\d{2})\b/;
+const MONTH_RE =
+  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const DATE_RE = new RegExp(
+  `\\b(?:\\d{1,2}\\s+(?:${MONTH_RE})|(?:${MONTH_RE})\\s+\\d{1,2})\\b`,
+  "i",
+);
 
 const UNITS_SCALE = {
   thousand: 1e3,
@@ -11,6 +17,9 @@ const UNITS_SCALE = {
   billion: 1e9,
   trillion: 1e12,
 };
+
+const SKIP_FILE_RE =
+  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document)(?:$|[\s_./-])/i;
 
 function digitizeNumbers(text) {
   let out = String(text)
@@ -43,6 +52,23 @@ function hasStatistic(text) {
   return false;
 }
 
+export function isBoilerplateContextFact(text) {
+  return /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i.test(
+    String(text ?? ""),
+  );
+}
+
+function dateDayNumbers(text) {
+  const days = new Set();
+  for (const match of String(text).matchAll(new RegExp(`\\b(\\d{1,2})\\s+(?:${MONTH_RE})\\b`, "gi"))) {
+    days.add(match[1]);
+  }
+  for (const match of String(text).matchAll(new RegExp(`\\b(?:${MONTH_RE})\\s+(\\d{1,2})\\b`, "gi"))) {
+    days.add(match[1]);
+  }
+  return days;
+}
+
 function heroValueMatch(text) {
   const digitized = digitizeNumbers(text);
   const pct = digitized.match(/(\d+(?:\.\d+)?)\s*(?:percent|%)/i);
@@ -51,8 +77,13 @@ function heroValueMatch(text) {
   if (money) return { value: money[1].replace(/,/g, ""), unit: "$", raw: money[0] };
   const scale = digitized.match(/\b(\d+(?:\.\d+)?)\s+(thousand|million|billion|trillion)\b/i);
   if (scale) return { value: scale[1], unit: scale[2].toLowerCase(), raw: scale[0] };
-  const big = digitized.match(/\b(\d{2,}(?:\.\d+)?)\b/);
-  if (big && !YEAR_RE.test(big[0])) return { value: big[1], raw: big[0] };
+  const days = dateDayNumbers(text);
+  for (const match of digitized.matchAll(/\b(\d{2,}(?:\.\d+)?)\b/g)) {
+    const value = match[1];
+    if (YEAR_RE.test(value) || days.has(value)) continue;
+    if (DATE_RE.test(text) && Number(value) <= 31) continue;
+    return { value, raw: match[0] };
+  }
   return null;
 }
 
@@ -95,6 +126,7 @@ export function extractDatapointsForPage(page) {
   const candidates = [];
   facts.forEach((fact, factIndex) => {
     const text = fact.text ?? "";
+    if (isBoilerplateContextFact(text)) return;
     if (!hasStatistic(text) && !/%|\$|million|billion|trillion/i.test(text)) return;
     const match = heroValueMatch(text);
     if (!match) return;
@@ -135,27 +167,113 @@ function wikiApi(params) {
   return url;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function transientStatus(status) {
+  return status === 429 || status === 408 || status >= 500;
+}
+
+async function wikiJson(url, signal, attempts = 3) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const res = await fetch(url, { signal });
+      if (res.ok) return res.json();
+      const error = new Error(`Wikipedia request failed: HTTP ${res.status}`);
+      error.status = res.status;
+      error.transient = transientStatus(res.status);
+      if (!error.transient || attempt === attempts - 1) throw error;
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const wait = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 8000)
+        : Math.min(600 * 2 ** attempt, 4000);
+      await sleep(wait);
+      lastError = error;
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      if (err?.transient === false) throw err;
+      lastError = err;
+      if (attempt === attempts - 1) throw err;
+      await sleep(Math.min(600 * 2 ** attempt, 4000));
+    }
+  }
+  throw lastError ?? new Error("Wikipedia request failed");
+}
+
+const MAX_WIKI_CONCURRENCY = 3;
+let activeWiki = 0;
+const wikiQueue = [];
+
+function withWikiSlot(task) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      activeWiki += 1;
+      Promise.resolve()
+        .then(task)
+        .then(resolve, reject)
+        .finally(() => {
+          activeWiki -= 1;
+          const next = wikiQueue.shift();
+          if (next) next();
+        });
+    };
+    if (activeWiki < MAX_WIKI_CONCURRENCY) run();
+    else wikiQueue.push(run);
+  });
+}
+
 const leadImageCache = new Map();
+const extraImageCache = new Map();
+
+export function shouldSkipWikiFile(title) {
+  const name = String(title ?? "");
+  if (/\.(svg|ogv|oga|ogg|ogx|webm|mp3|wav|flac|mid|midi|pdf|djvu|tif|tiff)$/i.test(name)) {
+    return true;
+  }
+  return SKIP_FILE_RE.test(name);
+}
+
+function readableAlt(fileTitle, caption, fallback) {
+  const fromCaption = String(caption ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (fromCaption) return fromCaption;
+  const cleaned = String(fileTitle ?? "")
+    .replace(/^File:/i, "")
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || fallback || "Topic image";
+}
+
+function mediaUrl(item) {
+  const srcset = Array.isArray(item?.srcset) ? item.srcset : [];
+  const preferred = srcset.find((row) => String(row?.scale) === "2x") ?? srcset[0];
+  const raw = String(preferred?.src ?? item?.src ?? "").trim();
+  if (!raw) return "";
+  return raw.startsWith("//") ? `https:${raw}` : raw;
+}
 
 async function fetchWikiThumb(title, signal) {
   const key = String(title).trim().toLowerCase();
   if (leadImageCache.has(key)) return leadImageCache.get(key);
-  const res = await fetch(
-    wikiApi({
-      action: "query",
-      prop: "pageimages",
-      piprop: "thumbnail",
-      pithumbsize: "640",
-      redirects: "1",
-      titles: title,
-    }),
-    { signal },
+  const body = await withWikiSlot(() =>
+    wikiJson(
+      wikiApi({
+        action: "query",
+        prop: "pageimages",
+        piprop: "thumbnail",
+        pithumbsize: "640",
+        redirects: "1",
+        titles: title,
+      }),
+      signal,
+    ),
   );
-  if (!res.ok) {
-    leadImageCache.set(key, null);
-    return null;
-  }
-  const body = await res.json();
   const page = Object.values(body.query?.pages ?? {})[0];
   const thumb = page?.thumbnail;
   if (!thumb?.source) {
@@ -174,6 +292,56 @@ async function fetchWikiThumb(title, signal) {
   return payload;
 }
 
+async function fetchWikiLeadThumbs(titles, signal) {
+  const missing = titles.filter((title) => !leadImageCache.has(String(title).trim().toLowerCase()));
+  if (missing.length) {
+    const body = await withWikiSlot(() =>
+      wikiJson(
+        wikiApi({
+          action: "query",
+          prop: "pageimages",
+          piprop: "thumbnail",
+          pithumbsize: "640",
+          redirects: "1",
+          titles: missing.join("|"),
+        }),
+        signal,
+      ),
+    );
+    const pagesByTitle = new Map();
+    for (const page of Object.values(body.query?.pages ?? {})) {
+      const thumb = page?.thumbnail;
+      const payload = thumb?.source
+        ? {
+            heroImageUrl: thumb.source,
+            heroImageAlt: page?.title ?? "",
+            heroImageCredit: `Wikipedia: ${page?.title ?? ""}`,
+            thumbWidth: thumb.width,
+            thumbHeight: thumb.height,
+          }
+        : null;
+      if (page?.title) {
+        const key = String(page.title).trim().toLowerCase();
+        leadImageCache.set(key, payload);
+        pagesByTitle.set(key, payload);
+      }
+    }
+    const aliases = [...(body.query?.normalized ?? []), ...(body.query?.redirects ?? [])];
+    for (const title of missing) {
+      const key = String(title).trim().toLowerCase();
+      if (leadImageCache.has(key)) continue;
+      let resolved = key;
+      for (const alias of aliases) {
+        if (String(alias?.from ?? "").trim().toLowerCase() === resolved) {
+          resolved = String(alias?.to ?? "").trim().toLowerCase();
+        }
+      }
+      leadImageCache.set(key, pagesByTitle.get(resolved) ?? leadImageCache.get(resolved) ?? null);
+    }
+  }
+  return titles.map((title) => leadImageCache.get(String(title).trim().toLowerCase()) ?? null);
+}
+
 export async function resolveTopicHeroImage(page, { signal } = {}) {
   for (const fact of page?.facts ?? []) {
     const title = wikipediaTitleFromUrl(fact?.sourceUrl);
@@ -184,72 +352,33 @@ export async function resolveTopicHeroImage(page, { signal } = {}) {
   return null;
 }
 
-const extraImageCache = new Map();
-
-function skipWikiFile(title) {
-  const name = String(title ?? "");
-  if (/\.svg$/i.test(name)) return true;
-  return /(?:icon|logo|commons-logo|wiktionary|edit-|question_book|ambox|symbol_|padlock|semi-protection|red_pog|blue_pog)/i.test(
-    name,
-  );
-}
-
-async function fetchWikiExtraImages(title, signal, limit = 6) {
+async function fetchWikiExtraImages(title, signal, limit = 8) {
   const key = String(title).trim().toLowerCase();
   if (extraImageCache.has(key)) return extraImageCache.get(key);
-  const listRes = await fetch(
-    wikiApi({
-      action: "query",
-      prop: "images",
-      imlimit: "20",
-      redirects: "1",
-      titles: title,
-    }),
-    { signal },
+  const encoded = encodeURIComponent(String(title).trim().replace(/ /g, "_"));
+  const body = await withWikiSlot(() =>
+    wikiJson(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encoded}`, signal),
   );
-  if (!listRes.ok) {
-    extraImageCache.set(key, []);
-    return [];
-  }
-  const listBody = await listRes.json();
-  const page = Object.values(listBody.query?.pages ?? {})[0];
-  const files = (page?.images ?? [])
-    .map((row) => String(row?.title ?? "").trim())
-    .filter((name) => name && !skipWikiFile(name))
-    .slice(0, 12);
-  if (!files.length) {
-    extraImageCache.set(key, []);
-    return [];
-  }
-  const infoRes = await fetch(
-    wikiApi({
-      action: "query",
-      prop: "imageinfo",
-      iiprop: "url|size|mime",
-      iiurlwidth: "800",
-      titles: files.join("|"),
-    }),
-    { signal },
-  );
-  if (!infoRes.ok) {
-    extraImageCache.set(key, []);
-    return [];
-  }
-  const infoBody = await infoRes.json();
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const ordered = [
+    ...items.filter((item) => item?.leadImage),
+    ...items.filter((item) => !item?.leadImage),
+  ];
   const images = [];
-  for (const filePage of Object.values(infoBody.query?.pages ?? {})) {
-    const info = filePage?.imageinfo?.[0];
-    const url = info?.thumburl || info?.url;
-    const mime = String(info?.mime ?? "");
-    const width = Number(info?.thumbwidth ?? info?.width ?? 0);
-    const height = Number(info?.thumbheight ?? info?.height ?? 0);
-    if (!url || mime.includes("svg") || width < 160 || height < 120) continue;
+  const seen = new Set();
+  for (const item of ordered) {
+    if (item?.type && item.type !== "image") continue;
+    const fileTitle = String(item?.title ?? "");
+    if (!fileTitle || shouldSkipWikiFile(fileTitle)) continue;
+    const url = mediaUrl(item);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
     images.push({
       url,
-      alt: String(filePage?.title ?? title).replace(/^File:/, ""),
+      alt: readableAlt(fileTitle, item?.caption?.text, title),
       credit: `Wikipedia: ${title}`,
-      width,
-      height,
+      width: 0,
+      height: 0,
       sourceTitle: title,
     });
     if (images.length >= limit) break;
@@ -266,9 +395,10 @@ export async function resolveTopicImages(page, { signal } = {}) {
   }
   const images = [];
   const seen = new Set();
-  for (const title of titles) {
-    const image = await fetchWikiThumb(title, signal);
-    if (image?.heroImageUrl && !seen.has(image.heroImageUrl)) {
+  if (titles.length) {
+    const leads = await fetchWikiLeadThumbs(titles, signal);
+    leads.forEach((image, index) => {
+      if (!image?.heroImageUrl || seen.has(image.heroImageUrl)) return;
       seen.add(image.heroImageUrl);
       images.push({
         url: image.heroImageUrl,
@@ -276,11 +406,11 @@ export async function resolveTopicImages(page, { signal } = {}) {
         credit: image.heroImageCredit,
         width: image.thumbWidth,
         height: image.thumbHeight,
-        sourceTitle: title,
+        sourceTitle: titles[index],
       });
-    }
+    });
   }
-  if (images.length < 5 && titles[0]) {
+  if (titles[0]) {
     const extras = await fetchWikiExtraImages(titles[0], signal, 8);
     for (const extra of extras) {
       if (seen.has(extra.url)) continue;
@@ -296,27 +426,35 @@ const inflight = new Map();
 
 export async function enrichPagePresentation(page, options = {}) {
   const datapoints = extractDatapointsForPage(page);
-  try {
-    const images = await resolveTopicImages(page, { signal: options.signal });
-    const image = images[0]
-      ? {
-          heroImageUrl: images[0].url,
-          heroImageAlt: images[0].alt,
-          heroImageCredit: images[0].credit,
-          thumbWidth: images[0].width,
-          thumbHeight: images[0].height,
-        }
-      : null;
-    return {
-      datapoints,
-      images,
-      imageStatus: images.length ? "ready" : "miss",
-      ...(image ?? {}),
-    };
-  } catch (err) {
-    if (err?.name === "AbortError") throw err;
-    return { datapoints, imageStatus: "miss" };
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const images = await resolveTopicImages(page, { signal: options.signal });
+      const image = images[0]
+        ? {
+            heroImageUrl: images[0].url,
+            heroImageAlt: images[0].alt,
+            heroImageCredit: images[0].credit,
+            thumbWidth: images[0].width,
+            thumbHeight: images[0].height,
+          }
+        : null;
+      return {
+        datapoints,
+        images,
+        imageStatus: images.length ? "ready" : "miss",
+        ...(image ?? {}),
+      };
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      lastError = err;
+      if (attempt < 2) await sleep(Math.min(700 * 2 ** attempt, 4000));
+    }
   }
+  return {
+    datapoints,
+    imageStatus: lastError?.transient || lastError?.status === 429 ? "retry" : "miss",
+  };
 }
 
 export function enqueuePageEnrichment(pageId, task) {

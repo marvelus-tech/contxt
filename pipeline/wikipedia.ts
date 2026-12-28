@@ -8,6 +8,7 @@ import {
   titleMatchesEntityPhrase,
 } from "./article-match.js";
 import {
+  extractEntityPhrases,
   grammaticalSubjectPhrase,
   subjectLookupPhrases,
 } from "./entities.js";
@@ -617,12 +618,14 @@ async function resolveSubjectPage(
     [...direct.values()].map((page) => [page.title.toLowerCase(), page]),
   ).values()];
 
+  const specificEarly = specificNumberedEntity(claimText);
   if (
     subjectPage &&
     !subjectPage.disambiguation &&
+    !(specificEarly && pageMissesSpecificEntity(subjectPage, specificEarly)) &&
     canonicalSenseIsStrong(subjectPage, claimText, subject || subjectPage.title)
   ) {
-    return { page: subjectPage, subject: subject || subjectPage.title };
+    return { page: subjectPage, subject: specificEarly || subject || subjectPage.title };
   }
 
   const prefixSeed = subject || phrases[0] || "";
@@ -688,8 +691,31 @@ async function resolveSubjectPage(
   if (!picked && subjectPage && !subjectPage.disambiguation) {
     picked = subjectPage;
   }
+  const specific = specificNumberedEntity(claimText);
+  if (specific && (!picked || pageMissesSpecificEntity(picked, specific))) {
+    const specificPages = await fetchPagesByTitles([specific], fetchImpl, true);
+    const specificPage = [...specificPages.values()].find(
+      (page) => !page.missing && !page.disambiguation,
+    );
+    if (specificPage) picked = specificPage;
+    else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
+  }
   if (!picked) return null;
-  return { page: picked, subject: subject || picked.title };
+  return { page: picked, subject: specific || subject || picked.title };
+}
+
+function specificNumberedEntity(claimText: string): string | undefined {
+  return extractEntityPhrases(claimText).find(
+    (phrase) => /\b\d{1,3}\b/.test(phrase) && !/\b(?:1\d{3}|20\d{2})\b/.test(phrase),
+  );
+}
+
+function pageMissesSpecificEntity(page: WikiPage, specific: string): boolean {
+  const title = page.title.toLowerCase();
+  const want = specific.toLowerCase();
+  if (title.includes(want)) return false;
+  const head = want.replace(/\s+\d+\s*$/, "").trim();
+  return Boolean(head) && (title === head || title.startsWith(`${head} `));
 }
 
 /** Resolve spoken subject to a single Wikipedia article title (redirects + disambiguation). */

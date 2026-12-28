@@ -44,13 +44,20 @@ test("deriveLiveStatus researching between claim and facts", async () => {
   assert.equal(status.state, "researching");
 });
 
-test("displayPageTitle prefers claim over title-case stems", () => {
+test("displayPageTitle keeps a short complete topic title", () => {
   const title = displayPageTitle(
     "Federal Budget Deficit",
     "In 1992 the federal budget deficit was over three hundred billion dollars.",
   );
-  assert.match(title, /1992/);
+  assert.equal(title, "Federal Budget Deficit");
   assert.ok(title.length <= 56);
+  assert.doesNotMatch(title, /…/);
+  const spoken = displayPageTitle(
+    "",
+    "I think the principal issue that separates me is that 5.5 million people came together on their own and put me on the ballot.",
+  );
+  assert.equal(spoken, "5.5 million people came together");
+  assert.doesNotMatch(spoken, /\bthat$/);
 });
 
 test("deck builder emits cntxt-top shell", async () => {

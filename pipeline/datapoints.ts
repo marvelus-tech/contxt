@@ -9,6 +9,29 @@ export interface Datapoint {
 }
 
 const YEAR_RE = /\b(1\d{3}|20\d{2})\b/;
+const MONTH_RE =
+  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const DATE_RE = new RegExp(
+  `\\b(?:\\d{1,2}\\s+(?:${MONTH_RE})|(?:${MONTH_RE})\\s+\\d{1,2})\\b`,
+  "i",
+);
+
+export function isBoilerplateContextFact(text: string): boolean {
+  return /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i.test(
+    text,
+  );
+}
+
+function dateDayNumbers(text: string): Set<string> {
+  const days = new Set<string>();
+  for (const match of text.matchAll(new RegExp(`\\b(\\d{1,2})\\s+(?:${MONTH_RE})\\b`, "gi"))) {
+    days.add(match[1]!);
+  }
+  for (const match of text.matchAll(new RegExp(`\\b(?:${MONTH_RE})\\s+(\\d{1,2})\\b`, "gi"))) {
+    days.add(match[1]!);
+  }
+  return days;
+}
 
 function heroValueMatch(text: string): { value: string; unit?: string; raw: string } | null {
   const digitized = digitizeNumbers(text);
@@ -34,9 +57,12 @@ function heroValueMatch(text: string): { value: string; unit?: string; raw: stri
     /\b(\d+(?:\.\d+)?)\s+(?:per\s+year|a\s+year|\/year|times|fold)\b/i,
   );
   if (rate) return { value: rate[1]!, unit: "rate", raw: rate[0]! };
-  const big = digitized.match(/\b(\d{2,}(?:\.\d+)?)\b/);
-  if (big && !YEAR_RE.test(big[0]!)) {
-    return { value: big[1]!, raw: big[0]! };
+  const days = dateDayNumbers(text);
+  for (const match of digitized.matchAll(/\b(\d{2,}(?:\.\d+)?)\b/g)) {
+    const value = match[1]!;
+    if (YEAR_RE.test(value) || days.has(value)) continue;
+    if (DATE_RE.test(text) && Number(value) <= 31) continue;
+    return { value, raw: match[0]! };
   }
   return null;
 }
@@ -104,6 +130,7 @@ export function extractDatapointsFromFacts(
 
   facts.forEach((fact, factIndex) => {
     const text = fact.text ?? "";
+    if (isBoilerplateContextFact(text)) return;
     if (!hasStatistic(text) && !/%|\$|million|billion|trillion|per year/i.test(text)) {
       return;
     }

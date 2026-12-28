@@ -1,7 +1,7 @@
 import { mountAccountChip } from "../account-chip.js";
 import { loadPreloadedSession } from "./ingest.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
-import { bindSlideInteractions, renderSlideFrameHtml } from "./slide-layouts.js";
+import { bindSlideInteractions, renderSlideFrameHtml, slideTitleForPage } from "./slide-layouts.js";
 import { mountTranscriptPanel } from "./transcript-panel.js";
 
 // Public demo: signed-out visitors can open it. Account chip is optional.
@@ -122,10 +122,7 @@ function durationLabel(ms) {
 
 function insightHeadline(page) {
   if (!page) return "Moment";
-  const fact = page.facts?.[0]?.text;
-  if (fact) return fact;
-  if (page.title) return truncate(page.title, HEADLINE_MAX);
-  return truncate(page.currentClaim ?? "Moment", HEADLINE_MAX);
+  return slideTitleForPage(page);
 }
 
 function normalizeForCompare(text) {
@@ -453,6 +450,14 @@ for (const page of pages) {
   enqueuePageEnrichment(page.id, async (signal) => {
     page.presentation = await enrichPagePresentation(page, { signal });
     if (page.id === selectedId) renderInsightHero(page);
+    if (page.presentation?.imageStatus === "retry") {
+      window.setTimeout(() => {
+        enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+          page.presentation = await enrichPagePresentation(page, { signal: retrySignal });
+          if (page.id === selectedId) renderInsightHero(page);
+        }).catch(() => {});
+      }, 1200);
+    }
   }).catch(() => {});
 }
 
@@ -545,15 +550,16 @@ function demoTranscriptLines() {
   for (const page of pages) {
     for (const claim of page.claims ?? []) {
       const text = String(claim.text ?? "").trim();
-      if (text) rows.push({ text, ms: Number(claim.startMs ?? 0) });
+      if (text) rows.push({ id: claim.id, text, ms: Number(claim.startMs ?? 0) });
     }
   }
   rows.sort((a, b) => a.ms - b.ms);
   const seen = new Set();
   const lines = [];
   for (const row of rows) {
-    if (seen.has(row.text)) continue;
-    seen.add(row.text);
+    const id = row.id || `${row.ms}:${row.text}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
     lines.push(row.text);
   }
   return lines;
@@ -561,6 +567,7 @@ function demoTranscriptLines() {
 
 mountTranscriptPanel({
   trigger: document.getElementById("btn-transcript"),
+  mode: "saved",
   lines: demoTranscriptLines(),
 });
 

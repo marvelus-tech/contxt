@@ -10,6 +10,7 @@ import {
   pageIdFromSlideId,
   renderSlideFrameHtml,
   slidePartsForPage,
+  slideTitleForPage,
 } from "./slide-layouts.js";
 
 const FEED_TYPES = new Set([
@@ -230,10 +231,8 @@ function primaryClaimText(page) {
 
 function insightHeadline(page, liveMode = false, presentationMode = false) {
   if (!page) return "Moment";
+  if (presentationMode) return slideTitleForPage(page);
   const fact = page.facts?.[0];
-  if (fact && presentationMode) {
-    return citationLabel(fact, { preferSourceTitle: true });
-  }
   if (fact) return citationLabel(fact);
   const claim = primaryClaimText(page);
   if (liveMode && claim) {

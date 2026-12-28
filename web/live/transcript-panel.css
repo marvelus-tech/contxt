@@ -56,11 +56,17 @@ body.transcript-open .transcript-launch {
 }
 
 @media (min-width: 821px) {
-  body.record-live .record-layout {
+  body.record-live .record-layout,
+  body.saved-layout .session-layout,
+  body:has(.saved-layout) .session-layout,
+  body.present-shell .present-main {
     padding-left: 6.5rem;
   }
 
-  body.record-live.transcript-open .record-layout {
+  body.record-live.transcript-open .record-layout,
+  body.saved-layout.transcript-open .session-layout,
+  body:has(.saved-layout).transcript-open .session-layout,
+  body.present-shell.transcript-open .present-main {
     padding-left: min(30.5rem, 40vw);
   }
 }
@@ -177,7 +183,11 @@ body.transcript-open .transcript-launch {
     padding-bottom: 3.8rem;
   }
 
-  .record-layout .insight-deck {
+  .record-layout .insight-deck,
+  body.saved-layout .insight-deck,
+  body.saved-layout .topic-slide,
+  body:has(.saved-layout) .topic-slide,
+  body.present-shell .present-page {
     padding-right: 3.15rem;
     box-sizing: border-box;
   }
@@ -236,6 +246,13 @@ body:not(.record-live) .transcript-launch {
 
 body.present-shell .transcript-launch {
   bottom: var(--record-dock-clearance, calc(5.4rem + env(safe-area-inset-bottom, 0px)));
+}
+
+@media (max-width: 820px) {
+  body.present-shell .transcript-launch {
+    left: max(0.85rem, env(safe-area-inset-left, 0px));
+    right: auto;
+  }
 }
 
 @media (max-width: 820px) {

@@ -6,7 +6,10 @@
 export const FACTS_PER_SLIDE = 3;
 
 const SKIP_IMAGE_RE =
-  /(?:^|\/)(?:icon|logo|flag_of|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-)/i;
+  /(?:^|[:\s_/-])(?:icon|logo|flag_of|signature|autograph|seal_of|coat_of_arms|insignia|commons-logo|wiktionary|wikidata|edit-|question_book|ambox|symbol_|padlock|folder|nuvola|crystal_|gnome-|oojs|semi-protection|red_pog|blue_pog|increase|decrease|steady|portal-|scan|manuscript|document)(?:$|[\s_./-])/i;
+
+const BOILERPLATE_RE =
+  /this claim was spoken|source recording is public domain|presidential debate in st\.?\s*louis/i;
 
 export function escapeHtml(text) {
   return String(text)
@@ -70,7 +73,100 @@ export function isWideImage(image) {
   return image.width / image.height >= 1.55;
 }
 
+export function isBoilerplateFact(text) {
+  return BOILERPLATE_RE.test(String(text ?? ""));
+}
+
+const TITLE_DANGLING =
+  /^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|this|is|are|was|were|be|been|as|if|than|then|so|mr|mrs|ms|dr|st)$/i;
+
+function dropDanglingTitle(text) {
+  const words = String(text ?? "").replace(/[,:;]+$/g, "").trim().split(/\s+/).filter(Boolean);
+  while (words.length > 2 && TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ""))) {
+    words.pop();
+  }
+  return words.join(" ");
+}
+
+function titleLooksUnfinished(title) {
+  const words = String(title ?? "").split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  return TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, "")) || /^it$/i.test(words[words.length - 1]);
+}
+
+function contentTitleWindow(text) {
+  const words = String(text ?? "").split(/\s+/).filter(Boolean);
+  let best = "";
+  let bestScore = -1;
+  for (let start = 0; start < words.length; start += 1) {
+    for (let count = 2; count <= 6 && start + count <= words.length; count += 1) {
+      const slice = dropDanglingTitle(words.slice(start, start + count).join(" ").replace(/[.!?]+$/g, ""));
+      if (slice.length < 8 || slice.length > 72 || titleLooksUnfinished(slice)) continue;
+      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that)\b/i.test(slice)) continue;
+      const score =
+        (/\d/.test(slice) ? 4 : 0) +
+        slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
+      if (score > bestScore) {
+        bestScore = score;
+        best = slice;
+      }
+    }
+  }
+  return best;
+}
+
+function shortCompleteTitle(text) {
+  const clean = String(text ?? "")
+    .replace(/[\u2014\u2013]/g, ", ")
+    .replace(/\s+/g, " ")
+    .replace(/[.!?]+$/g, "")
+    .trim();
+  if (!clean) return "";
+  if (clean.length <= 72) {
+    const trimmed = dropDanglingTitle(clean);
+    if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
+    return clean;
+  }
+  const clauses = clean
+    .split(/\s*[,:;]\s*/)
+    .map((clause) => dropDanglingTitle(clause))
+    .filter((clause) => clause.length >= 12 && clause.length <= 72 && !titleLooksUnfinished(clause))
+    .filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from)\b/i.test(clause));
+  if (clauses[0]) return clauses[0];
+  const cut = clean.slice(0, 56);
+  const at = cut.lastIndexOf(" ");
+  const shortened = dropDanglingTitle(at >= 12 ? cut.slice(0, at) : cut);
+  if (
+    shortened.length >= 8 &&
+    !titleLooksUnfinished(shortened) &&
+    !/^(?:i|we|they|he|she|you)\b/i.test(shortened)
+  ) {
+    return shortened;
+  }
+  return contentTitleWindow(clean) || shortened || clean.slice(0, 56);
+}
+
+function usableSlideTitle(title) {
+  const clean = String(title ?? "").trim();
+  if (!clean || clean.includes("…") || /[.!?]$/.test(clean)) return false;
+  if (clean.length > 72 || titleLooksUnfinished(clean)) return false;
+  return true;
+}
+
+export function slideTitleForPage(page) {
+  const facts = page?.facts ?? [];
+  const cited = facts.find((fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text));
+  const sourceTitle = String(cited?.sourceTitle ?? "").trim();
+  if (sourceTitle && usableSlideTitle(sourceTitle)) return shortCompleteTitle(sourceTitle);
+  const title = String(page?.title ?? "").trim();
+  if (usableSlideTitle(title)) return shortCompleteTitle(title);
+  const claim = String(page?.currentClaim ?? facts[0]?.text ?? title ?? "Topic").trim();
+  if (isBoilerplateFact(claim)) return shortCompleteTitle(title || "Topic") || "Topic";
+  return shortCompleteTitle(claim) || "Topic";
+}
+
 export function chooseSlideLayout(page) {
+  if (page?.continuationIndex) return "text";
   const images = collectSlideImages(page);
   const datapoints = page?.presentation?.datapoints ?? [];
   const hasFacts = (page?.facts?.length ?? 0) > 0;
@@ -80,8 +176,17 @@ export function chooseSlideLayout(page) {
   if (datapoints.length > 0 && images.length === 1) return "data";
   if (images.length === 1) return isWideImage(images[0]) ? "image-wide" : "image-split";
   if (images.length === 2) return "image-pair";
-  if (images.length <= 4) return "mosaic";
-  return "gallery";
+  if (images.length <= 5) return "mosaic";
+  // Keep key figures beside a mosaic, and vary 6+ image topics between mosaic and gallery.
+  if (datapoints.length > 0) return "mosaic";
+  return layoutSeed(page) % 2 === 0 ? "mosaic" : "gallery";
+}
+
+function layoutSeed(page) {
+  const raw = String(page?.id ?? page?.title ?? "");
+  let hash = 0;
+  for (const char of raw) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
 }
 
 export function slidePartsForPage(page) {
@@ -98,6 +203,10 @@ export function slidePartsForPage(page) {
       facts: facts.slice(index * FACTS_PER_SLIDE, (index + 1) * FACTS_PER_SLIDE),
       continuationIndex: index,
       continuationTotal: parts,
+      presentation:
+        index === 0
+          ? page.presentation
+          : { ...(page.presentation ?? {}), images: [], datapoints: [], heroImageUrl: "" },
     },
     continuation: index > 0,
     part: index + 1,
@@ -113,18 +222,41 @@ function factText(fact) {
   return String(fact?.text ?? "").trim();
 }
 
+function knowledgeHost(url) {
+  try {
+    return new URL(url).hostname === "knowledge.cntxt.app";
+  } catch {
+    return false;
+  }
+}
+
+function citationChipLabel(fact, href) {
+  const labeled = String(fact?.citationLabel ?? "").trim();
+  if (labeled) return labeled;
+  if (fact?.provider === "knowledge" || knowledgeHost(href)) {
+    return "Your knowledge";
+  }
+  return sourceDomain(href);
+}
+
 function sourceLinksHtml(page) {
   const seen = new Set();
   const chips = [];
   for (const fact of page?.facts ?? []) {
     const href = String(fact?.sourceUrl ?? "").trim();
-    if (!/^https?:\/\//i.test(href) || seen.has(href)) continue;
-    seen.add(href);
-    chips.push(
-      `<a class="topic-slide__source source-chip" href="${escapeHtml(href)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-        sourceDomain(href),
-      )}</a>`,
-    );
+    const knowledge = fact?.provider === "knowledge" || knowledgeHost(href);
+    const key = knowledge ? `knowledge:${citationChipLabel(fact, href)}` : href;
+    if (seen.has(key)) continue;
+    if (!knowledge && !/^https?:\/\//i.test(href)) continue;
+    seen.add(key);
+    const label = escapeHtml(citationChipLabel(fact, href));
+    if (knowledge) {
+      chips.push(`<span class="topic-slide__source source-chip">${label}</span>`);
+    } else {
+      chips.push(
+        `<a class="topic-slide__source source-chip" href="${escapeHtml(href)}" rel="noopener noreferrer" target="_blank">${label}</a>`,
+      );
+    }
   }
   if (!chips.length) return "";
   return `<div class="slide-sources" aria-label="Sources">${chips.join("")}</div>`;
@@ -218,10 +350,15 @@ function galleryHtml(images) {
   const preview = images.slice(0, 4);
   return `<div class="slide-gallery" data-gallery>
     <div class="slide-gallery__mosaic" data-count="${preview.length}">${preview
-      .map((image, index) => mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" }))
+      .map(
+        (image, index) =>
+          `<button type="button" class="slide-gallery__tile${index === 0 ? " slide-media--hero" : ""}" data-gallery-index="${index}" aria-label="${escapeHtml(
+            image.alt || `Open image ${index + 1} of ${images.length}`,
+          )}">${mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" })}</button>`,
+      )
       .join("")}</div>
     <button type="button" class="btn-tonal slide-gallery__open" data-gallery-open>View ${images.length} images</button>
-    <div class="slide-gallery__sheet" hidden data-gallery-sheet>
+    <div class="slide-gallery__sheet" hidden data-gallery-sheet role="dialog" aria-modal="true" aria-label="Image gallery" tabindex="-1">
       <div class="slide-gallery__track" data-gallery-track>${thumbs}</div>
       <div class="slide-gallery__nav">
         <button type="button" class="icon-btn" data-gallery-prev aria-label="Previous image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -234,7 +371,10 @@ function galleryHtml(images) {
 }
 
 function bodyCopyHtml(model) {
+  const figures =
+    model.layout !== "data" && model.datapoints?.length ? datapointHtml(model.datapoints) : "";
   return `${headingHtml(model)}
+    ${figures}
     ${keyFactHtml(model.keyFact)}
     ${supportListHtml(model.facts, model.keyFact ? 1 : 0)}
     ${spokenHtml(model.hook)}
@@ -242,14 +382,15 @@ function bodyCopyHtml(model) {
 }
 
 export function buildSlideModel(page, helpers = {}) {
-  const facts = page?.facts ?? [];
-  const title = helpers.title ?? String(page?.title ?? "Topic");
+  const facts = (page?.facts ?? []).filter((fact) => !isBoilerplateFact(fact?.text));
+  const title = helpers.title ?? slideTitleForPage(page);
   const eyebrow = helpers.eyebrow ?? "";
   const hook = helpers.hook ?? "";
-  const keyFact = helpers.keyFact ?? factText(facts[0]);
+  const rawKey = helpers.keyFact ?? factText(facts[0]);
+  const keyFact = isBoilerplateFact(rawKey) ? factText(facts[0]) : rawKey;
   const layout = helpers.layout ?? chooseSlideLayout(page);
   return {
-    page,
+    page: { ...page, facts: page?.facts ?? [] },
     facts,
     title,
     eyebrow,
@@ -283,10 +424,7 @@ export function renderSlideFrameHtml(page, helpers = {}) {
       .map((image) => mediaFigure(image, { eager: true }))
       .join("")}</div>`;
   } else if (layout === "mosaic") {
-    const mosaic = images.slice(0, 4);
-    media = `<div class="slide-layout__media slide-layout__media--mosaic" data-count="${mosaic.length}">${mosaic
-      .map((image, index) => mediaFigure(image, { extraClass: index === 0 ? "slide-media--hero" : "" }))
-      .join("")}</div>`;
+    media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
   } else if (layout === "gallery") {
     media = `<div class="slide-layout__media">${galleryHtml(images)}</div>`;
   }
@@ -325,14 +463,26 @@ export function bindSlideInteractions(root, { onBrokenImage } = {}) {
     });
   }
 
-  const gallery = root.querySelector("[data-gallery]");
+  for (const gallery of root.querySelectorAll("[data-gallery]")) {
+    bindGallery(gallery);
+  }
+}
+
+function focusableIn(root) {
+  return [...root.querySelectorAll("button, [href], [tabindex]:not([tabindex='-1'])")].filter(
+    (node) => !node.hasAttribute("disabled") && node.getClientRects().length > 0,
+  );
+}
+
+function bindGallery(gallery) {
   if (!gallery || gallery.dataset.bound === "1") return;
   gallery.dataset.bound = "1";
   const sheet = gallery.querySelector("[data-gallery-sheet]");
   const track = gallery.querySelector("[data-gallery-track]");
   const countEl = gallery.querySelector("[data-gallery-count]");
-  const thumbs = [...gallery.querySelectorAll("[data-gallery-index]")];
+  const thumbs = [...gallery.querySelectorAll("[data-gallery-track] [data-gallery-index]")];
   let index = 0;
+  let lastFocus = null;
 
   const paint = () => {
     thumbs.forEach((thumb, i) => thumb.classList.toggle("is-active", i === index));
@@ -341,20 +491,22 @@ export function bindSlideInteractions(root, { onBrokenImage } = {}) {
     active?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   };
 
-  const open = (next = 0) => {
+  const open = (next = 0, trigger) => {
     index = next;
+    lastFocus = trigger instanceof HTMLElement ? trigger : document.activeElement;
     if (sheet) sheet.hidden = false;
     gallery.classList.add("is-open");
     paint();
-    gallery.querySelector("[data-gallery-close]")?.focus();
+    (gallery.querySelector("[data-gallery-close]") ?? sheet)?.focus();
   };
   const close = () => {
     if (sheet) sheet.hidden = true;
     gallery.classList.remove("is-open");
-    gallery.querySelector("[data-gallery-open]")?.focus();
+    if (lastFocus instanceof HTMLElement) lastFocus.focus();
+    else gallery.querySelector("[data-gallery-open]")?.focus();
   };
 
-  gallery.querySelector("[data-gallery-open]")?.addEventListener("click", () => open(0));
+  gallery.querySelector("[data-gallery-open]")?.addEventListener("click", (event) => open(0, event.currentTarget));
   gallery.querySelector("[data-gallery-close]")?.addEventListener("click", close);
   gallery.querySelector("[data-gallery-prev]")?.addEventListener("click", () => {
     index = (index - 1 + thumbs.length) % thumbs.length;
@@ -364,16 +516,30 @@ export function bindSlideInteractions(root, { onBrokenImage } = {}) {
     index = (index + 1) % thumbs.length;
     paint();
   });
-  for (const thumb of gallery.querySelectorAll(".slide-gallery__mosaic .slide-media")) {
-    thumb.addEventListener("click", () => {
-      const i = [...gallery.querySelectorAll(".slide-gallery__mosaic .slide-media")].indexOf(thumb);
-      open(Math.max(0, i));
+  for (const tile of gallery.querySelectorAll(".slide-gallery__tile")) {
+    tile.addEventListener("click", () => {
+      open(Number(tile.getAttribute("data-gallery-index") ?? 0), tile);
     });
   }
   sheet?.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
       close();
+      return;
+    }
+    if (event.key === "Tab") {
+      const nodes = focusableIn(sheet);
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
     }
     if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -408,6 +574,8 @@ export function bindSlideInteractions(root, { onBrokenImage } = {}) {
 
 export function shouldSkipWikiFile(title) {
   const name = String(title ?? "");
-  if (/\.svg$/i.test(name)) return true;
+  if (/\.(svg|ogv|oga|ogg|ogx|webm|mp3|wav|flac|mid|midi|pdf|djvu|tif|tiff)$/i.test(name)) {
+    return true;
+  }
   return SKIP_IMAGE_RE.test(name);
 }

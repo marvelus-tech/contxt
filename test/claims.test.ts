@@ -130,6 +130,13 @@ test("extractEntityPhrases prefers Lake Ontario over loose tokens", () => {
   assert.ok(phrases.some((p) => /lake ontario/i.test(p)));
 });
 
+test("extractEntityPhrases keeps numbered names such as Apollo 11", () => {
+  const phrases = extractEntityPhrases("I wonder if Apollo 11 landed on the Moon.");
+  assert.ok(phrases.some((p) => /^apollo 11$/i.test(p)));
+  const spoken = extractEntityPhrases("Apollo eleven landed on the Moon in 1969.");
+  assert.ok(spoken.some((p) => /^apollo 11$/i.test(p)));
+});
+
 test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => {
   assert.equal(grammaticalSubjectPhrase("marie curie won two nobel prizes."), "marie curie");
   assert.equal(

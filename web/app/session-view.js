@@ -33,6 +33,7 @@ if (!sessionId) {
       await repairCitationFactsInPages(normalized.pages);
       mountTranscriptPanel({
         trigger: document.getElementById("btn-transcript"),
+        mode: "saved",
         lines: normalized.transcript ?? [],
       });
       const citedCount = normalized.pages.filter((p) => (p.facts?.length ?? 0) > 0).length;
@@ -85,8 +86,18 @@ if (!sessionId) {
         enqueuePageEnrichment(page.id, async (signal) => {
           const presentation = await enrichPagePresentation(page, { signal });
           workspace.patchPagePresentation(page.id, presentation);
+          if (presentation.imageStatus === "retry") {
+            window.setTimeout(() => {
+              enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+                workspace.patchPagePresentation(
+                  page.id,
+                  await enrichPagePresentation(page, { signal: retrySignal }),
+                );
+              }).catch(() => {});
+            }, 1200);
+          }
         }).catch(() => {
-          workspace.patchPagePresentation(page.id, { imageStatus: "miss" });
+          workspace.patchPagePresentation(page.id, { imageStatus: "retry" });
         });
       }
 

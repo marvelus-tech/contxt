@@ -5,9 +5,33 @@
 
 const PANEL_ID = "cntxt-transcript-sheet";
 
-function ensurePanel() {
+function panelCopy(mode) {
+  if (mode === "saved") {
+    return {
+      title: "Transcript",
+      status: "Saved session",
+      empty: "No transcript was saved for this session.",
+      hint: "This is the saved transcript.",
+    };
+  }
+  return {
+    title: "Live transcript",
+    status: "Waiting for speech",
+    empty: "Finished sentences appear here while CNTXT listens.",
+    hint: "Closing this panel keeps recording going.",
+  };
+}
+
+function ensurePanel(mode = "live") {
   let panel = document.getElementById(PANEL_ID);
-  if (panel) return panel;
+  const copy = panelCopy(mode);
+  if (panel) {
+    panel.querySelector("#cntxt-transcript-title").textContent = copy.title;
+    panel.querySelector("#cntxt-transcript-status").textContent = copy.status;
+    panel.querySelector("#cntxt-transcript-empty").textContent = copy.empty;
+    panel.querySelector(".transcript-sheet__hint").textContent = copy.hint;
+    return panel;
+  }
   panel = document.createElement("section");
   panel.id = PANEL_ID;
   panel.className = "transcript-sheet";
@@ -18,16 +42,16 @@ function ensurePanel() {
   panel.innerHTML = `
     <div class="transcript-sheet__card">
       <header class="transcript-sheet__head">
-        <h2 id="cntxt-transcript-title">Live transcript</h2>
-        <p class="transcript-sheet__status" id="cntxt-transcript-status">Waiting for speech</p>
+        <h2 id="cntxt-transcript-title">${copy.title}</h2>
+        <p class="transcript-sheet__status" id="cntxt-transcript-status">${copy.status}</p>
       </header>
       <div class="transcript-sheet__body" id="cntxt-transcript-body" tabindex="0">
-        <p class="transcript-sheet__empty" id="cntxt-transcript-empty">Finished sentences appear here while CNTXT listens.</p>
+        <p class="transcript-sheet__empty" id="cntxt-transcript-empty">${copy.empty}</p>
         <ol class="transcript-sheet__lines" id="cntxt-transcript-lines"></ol>
         <p class="transcript-sheet__partial" id="cntxt-transcript-partial" hidden></p>
       </div>
       <footer class="transcript-sheet__controls">
-        <p class="transcript-sheet__hint">Closing this panel keeps recording going.</p>
+        <p class="transcript-sheet__hint">${copy.hint}</p>
         <button type="button" class="btn-secondary" id="cntxt-transcript-close">Close</button>
       </footer>
     </div>
@@ -44,7 +68,8 @@ export function mountTranscriptPanel(options = {}) {
   const trigger = options.trigger ?? document.getElementById("btn-transcript");
   if (!trigger) return null;
 
-  const panel = ensurePanel();
+  const mode = options.mode === "saved" ? "saved" : "live";
+  const panel = ensurePanel(mode);
   const closeBtn = panel.querySelector("#cntxt-transcript-close");
   const linesEl = panel.querySelector("#cntxt-transcript-lines");
   const emptyEl = panel.querySelector("#cntxt-transcript-empty");
@@ -85,10 +110,11 @@ export function mountTranscriptPanel(options = {}) {
       li.textContent = text;
       const latest = index === clean.length - 1;
       li.className = latest ? "is-latest" : "is-prior";
-      if (animateLast && latest && !seen.has(text)) {
+      const seenKey = `${index}:${text}`;
+      if (animateLast && latest && !seen.has(seenKey)) {
         li.dataset.animate = "enter";
       }
-      seen.add(text);
+      seen.add(seenKey);
       linesEl.appendChild(li);
     });
     emptyEl.hidden = clean.length > 0 || Boolean(partialEl.textContent);
@@ -154,7 +180,8 @@ export function mountTranscriptPanel(options = {}) {
     trigger.classList.toggle("is-hearing", state === "hearing");
     trigger.dataset.listen = state ?? "idle";
     if (statusEl) {
-      if (state === "hearing") statusEl.textContent = "Receiving speech";
+      if (mode === "saved") statusEl.textContent = "Saved session";
+      else if (state === "hearing") statusEl.textContent = "Receiving speech";
       else if (state === "listening") statusEl.textContent = "Listening";
       else if (state === "paused") statusEl.textContent = "Paused";
       else statusEl.textContent = "Transcript";

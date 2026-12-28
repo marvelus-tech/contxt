@@ -21,6 +21,15 @@ test("extractDatapointsFromFacts skips bare years", () => {
   assert.equal(points.length, 0);
 });
 
+test("extractDatapointsFromFacts skips dates and session boilerplate", () => {
+  const facts = [
+    { text: "This claim was spoken in the opening of the 11 Oct 1992 presidential debate in St. Louis." },
+    { text: "The debate was held on 11 October 1992 in St. Louis." },
+  ];
+  const points = extractDatapointsFromFacts(facts);
+  assert.equal(points.length, 0);
+});
+
 test("extractDatapointsFromFacts skips numbers that appear in article titles", () => {
   const facts = [{ text: "The Northrop P-61 Black Widow was a night fighter." }];
   const points = extractDatapointsFromFacts(facts, {

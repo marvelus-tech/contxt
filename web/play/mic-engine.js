@@ -378,6 +378,19 @@ function extractEntityPhrases(text) {
     }
     add(word);
   }
+  const numberWord = [...WRITTEN_NUMBER_WORDS].join("|");
+  const numbered = new RegExp(
+    `\\b(${CAP_TOKEN}(?:\\s+${CAP_TOKEN})*)\\s+(\\d{1,3}|${numberWord})\\b`,
+    "gu"
+  );
+  for (const match of text.matchAll(numbered)) {
+    const name = match[1];
+    const rawNumber = match[2];
+    if (/^(?:1\d{3}|20\d{2})$/.test(rawNumber)) continue;
+    const digits = writtenNumberToDigits(rawNumber);
+    add(`${name} ${digits ?? rawNumber}`);
+    if (digits && digits !== rawNumber) add(`${name} ${rawNumber}`);
+  }
   out.sort((a, b) => b.length - a.length || a.localeCompare(b));
   return out;
 }
@@ -561,8 +574,37 @@ function isPlausibleSubjectPhrase(phrase) {
   return true;
 }
 var SUBJECT_VERB = /\b(?:is|are|was|were|am|been|being|has|have|had|does|do|did|won|win|wins|became|become|becomes|contains|contain|contained|released|releases|release|played|plays|play|painted|paints|paint|flows|flow|flowed|ran|run|runs|dissolved|dissolves|dissolve|used|uses|known|made|make|makes|served|serve|serves|founded|wrote|write|writes|built|build|builds|created|create|creates|invented|discovered|led|leads|ruled|died|lived|lives|moved|joined|started|began|ended|signed|passed|elected|named|called|located|lies|stands|covers|includes|belongs|orbits|converted|convert|converts)\b/i;
+function writtenNumberToDigits(raw) {
+  const key = raw.toLowerCase();
+  const small = {
+    zero: 0,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    eleven: 11,
+    twelve: 12,
+    thirteen: 13,
+    fourteen: 14,
+    fifteen: 15,
+    sixteen: 16,
+    seventeen: 17,
+    eighteen: 18,
+    nineteen: 19,
+    twenty: 20
+  };
+  if (key in small) return String(small[key]);
+  if (/^\d{1,4}$/.test(raw)) return raw;
+  return void 0;
+}
 function stripClaimLead(claimText) {
-  return claimText.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "").replace(/[.?!]["')\]]?\s*$/u, "").trim();
+  return claimText.replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s+(?:if|whether|about)?\s*/i, "").replace(/^\s*(?:if|whether)\s+/i, "").replace(/[.?!]["')\]]?\s*$/u, "").trim();
 }
 function titleCasePhrase(phrase) {
   return phrase.replace(
@@ -597,12 +639,16 @@ function subjectLookupPhrases(claimText) {
     }
   };
   const subject = grammaticalSubjectPhrase(claimText);
+  const entities = extractEntityPhrases(stripClaimLead(claimText));
+  for (const phrase of entities) {
+    if (/\b\d{1,3}\b/.test(phrase)) add(phrase);
+  }
   add(subject);
   if (subject) {
     const words = subject.split(/\s+/).filter(Boolean);
     for (let n = words.length - 1; n >= 2; n -= 1) add(words.slice(0, n).join(" "));
   }
-  for (const phrase of extractEntityPhrases(stripClaimLead(claimText))) add(phrase);
+  for (const phrase of entities) add(phrase);
   return out;
 }
 function claimSubjectPhrases(claimText) {
@@ -1836,8 +1882,9 @@ async function resolveSubjectPage(claimText, fetchImpl) {
   const uniqueDirect = [...new Map(
     [...direct.values()].map((page) => [page.title.toLowerCase(), page])
   ).values()];
-  if (subjectPage && !subjectPage.disambiguation && canonicalSenseIsStrong(subjectPage, claimText, subject || subjectPage.title)) {
-    return { page: subjectPage, subject: subject || subjectPage.title };
+  const specificEarly = specificNumberedEntity(claimText);
+  if (subjectPage && !subjectPage.disambiguation && !(specificEarly && pageMissesSpecificEntity(subjectPage, specificEarly)) && canonicalSenseIsStrong(subjectPage, claimText, subject || subjectPage.title)) {
+    return { page: subjectPage, subject: specificEarly || subject || subjectPage.title };
   }
   const prefixSeed = subject || phrases[0] || "";
   const rankedTitles = [];
@@ -1893,8 +1940,29 @@ async function resolveSubjectPage(claimText, fetchImpl) {
   if (!picked && subjectPage && !subjectPage.disambiguation) {
     picked = subjectPage;
   }
+  const specific = specificNumberedEntity(claimText);
+  if (specific && (!picked || pageMissesSpecificEntity(picked, specific))) {
+    const specificPages = await fetchPagesByTitles([specific], fetchImpl, true);
+    const specificPage = [...specificPages.values()].find(
+      (page) => !page.missing && !page.disambiguation
+    );
+    if (specificPage) picked = specificPage;
+    else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
+  }
   if (!picked) return null;
-  return { page: picked, subject: subject || picked.title };
+  return { page: picked, subject: specific || subject || picked.title };
+}
+function specificNumberedEntity(claimText) {
+  return extractEntityPhrases(claimText).find(
+    (phrase) => /\b\d{1,3}\b/.test(phrase) && !/\b(?:1\d{3}|20\d{2})\b/.test(phrase)
+  );
+}
+function pageMissesSpecificEntity(page, specific) {
+  const title = page.title.toLowerCase();
+  const want = specific.toLowerCase();
+  if (title.includes(want)) return false;
+  const head = want.replace(/\s+\d+\s*$/, "").trim();
+  return Boolean(head) && (title === head || title.startsWith(`${head} `));
 }
 function wikipediaUrlForTitle(title) {
   return `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
@@ -1987,18 +2055,6 @@ var stopWords = /* @__PURE__ */ new Set([
   "to",
   "was",
   "were"
-]);
-var topicTitleJunk = /* @__PURE__ */ new Set([
-  "wonder",
-  "wondering",
-  "interesting",
-  "species",
-  "really",
-  "very",
-  "they",
-  "them",
-  "their",
-  "there"
 ]);
 function normalizeClaim(text) {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -2131,47 +2187,65 @@ var HeuristicClaimExtractor = class {
     };
   }
 };
-var TOPIC_TITLE_MAX = 56;
+var TOPIC_TITLE_MAX = 72;
+var TOPIC_TITLE_CUT = 56;
 var MERGE_JACCARD = 0.34;
 var MERGE_JACCARD_DISJOINT = 0.4;
 var HeuristicTopicGrouper = class {
   async group(claim, topics, context) {
     const tokens = [...new Set(contentTokens(claim.text))];
-    const claimEntities = entityPhrasesToTokens(extractEntityPhrases(claim.text));
+    const claimPhrases = [
+      ...extractEntityPhrases(claim.text),
+      ...claimSubjectPhrases(claim.text)
+    ];
+    const claimEntities = entityPhrasesToTokens(claimPhrases);
+    const specificClaim = specificTopicPhrases(claimPhrases);
     let best;
+    let sharedTopic;
     for (const topic2 of topics) {
       const union = /* @__PURE__ */ new Set([...tokens, ...topic2.tokens]);
       const overlap = tokens.filter((token) => topic2.tokens.includes(token));
       const score = union.size ? overlap.length / union.size : 0;
-      const topicEntities = entityPhrasesToTokens(
-        extractEntityPhrases(topic2.title.replace(/\s+/g, " "))
-      );
+      const topicPhrases = [
+        ...extractEntityPhrases(topic2.title.replace(/\s+/g, " ")),
+        topic2.title
+      ];
+      const topicEntities = entityPhrasesToTokens(topicPhrases);
+      if (specificClaim.some((phrase) => topicMentionsPhrase(topic2, phrase))) {
+        sharedTopic = topic2;
+      }
       if (!best || score > best.score) best = { topic: topic2, score, topicEntities };
     }
     const disjoint = !!best && claimEntities.length > 0 && best.topicEntities.length > 0 && !claimEntities.some((t) => best.topicEntities.includes(t));
     const mergeThreshold = disjoint ? MERGE_JACCARD_DISJOINT : MERGE_JACCARD;
+    if (sharedTopic) {
+      sharedTopic.claimIds.push(claim.id);
+      sharedTopic.tokens = [.../* @__PURE__ */ new Set([...sharedTopic.tokens, ...tokens])];
+      return sharedTopic;
+    }
     if (best && best.score >= mergeThreshold) {
       best.topic.claimIds.push(claim.id);
       best.topic.tokens = [.../* @__PURE__ */ new Set([...best.topic.tokens, ...tokens])];
       return best.topic;
     }
-    const entityPhrases = extractEntityPhrases(claim.text);
-    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
-    const stem = titleTokens.length > 0 ? titleTokens : tokens.filter((token) => token !== "wonder" && token !== "wondering");
-    let title;
-    if (entityPhrases[0] && entityPhrases[0].length >= 3) {
-      title = entityPhrases[0].length > TOPIC_TITLE_MAX ? `${entityPhrases[0].slice(0, TOPIC_TITLE_MAX - 1).trimEnd()}\u2026` : entityPhrases[0];
-    } else {
-      const anchor = context?.discourse?.primaryAnchor;
-      if (anchor && !topicTitleJunk.has(anchor)) {
-        const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
-        const rest = stem.filter((token) => token !== anchor).slice(0, 2).map((token) => token[0]?.toUpperCase() + token.slice(1));
-        title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
-      } else if (stem.length > 0) {
-        title = stem.slice(0, 3).map((token) => token[0]?.toUpperCase() + token.slice(1)).join(" ");
-      } else {
-        title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+    const recent = topics[topics.length - 1];
+    if (recent) {
+      const shared = tokens.filter((token) => recent.tokens.includes(token) && token.length >= 5);
+      if (shared.length >= 2 || shared.some((token) => token.length >= 8)) {
+        recent.claimIds.push(claim.id);
+        recent.tokens = [.../* @__PURE__ */ new Set([...recent.tokens, ...tokens])];
+        return recent;
       }
+    }
+    const entityPhrases = extractEntityPhrases(claim.text).filter(
+      (phrase) => usableTopicPhrase(phrase) && claim.text.includes(phrase)
+    );
+    const preferredTitle = entityPhrases.find((phrase) => /\d/.test(phrase) || phrase.split(/\s+/).length >= 2) || entityPhrases[0];
+    let title;
+    if (preferredTitle && preferredTitle.length >= 3) {
+      title = shortCompleteTitle(preferredTitle);
+    } else {
+      title = displayPageTitle("", claim.text);
     }
     const topic = {
       id: `topic-${topics.length + 1}`,
@@ -2198,26 +2272,104 @@ function escapeHtml(value) {
     (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
   );
 }
-var HEADLINE_MAX = 56;
+function usableTopicPhrase(phrase) {
+  const clean = phrase.replace(/\s+/g, " ").trim();
+  const words = clean.split(" ").filter(Boolean);
+  if (words.length === 0 || words.length > 6 || clean.length < 3) return false;
+  if (words.some((word) => /^(?:i|we|you|they|he|she|it|me|my|our|mr|mrs|ms|dr|st)\.?$/i.test(word))) {
+    return false;
+  }
+  if (/^(?:this|that|these|those|tonight|over|here|there|since|now|did|some|and|say|but|then|we've|we're|don't|didn't|nobody|little|long|same|new|personal)$/i.test(clean)) {
+    return false;
+  }
+  if (/'/.test(clean) && words.length === 1) return false;
+  if (words.length === 1 && clean.length < 4) return false;
+  if (/\b(?:came|went|put|ranks|going|because|treated|worked|seen|heard)\b/i.test(clean)) return false;
+  if (words.length >= 2 && !words.every((word) => /^[A-Z0-9]/.test(word))) return false;
+  return words.some((word) => /^[A-Z]/.test(word) || /\d/.test(word));
+}
+function specificTopicPhrases(phrases) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const phrase of phrases) {
+    const clean = phrase.replace(/\s+/g, " ").trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) continue;
+    if (!(/\d/.test(clean) || clean.split(/\s+/).length >= 2)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  out.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  return out;
+}
+function topicMentionsPhrase(topic, phrase) {
+  const want = normalizeClaim(phrase);
+  if (!want) return false;
+  const title = normalizeClaim(topic.title);
+  if (title.includes(want)) return true;
+  if (want.includes(title) && title.split(" ").filter(Boolean).length >= 2) return true;
+  const tokens = want.split(" ").filter((token) => token.length > 1);
+  return tokens.length >= 2 && tokens.every((token) => topic.tokens.includes(token) || title.includes(token));
+}
+var TITLE_DANGLING = /^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|this|is|are|was|were|be|been|as|if|than|then|so|mr|mrs|ms|dr|st)$/i;
+function dropDanglingTitle(text) {
+  const words = text.replace(/[,:;]+$/g, "").trim().split(/\s+/).filter(Boolean);
+  while (words.length > 2 && TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, ""))) {
+    words.pop();
+  }
+  return words.join(" ");
+}
+function titleLooksUnfinished(title) {
+  const words = title.split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  return TITLE_DANGLING.test(words[words.length - 1].replace(/[^A-Za-z]/g, "")) || /^(?:it)$/i.test(words[words.length - 1]);
+}
+function contentTitleWindow(text) {
+  const words = text.split(/\s+/).filter(Boolean);
+  let best = "";
+  let bestScore = -1;
+  for (let start = 0; start < words.length; start += 1) {
+    for (let count = 2; count <= 6 && start + count <= words.length; count += 1) {
+      const slice = dropDanglingTitle(words.slice(start, start + count).join(" ").replace(/[.!?]+$/g, ""));
+      if (slice.length < 8 || slice.length > TOPIC_TITLE_MAX || titleLooksUnfinished(slice)) continue;
+      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that)\b/i.test(slice)) continue;
+      const score = (/\d/.test(slice) ? 4 : 0) + slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
+      if (score > bestScore) {
+        bestScore = score;
+        best = slice;
+      }
+    }
+  }
+  return best;
+}
+function shortCompleteTitle(text) {
+  const clean = text.replace(/[\u2014\u2013]/g, ", ").replace(/\s+/g, " ").replace(/[.!?]+$/g, "").trim();
+  if (!clean) return "";
+  if (clean.length <= TOPIC_TITLE_MAX) {
+    const trimmed = dropDanglingTitle(clean);
+    if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
+    return clean;
+  }
+  const clauses = clean.split(/\s*[,:;]\s*/).map((clause) => dropDanglingTitle(clause)).filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause)).filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from)\b/i.test(clause));
+  if (clauses[0]) return clauses[0];
+  const cut = clean.slice(0, TOPIC_TITLE_CUT);
+  const at = cut.lastIndexOf(" ");
+  const shortened = dropDanglingTitle(at >= 12 ? cut.slice(0, at) : cut);
+  if (shortened.length >= 8 && !titleLooksUnfinished(shortened) && !/^(?:i|we|they|he|she|you)\b/i.test(shortened)) {
+    return shortened;
+  }
+  return contentTitleWindow(clean) || shortened || clean.slice(0, TOPIC_TITLE_CUT);
+}
 function displayPageTitle(topicTitle, claimText) {
   const title = topicTitle.trim();
   const claim = claimText.trim();
-  if (!title || !claim) return title || claim;
+  if (!title || !claim) return shortCompleteTitle(title || claim);
   const words = title.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return title;
-  if (words.length <= 4) {
-    const allTitleCase = words.every((word) => /^[A-Z]/.test(word));
-    if (allTitleCase && claim.length > title.length + 6) {
-      const short = claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}\u2026` : claim;
-      return short;
-    }
-  }
-  if (words.length > 4) return title;
-  const titleNorm = normalizeClaim(title);
-  const claimNorm = normalizeClaim(claim);
-  const titleLooksStemmed = claimNorm.length > titleNorm.length + 10 && (claimNorm.includes(titleNorm) || words.every((word) => claimNorm.includes(normalizeClaim(word))));
-  if (!titleLooksStemmed) return title;
-  return claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}\u2026` : claim;
+  const looksLikeSentence = /[.!?]$/.test(title) || words.length > 8;
+  if (!looksLikeSentence && words.length > 0) return shortCompleteTitle(title);
+  const specific = extractEntityPhrases(claim).filter((phrase) => usableTopicPhrase(phrase) && claim.includes(phrase)).sort((a, b) => b.length - a.length)[0];
+  if (specific) return shortCompleteTitle(specific);
+  return shortCompleteTitle(claim);
 }
 function pageClaim(claim) {
   return {
