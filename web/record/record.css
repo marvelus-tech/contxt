@@ -254,25 +254,65 @@ body.record-live .record-layout .insight-stage__head--live .transcript-launch {
   }
 }
 
+@media (max-width: 420px) and (min-width: 361px) {
+  /* Two photos plus a knowledge fact leave the citation on the recording bar. */
+  body.record-live .slide-layout:has(.topic-slide__support) {
+    gap: 0.4rem;
+    padding: 0.6rem;
+  }
+
+  body.record-live .slide-layout--image-pair:has(.topic-slide__support) .slide-media {
+    max-height: 8.5rem;
+  }
+}
+
 @media (max-width: 360px) {
   body.record-live .slide-layout {
     padding: 0.6rem;
     gap: 0.4rem;
   }
 
+  /* At 360 a second photo pushes the citation under the recording bar. */
+  body.record-live .slide-layout--image-pair .slide-gallery--compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.record-live .slide-layout--image-pair .slide-gallery--compact .slide-media:nth-of-type(n + 2) {
+    display: none;
+  }
+
   body.record-live .slide-gallery__mosaic .slide-gallery__tile.slide-media--hero,
   body.record-live .slide-gallery__mosaic .slide-media--hero,
   body.record-live .slide-layout--image-split .slide-media,
-  body.record-live .slide-layout--image-wide .slide-media {
+  body.record-live .slide-layout--image-wide .slide-media,
+  body.record-live .slide-layout--image-pair .slide-media {
+    width: 100%;
     max-height: 5.5rem;
     aspect-ratio: 2 / 1;
   }
 
   body.record-live .slide-layout--image-split .slide-media.is-portrait,
   body.record-live .slide-layout--image-wide .slide-media.is-portrait,
+  body.record-live .slide-layout--image-pair .slide-media.is-portrait,
   body.record-live .slide-gallery__mosaic .slide-media--hero.is-portrait {
     max-height: 7.5rem;
     aspect-ratio: 16 / 9;
+  }
+
+  /* A private knowledge fact adds a line. Keep its citation above the recording bar. */
+  body.record-live .slide-layout:has(.topic-slide__support) {
+    gap: 0.28rem;
+    padding: 0.5rem;
+  }
+
+  body.record-live .slide-layout:has(.topic-slide__support) .slide-media,
+  body.record-live .slide-layout:has(.topic-slide__support) .slide-gallery__mosaic .slide-media--hero {
+    max-height: 4rem;
+  }
+
+  body.record-live .slide-layout:has(.topic-slide__support) .slide-gallery__open {
+    margin-top: 0.2rem;
+    min-height: 2rem;
   }
 
   body.record-live .topic-slide__title {
