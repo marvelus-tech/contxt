@@ -142,10 +142,32 @@ function sourceDomain(url) {
     if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
     if (host === "wikidata.org" || host.endsWith(".wikidata.org")) return "Wikidata";
     if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    if (host === "knowledge.cntxt.app") return "Your knowledge";
     return host;
   } catch {
     return "Source";
   }
+}
+
+function factCitationLabel(fact) {
+  const labeled = String(fact?.citationLabel ?? "").trim();
+  if (labeled) return labeled;
+  if (fact?.provider === "knowledge") {
+    return String(fact?.sourceTitle ?? "Your knowledge").trim();
+  }
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  return sourceUrl ? sourceDomain(sourceUrl) : "";
+}
+
+function factCitationHref(fact) {
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return "";
+  try {
+    if (new URL(sourceUrl).hostname === "knowledge.cntxt.app") return "";
+  } catch {
+    return "";
+  }
+  return sourceUrl;
 }
 
 function truncate(text, max) {
@@ -455,12 +477,15 @@ export function createInsightWorkspace(refs, options = {}) {
       const factLine = fact
         ? `<p class="row-fact">${escapeHtml(factDisplayText(fact))}</p>`
         : "";
-      const sourceLine =
-        fact?.sourceUrl && live
-          ? `<a class="row-source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-              sourceDomain(fact.sourceUrl),
+      const citationHref = fact ? factCitationHref(fact) : "";
+      const citationText = fact ? factCitationLabel(fact) : "";
+      const sourceLine = citationText
+        ? citationHref && live
+          ? `<a class="row-source" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+              citationText,
             )}</a>`
-          : "";
+          : `<span class="row-source">${escapeHtml(citationText)}</span>`
+        : "";
       const label = feedRowLabel(event, page);
       li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
         badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
@@ -492,11 +517,14 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function factCardMarkup(fact, i, animateAttrs) {
-    const sourceUrl = String(fact.sourceUrl ?? "").trim();
-    const sourceLink = /^https?:\/\//i.test(sourceUrl)
-      ? `<a class="fact-card__source source-chip" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-          sourceDomain(sourceUrl),
-        )}</a>`
+    const citationHref = factCitationHref(fact);
+    const citationText = factCitationLabel(fact);
+    const sourceLink = citationText
+      ? citationHref
+        ? `<a class="fact-card__source source-chip" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+            citationText,
+          )}</a>`
+        : `<span class="fact-card__source source-chip">${escapeHtml(citationText)}</span>`
       : "";
     return `<li class="fact-card"${animateAttrs}>
         <div class="fact-card__head">
@@ -596,9 +624,12 @@ export function createInsightWorkspace(refs, options = {}) {
       ? `<p class="topic-slide__insight">${escapeHtml(insightText)}</p>`
       : "";
     const source = primarySourceFact(page);
-    const sourceHref = String(source?.sourceUrl ?? "").trim();
-    const sourceBlock = /^https?:\/\//i.test(sourceHref)
-      ? `<a class="topic-slide__source source-chip" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourceDomain(sourceHref))}</a>`
+    const sourceHref = source ? factCitationHref(source) : "";
+    const sourceLabel = source ? factCitationLabel(source) : "";
+    const sourceBlock = sourceLabel
+      ? sourceHref
+        ? `<a class="topic-slide__source source-chip" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourceLabel)}</a>`
+        : `<span class="topic-slide__source source-chip">${escapeHtml(sourceLabel)}</span>`
       : "";
     const legacyFacts =
       showInsight || factsFallback

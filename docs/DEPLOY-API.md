@@ -69,7 +69,7 @@ Google OAuth redirect URI (authorized, unchanged):
 
 ## Deploy
 
-After migration **0003_auth_exchange_codes** is applied on remote D1:
+After migration **0004_knowledge_bases** is applied on remote D1:
 
 ```bash
 cd workers/api
@@ -89,6 +89,8 @@ npx wrangler d1 migrations apply contxt-api --remote --config wrangler.merged.js
 ```
 
 New table: `auth_exchange_codes` (one-time handoff from API to GitHub Pages).
+
+Migration **0004_knowledge_bases** adds `knowledge_bases`, `knowledge_sources`, and `knowledge_chunks`. Website page text and original PDFs reuse the existing `contxt-snapshots` R2 bucket. No new bindings or secrets.
 
 ## GitHub Pages config
 

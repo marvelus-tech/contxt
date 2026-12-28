@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  crawlProgress,
+  createCrawlState,
+  fetchPublicUrl,
+  runCrawlBatch,
+} from "../pipeline/api/knowledge-crawl.js";
+import {
+  parseRobotsTxt,
+  robotsAllows,
+  extractReadableText,
+} from "../pipeline/api/knowledge-html.js";
+import {
+  hostnameLooksInternal,
+  isPrivateAddress,
+  parsePublicHttpUrl,
+} from "../pipeline/api/knowledge-ssrf.js";
+
+const PUBLIC_IP = async () => ["93.184.216.34"];
+
+function html(title: string, body: string, links: string[] = []): string {
+  const anchors = links.map((href) => `<a href="${href}">${href}</a>`).join("");
+  return `<html><head><title>${title}</title></head><body><main><h1>${title}</h1><p>${body}</p>${anchors}</main></body></html>`;
+}
+
+test("SSRF checks block private hosts, IPs, and credentialed URLs", () => {
+  assert.equal(hostnameLooksInternal("localhost"), true);
+  assert.equal(hostnameLooksInternal("127.0.0.1"), true);
+  assert.equal(isPrivateAddress("10.0.0.8"), true);
+  assert.equal(isPrivateAddress("192.168.1.9"), true);
+  assert.equal(isPrivateAddress("169.254.169.254"), true);
+  assert.equal(isPrivateAddress("8.8.8.8"), false);
+  const blocked = parsePublicHttpUrl("http://127.0.0.1/admin");
+  assert.ok("error" in blocked);
+  const creds = parsePublicHttpUrl("https://user:pass@example.com");
+  assert.ok("error" in creds);
+});
+
+test("crawler refuses redirects onto private addresses", async () => {
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "https://example.com/start") {
+      return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } });
+    }
+    return new Response("no", { status: 404 });
+  };
+  const result = await fetchPublicUrl("https://example.com/start", {
+    fetchImpl,
+    resolveHost: PUBLIC_IP,
+  }, "text/html");
+  assert.ok("error" in result);
+  assert.match(result.error, /private or internal/i);
+});
+
+test("robots.txt disallow is respected", () => {
+  const rules = parseRobotsTxt("User-agent: *\nDisallow: /private\nAllow: /private/ok\n");
+  assert.equal(robotsAllows("https://example.com/about", rules), true);
+  assert.equal(robotsAllows("https://example.com/private/team", rules), false);
+  assert.equal(robotsAllows("https://example.com/private/ok", rules), true);
+});
+
+test("readable extraction prefers main content", () => {
+  const text = extractReadableText(
+    "<html><body><nav>Menu Home About</nav><main><p>Northwind Studio designs solar canopies for civic buildings.</p></main></body></html>",
+  );
+  assert.match(text, /solar canopies/);
+  assert.doesNotMatch(text, /Menu Home About/);
+});
+
+test("readable extraction drops menu chrome without a main landmark", () => {
+  const text = extractReadableText(
+    `<html><body>
+      <div class="menu mainmenu"><ul><li>Home</li><li>Download</li><li>Support</li></ul></div>
+      <div class="rightsidebar"><h4>Common Links</h4><ul><li>SQL Syntax</li></ul></div>
+      <p>SQLite is a C-language library that implements a small, fast SQL database engine.</p>
+    </body></html>`,
+  );
+  assert.match(text, /C-language library/);
+  assert.doesNotMatch(text, /Common Links/);
+  assert.doesNotMatch(text, /Download Support/);
+  assert.match(text, /engine\./);
+});
+
+test("website crawl follows internal links, uses sitemap, and reports counts", async () => {
+  const pages: Record<string, string> = {
+    "https://client.example/robots.txt": "User-agent: *\nDisallow: /hidden\nSitemap: https://client.example/sitemap.xml\n",
+    "https://client.example/sitemap.xml":
+      "<urlset><url><loc>https://client.example/services</loc></url></urlset>",
+    "https://client.example/": html(
+      "Northwind Studio",
+      "Northwind Studio builds solar canopies and publishes project notes for clients.",
+      ["/about", "/hidden", "https://other.example/out"],
+    ),
+    "https://client.example/about": html(
+      "About Northwind",
+      "The studio was founded to design civic solar canopies with published performance data.",
+    ),
+    "https://client.example/services": html(
+      "Services",
+      "Services include canopy design, structural review, and on-site commissioning for civic projects.",
+    ),
+    "https://client.example/hidden": html("Hidden", "This page should not be imported because robots.txt blocks it."),
+  };
+
+  const fetchImpl = async (input: RequestInfo | URL) => {
+    const url = String(input).replace(/\/$/, "") === "https://client.example" ? "https://client.example/" : String(input);
+    const body = pages[url] ?? pages[String(input)];
+    if (!body) return new Response("missing", { status: 404, headers: { "content-type": "text/plain" } });
+    const type = url.endsWith(".txt")
+      ? "text/plain"
+      : url.endsWith(".xml")
+        ? "application/xml"
+        : "text/html";
+    return new Response(body, { status: 200, headers: { "content-type": type } });
+  };
+
+  const created = createCrawlState("https://client.example/");
+  assert.ok(!("error" in created));
+  if ("error" in created) throw new Error("seed");
+  let state = created;
+  let done = false;
+  for (let i = 0; i < 12 && !done; i += 1) {
+    const step = await runCrawlBatch(state, { fetchImpl, resolveHost: PUBLIC_IP });
+    state = step.state;
+    done = step.done;
+  }
+  const progress = crawlProgress(state);
+  assert.equal(done, true);
+  assert.ok(progress.included >= 3, `included ${progress.included}`);
+  assert.ok(progress.includedLinks.some((row) => row.url.includes("/about")));
+  assert.ok(progress.includedLinks.some((row) => row.url.includes("/services")));
+  assert.ok(progress.skippedLinks.some((row) => /robots/i.test(row.reason)));
+  assert.equal(progress.includedLinks.some((row) => row.url.includes("other.example")), false);
+});

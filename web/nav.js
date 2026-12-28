@@ -33,6 +33,7 @@ function signedIn() {
 
 function currentId(root) {
   const path = location.pathname.replace(/\/index\.html$/, "/");
+  if (path.includes("/app/knowledge")) return "knowledge";
   if (path.includes("/app/sessions.html") || path.includes("/app/session.html")) return "mine";
   if (path.includes("/sessions/record")) return "record";
   if (path.includes("/1992-debate")) return "demo";
@@ -46,6 +47,7 @@ function items(root, authed) {
   const list = [{ id: "sessions", href: `${root}sessions/`, label: "Sessions" }];
   if (authed) {
     list.push({ id: "mine", href: `${root}app/sessions.html`, label: "My sessions" });
+    list.push({ id: "knowledge", href: `${root}app/knowledge.html`, label: "Knowledge" });
   }
   list.push({ id: "demo", href: `${root}sessions/1992-debate/`, label: "Demo" });
   list.push({ id: "questions", href: `${root}sessions/help/faq.html`, label: "Questions" });

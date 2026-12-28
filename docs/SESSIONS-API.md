@@ -43,6 +43,26 @@ Default **visibility** is `private`. Publish flow sets `pending` until a maintai
 | POST | `/api/sessions/:id/publish-request` | Bearer | Sets `visibility: pending` |
 | POST | `/api/sessions/:id/append` | Bearer | **Stub (501)**. See incremental ingest design. |
 
+## Knowledge bases
+
+All routes require a bearer session. Every query is scoped to the signed-in user.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/knowledge-bases` | List knowledge bases |
+| POST | `/api/knowledge-bases` | Body `{ "name" }` |
+| GET | `/api/knowledge-bases/:id` | Base plus sources and crawl results |
+| PATCH | `/api/knowledge-bases/:id` | Body `{ "name" }` |
+| DELETE | `/api/knowledge-bases/:id` | Delete base and sources |
+| POST | `/api/knowledge-bases/:id/sources/website` | Body `{ "url" }`. Starts an incremental crawl. |
+| POST | `/api/knowledge-bases/:id/sources/:sourceId/crawl-step` | Process the next crawl batch |
+| POST | `/api/knowledge-bases/:id/sources/:sourceId/refresh` | Recrawl a website |
+| POST | `/api/knowledge-bases/:id/sources/pdf` | Multipart `file` PDF upload |
+| DELETE | `/api/knowledge-bases/:id/sources/:sourceId` | Remove a source |
+| POST | `/api/knowledge/retrieve` | Body `{ "text", "knowledgeBaseIds" }` |
+
+`POST /api/research` accepts optional `knowledgeBaseIds`. Matching private knowledge is preferred and combined with public research. Private document text is not sent to Tavily, Fact Check, or Wikipedia.
+
 ## Snapshot JSON shape
 
 Same as Record **Download JSON**:

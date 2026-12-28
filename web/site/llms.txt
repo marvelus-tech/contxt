@@ -24,6 +24,7 @@ Checkable statistic and factual claims can trigger research. Cited facts must in
 - /cntxt/sessions/1992-debate/ sample preloaded session
 - /cntxt/app/ sign in
 - /cntxt/app/sessions.html private session list (auth required)
+- /cntxt/app/knowledge.html private knowledge bases (auth required)
 - /cntxt/sessions/help/faq.html help
 - /cntxt/llms.txt this file
 
@@ -37,6 +38,10 @@ Tools (also callable through window.__cntxtAgent.invokeTool):
 - cntxt_list_public_sessions: read sessions/sessions.json
 - cntxt_inspect_session: input { slug } returns topics, claims, cited facts for a public session
 - cntxt_resolve_route: input { key } returns URL for keys such as landing, sessions_hub, record_live, demo_1992, app_sign_in, site_llms
+- cntxt_list_knowledge_bases: signed-in list of private knowledge bases
+- cntxt_create_knowledge_base: input { name }
+- cntxt_import_website: input { knowledgeBaseId, url } crawls the same site and returns included links
+- cntxt_retrieve_knowledge: input { text, knowledgeBaseIds } returns cited private passages
 
 JavaScript fallback:
 

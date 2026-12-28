@@ -34,6 +34,8 @@ export {
 export interface MicrophonePipelineOptions {
   /** When set, claims are researched via POST /api/research first (keys stay on the Worker). */
   researchApiBase?: string;
+  /** Active knowledge base ids for the current live session. */
+  getKnowledgeBaseIds?: () => string[];
 }
 
 /**
@@ -62,6 +64,7 @@ export function createMicrophonePipeline(
     () => {
       stats.requests += 1;
     },
+    options.getKnowledgeBaseIds,
   );
   const session = createPipelineSession({
     runId: "microphone",

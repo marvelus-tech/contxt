@@ -1,6 +1,6 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
-import { createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
+import { apiFetch, createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
@@ -537,9 +537,74 @@ function snapshotHasSavableContent(snap) {
   return false;
 }
 
+const KNOWLEDGE_ACTIVE_KEY = "cntxt_active_knowledge_bases";
+
+function readActiveKnowledgeIds() {
+  try {
+    const raw = localStorage.getItem(KNOWLEDGE_ACTIVE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map((id) => String(id)).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeActiveKnowledgeIds(ids) {
+  try {
+    localStorage.setItem(KNOWLEDGE_ACTIVE_KEY, JSON.stringify(ids));
+  } catch {
+    /* private mode */
+  }
+}
+
+async function mountKnowledgePicker() {
+  const list = document.getElementById("record-knowledge-list");
+  const help = document.getElementById("record-knowledge-help");
+  if (!list) return;
+  const apiBase = recordApiConfig.apiBaseUrl?.trim() ?? "";
+  if (!apiBase) {
+    if (help) help.textContent = "Knowledge bases need the account API on this site.";
+    return;
+  }
+  try {
+    const data = await apiFetch(apiBase, "/api/knowledge-bases");
+    const bases = data.knowledgeBases ?? [];
+    const active = new Set(readActiveKnowledgeIds());
+    list.replaceChildren();
+    if (!bases.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/knowledge.html">Add a website or PDF</a>.';
+      list.appendChild(empty);
+      return;
+    }
+    for (const base of bases) {
+      const label = document.createElement("label");
+      label.className = "record-knowledge__item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = base.id;
+      input.checked = active.has(base.id);
+      input.addEventListener("change", () => {
+        const next = [...list.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
+        writeActiveKnowledgeIds(next);
+      });
+      const text = document.createElement("span");
+      text.textContent = base.name;
+      label.append(input, text);
+      list.appendChild(label);
+    }
+  } catch {
+    if (help) help.textContent = "Knowledge bases could not be loaded.";
+  }
+}
+
+void mountKnowledgePicker();
+
 const micControl = bindMicrophone({
   researchApiBase: recordApiConfig.apiBaseUrl,
   authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,

@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import test from "node:test";
+
+test("knowledge pages stay private, light, and free of em dashes", async () => {
+  for (const file of ["web/app/knowledge.html", "web/app/knowledge-base.html"]) {
+    const html = await readFile(resolve(file), "utf8");
+    assert.equal(html.includes("\u2014") || html.includes("\u2013"), false, file);
+    assert.match(html, /Private/);
+    assert.match(html, /knowledge/);
+  }
+  const list = await readFile(resolve("web/app/knowledge.html"), "utf8");
+  assert.match(list, /New knowledge base/);
+  const detail = await readFile(resolve("web/app/knowledge-base.html"), "utf8");
+  assert.match(detail, /Import a website/);
+  assert.match(detail, /Upload a PDF/);
+  const nav = await readFile(resolve("web/nav.js"), "utf8");
+  assert.match(nav, /id: "knowledge"/);
+  const record = await readFile(resolve("web/record/index.html"), "utf8");
+  assert.match(record, /Knowledge for this session/);
+  const insight = await readFile(resolve("web/live/insight-workspace.js"), "utf8");
+  assert.match(insight, /citationLabel/);
+  const worker = await readFile(resolve("workers/api/src/index.ts"), "utf8");
+  assert.match(worker, /handleKnowledgeApi/);
+  assert.match(worker, /redactPrivateKnowledgeFromSnapshot/);
+});
