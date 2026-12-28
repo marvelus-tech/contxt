@@ -6,6 +6,7 @@ import { repairCitationFactsInPages } from "./fact-repair.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 const params = new URLSearchParams(location.search);
 const sessionId = params.get("id")?.trim();
@@ -30,6 +31,10 @@ if (!sessionId) {
 
       const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
       await repairCitationFactsInPages(normalized.pages);
+      mountTranscriptPanel({
+        trigger: document.getElementById("btn-transcript"),
+        lines: normalized.transcript ?? [],
+      });
       const citedCount = normalized.pages.filter((p) => (p.facts?.length ?? 0) > 0).length;
 
       const navPresent = document.getElementById("nav-present");
@@ -75,7 +80,7 @@ if (!sessionId) {
         researchRequests: data.snapshot?.meta?.researchRequests,
       });
       for (const page of normalized.pages) {
-        if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+        if (!(page.facts?.length > 0) || page.presentation?.images?.length || page.presentation?.heroImageUrl) continue;
         workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
         enqueuePageEnrichment(page.id, async (signal) => {
           const presentation = await enrichPagePresentation(page, { signal });

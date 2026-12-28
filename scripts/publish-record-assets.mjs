@@ -45,6 +45,10 @@ const sharedAssets = [
   { src: join(fromLive, "snippet-text.js"), dest: "snippet-text.js" },
   { src: join(fromLive, "topic-presentation.js"), dest: "topic-presentation.js" },
   { src: join(fromLive, "fact-repair.js"), dest: "fact-repair.js" },
+  { src: join(fromLive, "slide-layouts.js"), dest: "slide-layouts.js" },
+  { src: join(fromLive, "slide-layouts.css"), dest: "slide-layouts.css" },
+  { src: join(fromLive, "transcript-panel.js"), dest: "transcript-panel.js" },
+  { src: join(fromLive, "transcript-panel.css"), dest: "transcript-panel.css" },
 ];
 const fontAssets = [
   "inter-latin-wght-normal.woff2",

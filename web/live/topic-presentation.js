@@ -184,15 +184,133 @@ export async function resolveTopicHeroImage(page, { signal } = {}) {
   return null;
 }
 
+const extraImageCache = new Map();
+
+function skipWikiFile(title) {
+  const name = String(title ?? "");
+  if (/\.svg$/i.test(name)) return true;
+  return /(?:icon|logo|commons-logo|wiktionary|edit-|question_book|ambox|symbol_|padlock|semi-protection|red_pog|blue_pog)/i.test(
+    name,
+  );
+}
+
+async function fetchWikiExtraImages(title, signal, limit = 6) {
+  const key = String(title).trim().toLowerCase();
+  if (extraImageCache.has(key)) return extraImageCache.get(key);
+  const listRes = await fetch(
+    wikiApi({
+      action: "query",
+      prop: "images",
+      imlimit: "20",
+      redirects: "1",
+      titles: title,
+    }),
+    { signal },
+  );
+  if (!listRes.ok) {
+    extraImageCache.set(key, []);
+    return [];
+  }
+  const listBody = await listRes.json();
+  const page = Object.values(listBody.query?.pages ?? {})[0];
+  const files = (page?.images ?? [])
+    .map((row) => String(row?.title ?? "").trim())
+    .filter((name) => name && !skipWikiFile(name))
+    .slice(0, 12);
+  if (!files.length) {
+    extraImageCache.set(key, []);
+    return [];
+  }
+  const infoRes = await fetch(
+    wikiApi({
+      action: "query",
+      prop: "imageinfo",
+      iiprop: "url|size|mime",
+      iiurlwidth: "800",
+      titles: files.join("|"),
+    }),
+    { signal },
+  );
+  if (!infoRes.ok) {
+    extraImageCache.set(key, []);
+    return [];
+  }
+  const infoBody = await infoRes.json();
+  const images = [];
+  for (const filePage of Object.values(infoBody.query?.pages ?? {})) {
+    const info = filePage?.imageinfo?.[0];
+    const url = info?.thumburl || info?.url;
+    const mime = String(info?.mime ?? "");
+    const width = Number(info?.thumbwidth ?? info?.width ?? 0);
+    const height = Number(info?.thumbheight ?? info?.height ?? 0);
+    if (!url || mime.includes("svg") || width < 160 || height < 120) continue;
+    images.push({
+      url,
+      alt: String(filePage?.title ?? title).replace(/^File:/, ""),
+      credit: `Wikipedia: ${title}`,
+      width,
+      height,
+      sourceTitle: title,
+    });
+    if (images.length >= limit) break;
+  }
+  extraImageCache.set(key, images);
+  return images;
+}
+
+export async function resolveTopicImages(page, { signal } = {}) {
+  const titles = [];
+  for (const fact of page?.facts ?? []) {
+    const title = wikipediaTitleFromUrl(fact?.sourceUrl);
+    if (title && !titles.includes(title)) titles.push(title);
+  }
+  const images = [];
+  const seen = new Set();
+  for (const title of titles) {
+    const image = await fetchWikiThumb(title, signal);
+    if (image?.heroImageUrl && !seen.has(image.heroImageUrl)) {
+      seen.add(image.heroImageUrl);
+      images.push({
+        url: image.heroImageUrl,
+        alt: image.heroImageAlt,
+        credit: image.heroImageCredit,
+        width: image.thumbWidth,
+        height: image.thumbHeight,
+        sourceTitle: title,
+      });
+    }
+  }
+  if (images.length < 5 && titles[0]) {
+    const extras = await fetchWikiExtraImages(titles[0], signal, 8);
+    for (const extra of extras) {
+      if (seen.has(extra.url)) continue;
+      seen.add(extra.url);
+      images.push(extra);
+      if (images.length >= 8) break;
+    }
+  }
+  return images;
+}
+
 const inflight = new Map();
 
 export async function enrichPagePresentation(page, options = {}) {
   const datapoints = extractDatapointsForPage(page);
   try {
-    const image = await resolveTopicHeroImage(page, { signal: options.signal });
+    const images = await resolveTopicImages(page, { signal: options.signal });
+    const image = images[0]
+      ? {
+          heroImageUrl: images[0].url,
+          heroImageAlt: images[0].alt,
+          heroImageCredit: images[0].credit,
+          thumbWidth: images[0].width,
+          thumbHeight: images[0].height,
+        }
+      : null;
     return {
       datapoints,
-      imageStatus: image?.heroImageUrl ? "ready" : "miss",
+      images,
+      imageStatus: images.length ? "ready" : "miss",
       ...(image ?? {}),
     };
   } catch (err) {

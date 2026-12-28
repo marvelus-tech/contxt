@@ -1,6 +1,8 @@
 import { mountAccountChip } from "../account-chip.js";
 import { loadPreloadedSession } from "./ingest.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
+import { bindSlideInteractions, renderSlideFrameHtml } from "./slide-layouts.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 // Public demo: signed-out visitors can open it. Account chip is optional.
 await mountAccountChip({
@@ -243,31 +245,26 @@ function renderFeed() {
 }
 
 function renderInsightHero(page) {
-  const fact = page.facts?.[0];
-  const image = page.presentation?.heroImageUrl
-    ? `<div class="topic-slide__visual"><img class="topic-slide__img" src="${escapeHtml(page.presentation.heroImageUrl)}" alt="" width="640" height="400"></div>`
-    : "";
-  const frameClass = image ? "topic-slide__frame topic-slide__frame--present" : "topic-slide__frame topic-slide__frame--present topic-slide__frame--no-image";
-  const source = fact?.sourceUrl
-    ? `<a class="topic-slide__source source-chip" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourcePublication(fact.sourceUrl))}</a>`
-    : "";
-  const hook = spokenHook(page);
+  const speaker = page.currentSpeaker ?? "Unknown speaker";
   detailEl.innerHTML = `
-    <article class="topic-slide is-active">
-      <div class="${frameClass}">
-        ${image}
-        <div class="topic-slide__body">
-          <div class="topic-slide__heading">
-            <p class="speaker">${escapeHtml(page.currentSpeaker ?? "Unknown speaker")} · ${formatClock(page.createdAtMs)}</p>
-            <h3 class="topic-slide__title">${escapeHtml(insightHeadline(page))}</h3>
-          </div>
-          ${fact && fact.text !== insightHeadline(page) ? `<p class="topic-slide__fact">${escapeHtml(fact.text)}</p>` : fact ? "" : `<p class="muted">No cited facts on this moment yet.</p>`}
-          ${hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : ""}
-          ${source}
-        </div>
-      </div>
+    <article class="topic-slide is-active" data-page-id="${escapeHtml(page.id)}">
+      ${renderSlideFrameHtml(page, {
+        title: insightHeadline(page),
+        eyebrow: `${speaker} · ${formatClock(page.createdAtMs)}`,
+        hook: spokenHook(page),
+        keyFact: page.facts?.[0]?.text ?? "",
+        imageLoading: page.presentation?.imageStatus === "loading",
+      })}
     </article>
   `;
+  bindSlideInteractions(detailEl, {
+    onBrokenImage(url) {
+      const broken = new Set(page.presentation?.brokenImages ?? []);
+      broken.add(url);
+      page.presentation = { ...(page.presentation ?? {}), brokenImages: [...broken] };
+      renderInsightHero(page);
+    },
+  });
 }
 
 function updateCarouselChrome() {
@@ -452,7 +449,7 @@ detailEl.addEventListener("touchend", (event) => {
 }, { passive: true });
 
 for (const page of pages) {
-  if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+  if (!(page.facts?.length > 0) || page.presentation?.images?.length || page.presentation?.heroImageUrl) continue;
   enqueuePageEnrichment(page.id, async (signal) => {
     page.presentation = await enrichPagePresentation(page, { signal });
     if (page.id === selectedId) renderInsightHero(page);
@@ -542,6 +539,30 @@ async function runProcessing() {
     showReady();
   }
 }
+
+function demoTranscriptLines() {
+  const rows = [];
+  for (const page of pages) {
+    for (const claim of page.claims ?? []) {
+      const text = String(claim.text ?? "").trim();
+      if (text) rows.push({ text, ms: Number(claim.startMs ?? 0) });
+    }
+  }
+  rows.sort((a, b) => a.ms - b.ms);
+  const seen = new Set();
+  const lines = [];
+  for (const row of rows) {
+    if (seen.has(row.text)) continue;
+    seen.add(row.text);
+    lines.push(row.text);
+  }
+  return lines;
+}
+
+mountTranscriptPanel({
+  trigger: document.getElementById("btn-transcript"),
+  lines: demoTranscriptLines(),
+});
 
 window.matchMedia("(max-width: 820px)").addEventListener("change", () => {
   if (!ready) return;

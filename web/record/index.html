@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="../../shared.css">
   <link rel="stylesheet" href="session.css">
   <link rel="stylesheet" href="record.css">
+  <link rel="stylesheet" href="slide-layouts.css">
+  <link rel="stylesheet" href="transcript-panel.css">
 </head>
 <body class="cntxt-shell record-shell record-live">
   <a class="skip" href="#insight-stage">Skip to insights</a>
@@ -135,13 +137,12 @@
 
     <aside class="record-rail" id="record-rail">
       <div class="record-rail__switch" role="tablist" aria-label="Session panels">
-        <button type="button" class="record-rail__tab is-on" id="btn-rail-transcript" role="tab" aria-selected="true" aria-controls="record-transcript-panel">Transcript</button>
-        <button type="button" class="record-rail__tab record-timeline-toggle" id="btn-timeline" role="tab" aria-selected="false" aria-expanded="false" aria-controls="moments-panel">Moments</button>
+        <button type="button" class="record-rail__tab record-timeline-toggle is-on" id="btn-timeline" role="tab" aria-selected="true" aria-expanded="false" aria-controls="moments-panel">Moments</button>
       </div>
-      <section class="record-transcript-panel surface-card" id="record-transcript-panel" aria-labelledby="record-transcript-heading">
+      <section class="record-transcript-panel sr-only" id="record-transcript-panel" hidden aria-hidden="true">
         <h2 class="record-transcript-panel__title" id="record-transcript-heading">What you said</h2>
         <p class="record-transcript-panel__empty muted" id="transcript-empty">Your finished sentences appear here while you speak.</p>
-        <ol id="transcript" class="record-transcript" aria-live="polite"></ol>
+        <ol id="transcript" class="record-transcript"></ol>
       </section>
       <aside class="moments-panel" id="moments-panel" aria-labelledby="moments-heading" hidden>
         <div class="moments-panel__head">
@@ -266,6 +267,11 @@
       <p id="heard-live" class="sr-only" aria-live="polite"></p>
     </footer>
   </main>
+
+  <button type="button" class="transcript-launch" id="btn-transcript" aria-expanded="false" aria-controls="cntxt-transcript-sheet" aria-label="Open transcript">
+    <span class="transcript-launch__meter" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span>Transcript</span>
+  </button>
 
   <script type="module" src="../../footer.js"></script>
 

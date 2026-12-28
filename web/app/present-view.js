@@ -1,5 +1,12 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
+import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
+import {
+  bindSlideInteractions,
+  renderSlideFrameHtml,
+  slidePartsForPage,
+} from "./slide-layouts.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 function escapeHtml(text) {
   return String(text)
@@ -23,26 +30,17 @@ function pageHeadline(page) {
 
 function renderDeck(pages) {
   return pages
-    .map((page, index) => {
-      const facts = (page.facts ?? [])
-        .slice(0, 5)
-        .map((fact) => {
-          const body = String(fact.text ?? "").trim();
-          const url = String(fact.sourceUrl ?? "").trim();
-          const link = /^https?:\/\//i.test(url)
-            ? ` <a href="${escapeHtml(url)}" rel="noopener noreferrer" target="_blank">Source</a>`
-            : "";
-          return `<li>${escapeHtml(body)}${link}</li>`;
-        })
-        .join("");
-      return `<section class="present-page" id="${escapeHtml(page.id)}">
-  <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(pageHeadline(page))}</h1>
-  <p class="claim">${escapeHtml(page.currentClaim ?? "")}</p>
-  <h2 class="eyebrow">Cited facts</h2>
-  <ul>${facts || "<li>No cited facts on this topic.</li>"}</ul>
-</section>`;
-    })
+    .flatMap((page, index) =>
+      slidePartsForPage(page).map((part) => {
+        const frame = renderSlideFrameHtml(part.page, {
+          title: pageHeadline(page),
+          eyebrow: `Topic ${index + 1} of ${pages.length}`,
+          hook: String(page.currentClaim ?? "").trim(),
+          keyFact: part.page.facts?.[0]?.text ?? "",
+        });
+        return `<section class="present-page" id="${escapeHtml(part.id)}">${frame}</section>`;
+      }),
+    )
     .join("");
 }
 
@@ -63,6 +61,7 @@ async function loadSnapshot() {
     return {
       title: data.session?.title,
       pages: normalized.pages,
+      transcript: normalized.transcript ?? [],
       back: "share.html?t=" + encodeURIComponent(token),
     };
   }
@@ -76,6 +75,7 @@ async function loadSnapshot() {
   return {
     title: data.session?.title,
     pages: normalized.pages,
+    transcript: normalized.transcript ?? [],
     back: `session.html?id=${encodeURIComponent(sessionId)}`,
   };
 }
@@ -89,9 +89,23 @@ try {
   const loaded = await loadSnapshot();
   if (back) back.href = loaded.back;
   document.title = `CNTXT | Present · ${loaded.title ?? "Session"}`;
-  const html = renderDeck(loaded.pages);
   pages.push(...loaded.pages);
+  mountTranscriptPanel({
+    trigger: document.getElementById("btn-transcript"),
+    lines: loaded.transcript ?? [],
+  });
+  const html = renderDeck(loaded.pages);
   root.innerHTML = html || '<p class="muted present-page">No topics to present yet.</p>';
+  bindSlideInteractions(root);
+  for (const page of loaded.pages) {
+    if (!(page.facts?.length > 0)) continue;
+    enqueuePageEnrichment(page.id, async (signal) => {
+      page.presentation = await enrichPagePresentation(page, { signal });
+      const htmlNext = renderDeck(loaded.pages);
+      root.innerHTML = htmlNext;
+      bindSlideInteractions(root);
+    }).catch(() => {});
+  }
 } catch (err) {
   const empty = err && typeof err === "object" && "empty" in err;
   document.querySelector(".present-nav")?.setAttribute("hidden", "");

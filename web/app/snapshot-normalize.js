@@ -24,7 +24,7 @@ export function normalizeSavedSnapshot(snapshot) {
     : [];
 
   if (pages.length > 0) {
-    return { pages, timeline, transcriptOnly: false, lineCount: transcript.length };
+    return { pages, timeline, transcript, transcriptOnly: false, lineCount: transcript.length };
   }
 
   const fromTimeline = claimTextsFromTimeline(timeline);
@@ -51,6 +51,7 @@ export function normalizeSavedSnapshot(snapshot) {
   return {
     pages: syntheticPages,
     timeline,
+    transcript: lines.map((row) => row.text),
     transcriptOnly: syntheticPages.length > 0,
     lineCount: lines.length,
   };

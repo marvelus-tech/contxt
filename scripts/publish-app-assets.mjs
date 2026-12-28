@@ -51,6 +51,10 @@ for (const dir of new Set([staging, outDir])) {
   await cp(join(fromLive, "snippet-text.js"), join(dir, "snippet-text.js"));
   await cp(join(fromLive, "fact-repair.js"), join(dir, "fact-repair.js"));
   await cp(join(fromLive, "topic-presentation.js"), join(dir, "topic-presentation.js"));
+  await cp(join(fromLive, "slide-layouts.js"), join(dir, "slide-layouts.js"));
+  await cp(join(fromLive, "slide-layouts.css"), join(dir, "slide-layouts.css"));
+  await cp(join(fromLive, "transcript-panel.js"), join(dir, "transcript-panel.js"));
+  await cp(join(fromLive, "transcript-panel.css"), join(dir, "transcript-panel.css"));
   await cp(join(fromWeb, "api-friendly.js"), join(dirname(dir), "api-friendly.js"));
   await cp(join(fromWeb, "footer.js"), join(dirname(dir), "footer.js"));
   await cp(join(fromWeb, "shell.js"), join(dirname(dir), "shell.js"));

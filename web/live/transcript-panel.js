@@ -1,0 +1,197 @@
+/**
+ * Optional live transcript overlay. Hidden by default. Closing it never
+ * touches recording state.
+ */
+
+const PANEL_ID = "cntxt-transcript-sheet";
+
+function ensurePanel() {
+  let panel = document.getElementById(PANEL_ID);
+  if (panel) return panel;
+  panel = document.createElement("section");
+  panel.id = PANEL_ID;
+  panel.className = "transcript-sheet";
+  panel.hidden = true;
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "false");
+  panel.setAttribute("aria-labelledby", "cntxt-transcript-title");
+  panel.innerHTML = `
+    <div class="transcript-sheet__card">
+      <header class="transcript-sheet__head">
+        <h2 id="cntxt-transcript-title">Live transcript</h2>
+        <p class="transcript-sheet__status" id="cntxt-transcript-status">Waiting for speech</p>
+      </header>
+      <div class="transcript-sheet__body" id="cntxt-transcript-body" tabindex="0">
+        <p class="transcript-sheet__empty" id="cntxt-transcript-empty">Finished sentences appear here while CNTXT listens.</p>
+        <ol class="transcript-sheet__lines" id="cntxt-transcript-lines"></ol>
+        <p class="transcript-sheet__partial" id="cntxt-transcript-partial" hidden></p>
+      </div>
+      <footer class="transcript-sheet__controls">
+        <p class="transcript-sheet__hint">Closing this panel keeps recording going.</p>
+        <button type="button" class="btn-secondary" id="cntxt-transcript-close">Close</button>
+      </footer>
+    </div>
+  `;
+  document.body.appendChild(panel);
+  return panel;
+}
+
+function lineNodes(list) {
+  return [...list.querySelectorAll("li")];
+}
+
+export function mountTranscriptPanel(options = {}) {
+  const trigger = options.trigger ?? document.getElementById("btn-transcript");
+  if (!trigger) return null;
+
+  const panel = ensurePanel();
+  const closeBtn = panel.querySelector("#cntxt-transcript-close");
+  const linesEl = panel.querySelector("#cntxt-transcript-lines");
+  const emptyEl = panel.querySelector("#cntxt-transcript-empty");
+  const partialEl = panel.querySelector("#cntxt-transcript-partial");
+  const statusEl = panel.querySelector("#cntxt-transcript-status");
+  const sourceList = options.sourceList ?? document.getElementById("transcript");
+  let open = false;
+  let lastFocus = null;
+  const seen = new Set();
+
+  trigger.setAttribute("aria-controls", PANEL_ID);
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-haspopup", "dialog");
+
+  function syncDockClearance() {
+    const dock = document.querySelector(".record-dock") || document.querySelector(".present-nav");
+    if (!dock || getComputedStyle(dock).display === "none") {
+      document.documentElement.style.removeProperty("--record-dock-clearance");
+      return;
+    }
+    const gap = 10;
+    const clearance = Math.max(0, window.innerHeight - dock.getBoundingClientRect().top + gap);
+    document.documentElement.style.setProperty("--record-dock-clearance", `${Math.ceil(clearance)}px`);
+  }
+
+  syncDockClearance();
+  window.addEventListener("resize", syncDockClearance);
+  const dock = document.querySelector(".record-dock");
+  if (dock && typeof MutationObserver === "function") {
+    new MutationObserver(syncDockClearance).observe(dock, { attributes: true, attributeFilter: ["class", "hidden"] });
+  }
+
+  function paintLines(lines, { animateLast = false } = {}) {
+    const clean = (lines ?? []).map((line) => String(line ?? "").trim()).filter(Boolean);
+    linesEl.replaceChildren();
+    clean.forEach((text, index) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      const latest = index === clean.length - 1;
+      li.className = latest ? "is-latest" : "is-prior";
+      if (animateLast && latest && !seen.has(text)) {
+        li.dataset.animate = "enter";
+      }
+      seen.add(text);
+      linesEl.appendChild(li);
+    });
+    emptyEl.hidden = clean.length > 0 || Boolean(partialEl.textContent);
+    if (sourceList && sourceList !== linesEl) {
+      sourceList.replaceChildren(
+        ...clean.map((text) => {
+          const li = document.createElement("li");
+          li.textContent = text;
+          return li;
+        }),
+      );
+    }
+    linesEl.parentElement.scrollTop = linesEl.parentElement.scrollHeight;
+  }
+
+  function currentLines() {
+    if (typeof options.getLines === "function") return options.getLines();
+    if (sourceList) {
+      return lineNodes(sourceList).map((node) => node.textContent ?? "");
+    }
+    return lineNodes(linesEl).map((node) => node.textContent ?? "");
+  }
+
+  function setOpen(next) {
+    open = Boolean(next);
+    panel.hidden = !open;
+    document.body.classList.toggle("transcript-open", open);
+    trigger.setAttribute("aria-expanded", String(open));
+    trigger.classList.toggle("is-open", open);
+    if (open) {
+      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
+      paintLines(currentLines());
+      closeBtn?.focus();
+    } else if (lastFocus) {
+      lastFocus.focus();
+    } else {
+      trigger.focus();
+    }
+  }
+
+  function setPartial(text) {
+    const trimmed = String(text ?? "").trim();
+    if (!trimmed) {
+      partialEl.hidden = true;
+      partialEl.textContent = "";
+    } else {
+      partialEl.hidden = false;
+      partialEl.innerHTML = "";
+      const words = trimmed.split(/\s+/);
+      words.forEach((word, index) => {
+        const span = document.createElement("span");
+        span.textContent = `${word} `;
+        if (index >= words.length - 3) span.className = "is-fresh";
+        partialEl.appendChild(span);
+      });
+    }
+    emptyEl.hidden = currentLines().filter(Boolean).length > 0 || Boolean(trimmed);
+  }
+
+  function setListening(state) {
+    const listening = state === "listening" || state === "hearing";
+    trigger.classList.toggle("is-listening", state === "listening");
+    trigger.classList.toggle("is-hearing", state === "hearing");
+    trigger.dataset.listen = state ?? "idle";
+    if (statusEl) {
+      if (state === "hearing") statusEl.textContent = "Receiving speech";
+      else if (state === "listening") statusEl.textContent = "Listening";
+      else if (state === "paused") statusEl.textContent = "Paused";
+      else statusEl.textContent = "Transcript";
+    }
+    const label = listening ? "Open live transcript, listening" : "Open transcript";
+    trigger.setAttribute("aria-label", label);
+  }
+
+  trigger.addEventListener("click", () => setOpen(!open));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      setOpen(false);
+    }
+  });
+
+  if (Array.isArray(options.lines)) paintLines(options.lines);
+
+  return {
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    isOpen: () => open,
+    setLines: (lines) => paintLines(lines, { animateLast: true }),
+    appendLine(text) {
+      const next = currentLines();
+      next.push(text);
+      paintLines(next, { animateLast: true });
+    },
+    setPartial,
+    setListening,
+    refresh: () => paintLines(currentLines(), { animateLast: true }),
+  };
+}
