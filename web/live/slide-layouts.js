@@ -90,6 +90,36 @@ export function isWideImage(image) {
   return image.width / image.height >= 1.55;
 }
 
+function imageRatio(image) {
+  if (!image?.width || !image?.height) return 1;
+  return image.width / image.height;
+}
+
+export function isPortraitImage(image) {
+  return imageRatio(image) < 0.92;
+}
+
+/** Prefer a portrait or square hero, then secondaries closest to square. */
+export function orderSlideImages(images, layout = "") {
+  if (!images?.length) return [];
+  if (layout !== "mosaic" && layout !== "gallery" && layout !== "image-pair") return images;
+  const ranked = images.map((image, index) => ({ image, index }));
+  if (layout === "image-pair") {
+    return [...ranked]
+      .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index)
+      .map((row) => row.image);
+  }
+  const hero = [...ranked].sort((a, b) => {
+    const aFit = imageRatio(a.image) <= 1.2 ? 0 : 1;
+    const bFit = imageRatio(b.image) <= 1.2 ? 0 : 1;
+    return aFit - bFit || a.index - b.index;
+  })[0];
+  const rest = ranked
+    .filter((row) => row.index !== hero.index)
+    .sort((a, b) => Math.abs(imageRatio(a.image) - 1) - Math.abs(imageRatio(b.image) - 1) || a.index - b.index);
+  return [hero.image, ...rest.map((row) => row.image)];
+}
+
 export function isBoilerplateFact(text) {
   return BOILERPLATE_RE.test(String(text ?? ""));
 }
@@ -205,7 +235,9 @@ function usableSlideTitle(title, claim = "") {
 
 export function slideTitleForPage(page) {
   const facts = page?.facts ?? [];
-  const cited = facts.find((fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text));
+  const cited = facts.find(
+    (fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text) && factMatchesPage(page, String(page?.title ?? ""), fact),
+  );
   const sourceTitle = String(cited?.sourceTitle ?? "").trim();
   const claim = String(page?.claims?.[0]?.text ?? page?.currentClaim ?? facts[0]?.text ?? page?.title ?? "Topic").trim();
   const chosen =
@@ -232,9 +264,10 @@ export function chooseSlideLayout(page) {
   if (images.length === 2) return "image-pair";
   // Real topics often arrive with 8 images. Vary the visible layout and keep the rest in the gallery.
   const pick = layoutSeed(page) % 4;
+  const squareCount = images.filter((image) => Math.abs(imageRatio(image) - 1) <= 0.28).length;
   if (pick === 0) return isWideImage(images[0]) ? "image-wide" : "image-split";
   if (pick === 1) return "image-pair";
-  if (pick === 2) return "mosaic";
+  if (pick === 2) return squareCount >= 2 || images.some(isPortraitImage) ? "mosaic" : "gallery";
   return "gallery";
 }
 
@@ -301,11 +334,13 @@ function sourceLinksHtml(page) {
   for (const fact of page?.facts ?? []) {
     const href = String(fact?.sourceUrl ?? "").trim();
     const knowledge = fact?.provider === "knowledge" || knowledgeHost(href);
-    const key = knowledge ? `knowledge:${citationChipLabel(fact, href)}` : href;
+    const labelText = citationChipLabel(fact, href);
+    // Two Wikipedia URLs still read as the same source chip.
+    const key = knowledge ? `knowledge:${labelText}` : labelText.toLowerCase();
     if (seen.has(key)) continue;
     if (!knowledge && !/^https?:\/\//i.test(href)) continue;
     seen.add(key);
-    const label = escapeHtml(citationChipLabel(fact, href));
+    const label = escapeHtml(labelText);
     if (knowledge) {
       chips.push(`<span class="topic-slide__source source-chip">${label}</span>`);
     } else {
@@ -321,10 +356,11 @@ function sourceLinksHtml(page) {
 function mediaFigure(image, { eager = false, extraClass = "" } = {}) {
   const w = image.width || 640;
   const h = image.height || 480;
+  const portrait = isPortraitImage(image) ? " is-portrait" : "";
   const credit = image.credit
     ? `<figcaption class="topic-slide__credit">${escapeHtml(image.credit)}</figcaption>`
     : "";
-  return `<figure class="slide-media ${extraClass}">
+  return `<figure class="slide-media ${extraClass}${portrait}">
     <img class="topic-slide__img" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt)}" width="${w}" height="${h}" loading="${
       eager ? "eager" : "lazy"
     }" decoding="async" data-slide-image="${escapeHtml(image.url)}">
@@ -362,6 +398,48 @@ function keyFactHtml(text) {
 function spokenHtml(hook) {
   if (!hook) return "";
   return `<p class="spoken-hook">"${escapeHtml(hook)}"</p>`;
+}
+
+function normalizeCopy(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function factRepeatsTitle(title, fact) {
+  const heading = normalizeCopy(title);
+  const body = normalizeCopy(fact).replace(/^(?:the|a|an)\s+/, "");
+  if (!heading || !body) return false;
+  if (heading === body) return true;
+  // Wikipedia leads often restate the title, then add the actual fact.
+  return heading.length >= 8 && body.startsWith(heading) && body.length <= heading.length + 48;
+}
+
+function displayFact(title, fact) {
+  const text = String(fact ?? "").trim();
+  if (!factRepeatsTitle(title, text)) return text;
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = text.replace(new RegExp(`^(?:the|a|an)\\s+${escaped}\\s*(?:is|was|are|were)?\\s*|^${escaped}\\s*(?:is|was|are|were)?\\s*`, "i"), "").trim();
+  if (stripped.length >= 24 && normalizeCopy(stripped) !== normalizeCopy(title)) {
+    return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+  }
+  return "";
+}
+
+export function factMatchesPage(page, title, fact) {
+  const source = String(fact?.sourceTitle ?? "").trim();
+  if (!source) return true;
+  const spoken = normalizeCopy(`${title} ${page?.title ?? ""} ${page?.currentClaim ?? ""}`);
+  const sourceNorm = normalizeCopy(source);
+  if (!spoken || !sourceNorm) return true;
+  if (spoken.includes(sourceNorm) || sourceNorm.includes(normalizeCopy(title))) return true;
+  const spokenTokens = spoken.split(" ").filter((token) => token.length > 3);
+  const sourceTokens = sourceNorm.split(" ").filter((token) => token.length > 3);
+  if (sourceTokens.some((token) => spoken.includes(token))) return true;
+  // A cited sentence can name the topic even when the article title is broader.
+  const factNorm = normalizeCopy(fact?.text ?? "");
+  return spokenTokens.some((token) => factNorm.includes(token));
 }
 
 function hookRepeatsTitle(title, hook) {
@@ -493,29 +571,46 @@ function bodyCopyHtml(model) {
 
 export function buildSlideModel(page, helpers = {}) {
   const title = helpers.title ?? slideTitleForPage(page);
-  const facts = (page?.facts ?? []).filter(
-    (fact) => !isBoilerplateFact(fact?.text) && factFitsSlide(page, title, fact?.text),
-  );
+  const facts = (page?.facts ?? [])
+    .filter(
+      (fact) =>
+        !isBoilerplateFact(fact?.text) &&
+        factFitsSlide(page, title, fact?.text) &&
+        factMatchesPage(page, title, fact),
+    )
+    .map((fact) => {
+      const cleaned = displayFact(title, factText(fact));
+      return cleaned ? { ...fact, text: cleaned } : null;
+    })
+    .filter(Boolean);
   const eyebrow = helpers.eyebrow ?? "";
   const rawHook = helpers.hook ?? "";
-  const rawKey = helpers.keyFact ?? factText(facts[0]);
-  const fittedKey = factFitsSlide(page, title, rawKey) ? rawKey : factText(facts[0]);
-  let keyFact = isBoilerplateFact(fittedKey) ? factText(facts[0]) : fittedKey;
+  const allowedFacts = new Set(facts.map((fact) => normalizeCopy(factText(fact))));
+  const helperKey = String(helpers.keyFact ?? "").trim();
+  // Helpers can pass the raw first citation. Keep it only when that citation survived the page match.
+  const helperAllowed =
+    helperKey &&
+    (allowedFacts.has(normalizeCopy(helperKey)) || allowedFacts.has(normalizeCopy(displayFact(title, helperKey))));
+  const rawKey = helperAllowed ? helperKey : factText(facts[0]);
+  const fittedKey = rawKey && factFitsSlide(page, title, rawKey) ? rawKey : factText(facts[0]);
+  let keyFact = fittedKey && isBoilerplateFact(fittedKey) ? factText(facts[0]) : fittedKey;
+  keyFact = keyFact ? displayFact(title, keyFact) || factText(facts[0]) : "";
   const claim = String(page?.currentClaim ?? "").trim();
   // When every cited fact is boilerplate, keep the spoken claim so the card is not title-only.
   if ((!keyFact || keyFact === title) && claim && claim !== title) keyFact = claim;
   const hook =
     hookRepeatsTitle(title, rawHook) || hookRepeatsTitle(keyFact, rawHook) ? "" : rawHook;
   const layout = helpers.layout ?? chooseSlideLayout(page);
+  const images = orderSlideImages(collectSlideImages(page), layout);
   return {
     page: { ...page, facts: page?.facts ?? [] },
     facts,
     title,
     eyebrow,
     hook,
-    keyFact: keyFact && keyFact !== title ? keyFact : factText(facts[0]),
+    keyFact: keyFact && normalizeCopy(keyFact) !== normalizeCopy(title) ? keyFact : "",
     layout,
-    images: collectSlideImages(page),
+    images,
     datapoints: page?.presentation?.datapoints ?? [],
     continuation: Boolean(page?.continuationIndex),
     part: (page?.continuationIndex ?? 0) + 1,

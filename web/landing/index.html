@@ -40,7 +40,8 @@
       flex-direction: column;
       justify-content: center;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + 1.4rem) var(--cntxt-gutter) 2rem;
+      padding: calc(var(--cntxt-top-h) + 1.4rem) 0 2rem;
+      box-sizing: border-box;
       background-color: #f7f5f0;
       background-image: radial-gradient(rgba(22, 21, 19, 0.055) 0.7px, transparent 0.8px);
       background-size: 18px 18px;
@@ -56,8 +57,11 @@
       align-items: center;
       column-gap: clamp(1.4rem, 3.4vw, 3.4rem);
       row-gap: 1.35rem;
-      width: min(100%, 84rem);
+      width: 100%;
+      max-width: var(--cntxt-content-max);
       margin: 0 auto;
+      padding-inline: var(--cntxt-gutter);
+      box-sizing: border-box;
     }
     .hero-copy { grid-area: copy; align-self: end; }
     .hero-frame {
@@ -686,7 +690,7 @@
       .hero-shell {
         min-height: 100dvh;
         justify-content: flex-start;
-        padding: calc(var(--cntxt-top-h) + max(1.5rem, env(safe-area-inset-top))) 0.85rem 1.6rem;
+        padding: calc(var(--cntxt-top-h) + max(1.5rem, env(safe-area-inset-top))) 0 1.6rem;
       }
       .hero-lockup {
         display: flex;

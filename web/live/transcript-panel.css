@@ -55,12 +55,12 @@ body.transcript-open .transcript-launch {
   visibility: hidden;
 }
 
-/* On a wide screen the transcript is a side rail. Shift the page so it does not cover the slide. */
+/* Shift the slide beside the transcript so titles stay readable.
+   The remaining column stays wide enough that names do not break one word per line. */
 @media (min-width: 821px) {
   body.transcript-open .cntxt-main,
   body.transcript-open .session-head,
-  body.transcript-open .transport,
-  body.transcript-open .record-body {
+  body.transcript-open .transport {
     padding-left: calc(min(28rem, 100vw - 2rem) + 1.5rem);
     box-sizing: border-box;
   }
@@ -114,8 +114,8 @@ body.transcript-open .transcript-launch {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  margin: 1.1rem 0;
-  padding: 0.35rem 0.2rem 0.15rem 0;
+  margin: 1.1rem 0 0.4rem;
+  padding: 0.35rem 0.2rem 1.35rem 0;
 }
 
 .transcript-sheet__empty {
@@ -166,7 +166,9 @@ body.transcript-open .transcript-launch {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-top: 0.35rem;
+  flex: 0 0 auto;
+  padding-top: 0.55rem;
+  background: #fff;
 }
 
 .transcript-sheet__hint {
@@ -216,7 +218,11 @@ body.transcript-open .transcript-launch {
 
   .transcript-sheet__card {
     border-radius: 24px 24px 0 0;
-    padding: 1.2rem 1.1rem 0.95rem;
+    padding: 1.2rem 1.1rem 1.15rem;
+  }
+
+  .transcript-sheet__body {
+    padding-bottom: 1.6rem;
   }
 }
 

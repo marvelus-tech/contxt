@@ -2,7 +2,6 @@
 
 import {
   isMeaningfulFactText,
-  isSnippetFragment,
   pickBestCitationSentence,
 } from "./snippet-text.js";
 import {
@@ -35,7 +34,7 @@ const HOOK_MAX = 120;
 const HEADLINE_MAX = 56;
 
 const EMPTY_HERO =
-  '<p class="muted">Speak naturally. Cited facts from Wikipedia appear here as you talk.</p>';
+  '<p class="muted">Speak naturally. Cited context appears here as you talk.</p>';
 
 const EMPTY_HERO_LIVE_NO_FACTS =
   '<p class="muted">No cited facts on this topic yet. Name a date, person, or number we can verify on Wikipedia.</p>';
@@ -161,14 +160,6 @@ function truncate(text, max) {
   return `${t.slice(0, max - 1).trimEnd()}…`;
 }
 
-function firstSentence(text, max = HOOK_MAX) {
-  const t = cleanSpokenQuote(text);
-  if (!t) return "";
-  let sentence = pickBestCitationSentence(t);
-  if (isSnippetFragment(sentence)) sentence = t;
-  return sentence.length > max ? truncate(sentence, max) : sentence;
-}
-
 function factDisplayText(fact) {
   const raw = String(fact?.text ?? "").trim();
   if (!raw) return "";
@@ -179,15 +170,6 @@ function factDisplayText(fact) {
   }
   if (!isMeaningfulFactText(sentence, hint)) return "";
   return sentence.length > 280 ? truncate(sentence, 280) : sentence;
-}
-
-function citationLabel(fact, { preferSourceTitle = true } = {}) {
-  const title = String(fact?.sourceTitle ?? "").trim();
-  if (title && preferSourceTitle) return truncate(title, HEADLINE_MAX);
-  const sentence = firstSentence(fact?.text ?? "", HEADLINE_MAX);
-  if (sentence && !isSnippetFragment(sentence)) return sentence;
-  if (title) return truncate(title, HEADLINE_MAX);
-  return "Cited fact";
 }
 
 function formatClock(ms) {
@@ -233,9 +215,8 @@ function primaryClaimText(page) {
 
 function insightHeadline(page, liveMode = false, presentationMode = false) {
   if (!page) return "Moment";
-  if (presentationMode) return slideTitleForPage(page);
-  const fact = page.facts?.[0];
-  if (fact) return citationLabel(fact);
+  // Match the slide title so a rejected citation cannot rename the topic.
+  if (presentationMode || (page.facts?.length ?? 0) > 0) return slideTitleForPage(page);
   const claim = primaryClaimText(page);
   if (liveMode && claim) {
     const quote = truncate(claim, HEADLINE_MAX - 2);
@@ -439,10 +420,24 @@ export function createInsightWorkspace(refs, options = {}) {
     const q = searchEl?.value.trim().toLowerCase() ?? "";
     feedEl.replaceChildren();
     feedNodes.length = 0;
+    const seenTopics = new Set();
+    const headlineCounts = new Map();
+    for (const topic of pages) {
+      const headline = insightHeadline(topic, live);
+      headlineCounts.set(headline, (headlineCounts.get(headline) ?? 0) + 1);
+    }
     for (const event of feedEvents) {
       if (!eventMatchesFilter(event)) continue;
-      const page = event.refId ? pageById.get(event.refId) : null;
-      const hay = `${feedRowLabel(event, page)} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
+      const ownerId = event.refId && pageById.has(event.refId)
+        ? event.refId
+        : pages.find((topic) => (topic.claimIds ?? []).includes(event.refId))?.id;
+      const page = ownerId ? pageById.get(ownerId) : null;
+      // One topic can create and update several times. Show it once.
+      if (page?.id) {
+        if (seenTopics.has(page.id)) continue;
+        seenTopics.add(page.id);
+      }
+      const hay = `${feedRowLabel(event, page)} ${page?.currentClaim ?? ""} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
 
       const li = document.createElement("li");
@@ -466,12 +461,18 @@ export function createInsightWorkspace(refs, options = {}) {
               sourceDomain(fact.sourceUrl),
             )}</a>`
           : "";
-      const label = feedRowLabel(event, page);
+      const headline = feedRowLabel(event, page);
+      const claim = String(page?.currentClaim ?? "").trim();
+      const label =
+        page && (headlineCounts.get(headline) ?? 0) > 1 && claim && claim !== headline
+          ? `${headline}: ${claim}`
+          : headline;
+      const claimAlreadyShown = label !== headline;
       li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
         badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
       }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
         label,
-      )}</span>${claimLine}${factLine}${sourceLine}`;
+      )}</span>${claimAlreadyShown ? "" : claimLine}${factLine}${sourceLine}`;
       const key = feedEventKey(event);
       if (!seenFeedKeys.has(key)) {
         seenFeedKeys.add(key);
@@ -497,7 +498,10 @@ export function createInsightWorkspace(refs, options = {}) {
     // Saved snapshots can store topics without a timeline. Still list those topics.
     if (!live && feedNodes.length === 0) {
       for (const page of pages) {
-        const label = insightHeadline(page, live);
+        const headline = insightHeadline(page, live);
+        const claim = String(page.currentClaim ?? "").trim();
+        const repeats = pages.filter((topic) => insightHeadline(topic, live) === headline).length > 1;
+        const label = repeats && claim && claim !== headline ? `${headline}: ${claim}` : headline;
         const hay = `${label} ${page.currentClaim ?? ""}`.toLowerCase();
         if (q && !hay.includes(q)) continue;
         const li = document.createElement("li");
@@ -941,9 +945,8 @@ export function createInsightWorkspace(refs, options = {}) {
     if (btnPrev) btnPrev.disabled = idx <= 0;
     if (btnNext) btnNext.disabled = idx >= pageOrder.length - 1;
     const page = pageById.get(pageIdFromSlideId(selectedId));
-    const clock = formatClock(page?.createdAtMs);
     const count = `${topicOrder.length} topic${topicOrder.length === 1 ? "" : "s"}`;
-    if (momentsPeek) momentsPeek.textContent = clock ? `${count} · ${clock}` : count;
+    if (momentsPeek) momentsPeek.textContent = count;
   }
 
   function selectPage(pageId, writeHash = true) {
@@ -1034,7 +1037,7 @@ export function createInsightWorkspace(refs, options = {}) {
         upsertSlide(page, { isNew });
       }
     }
-    if (newest?.refId) {
+    if (live && newest?.refId) {
       selectPage(newest.refId, false);
     } else if (pages.length === 0) {
       selectedId = null;
@@ -1042,7 +1045,13 @@ export function createInsightWorkspace(refs, options = {}) {
       else renderInsightHero(null);
       updateCarouselChrome();
     } else if (!live) {
-      selectPage(topicOrder[0] ?? pages[0]?.id, false);
+      const linked = decodeURIComponent(location.hash.replace(/^#/, ""));
+      const linkedId = pageIdFromSlideId(linked);
+      const openId =
+        linked && (slideById.has(linked) || pageById.has(linkedId))
+          ? linked
+          : (topicOrder[0] ?? pages[0]?.id);
+      selectPage(openId, false);
       updateCarouselChrome();
     } else if (live) {
       syncDeckClasses();

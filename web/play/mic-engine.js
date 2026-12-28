@@ -1470,7 +1470,18 @@ function hitHasCitableSnippet(hit) {
 function pickBestCitableHit(hits, claimText) {
   if (hits.length === 0) return [];
   const ranked = rankSubjectHits(hits, claimText);
-  const chosen = ranked.find((hit) => hitHasCitableSnippet(hit));
+  const entity = primaryEntityForClaim(claimText) ?? "";
+  const chosen = ranked.find((hit) => {
+    if (!hitHasCitableSnippet(hit)) return false;
+    if (!entity) return true;
+    const title = hit.title ?? "";
+    const hay = `${title} ${hit.content ?? ""}`;
+    if (titleMatchesEntityPhrase(title, entity) || phraseInHaystack(entity, hay)) return true;
+    const tokens = entity.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((token) => token.length > 3);
+    if (tokens.length === 0) return false;
+    const normalized = hay.toLowerCase();
+    return tokens.filter((token) => normalized.includes(token)).length >= Math.ceil(tokens.length / 2);
+  });
   return chosen ? [chosen] : [];
 }
 
@@ -1950,7 +1961,31 @@ async function resolveSubjectPage(claimText, fetchImpl) {
     else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
   }
   if (!picked) return null;
-  return { page: picked, subject: specific || subject || picked.title };
+  const spoken = specific || subject || prefixSeed;
+  if (spoken && !pageMatchesSpokenTopic(picked, spoken)) return null;
+  return { page: picked, subject: spoken || picked.title };
+}
+function pageMatchesSpokenTopic(page, spoken) {
+  if (!spoken.trim()) return true;
+  if (titleCarriesSubject(page.title, spoken)) return true;
+  const opening = `${page.title} ${page.extract.slice(0, 320)}`;
+  if (phraseInHaystack(spoken, opening)) return true;
+  const tokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  if (tokens.length === 0) return false;
+  const hay = normalizeMatchHaystack(opening);
+  const hits = tokens.filter((token) => hay.includes(token)).length;
+  return hits >= Math.ceil(tokens.length / 2);
+}
+function citationMatchesPage(text, pageTitle, spoken, claimText) {
+  const hay = normalizeMatchHaystack(text);
+  const titleTokens = subjectTokens(pageTitle).filter((token) => token.length > 3);
+  const spokenTokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  const claimTokens = subjectTokens(claimText).filter((token) => token.length > 3);
+  const namesPage = titleTokens.some((token) => hay.includes(token));
+  const namesSpoken = spokenTokens.some((token) => hay.includes(token));
+  const sharesClaim = claimTokens.some((token) => hay.includes(token));
+  if (/^(?:he|she|they|it|this|that)\b/i.test(text.trim()) && !namesPage && !namesSpoken && !sharesClaim) return false;
+  return true;
 }
 function specificNumberedEntity(claimText) {
   return extractEntityPhrases(claimText).find(
@@ -2008,6 +2043,7 @@ async function citeWikipediaClaim(claimText, fetchImpl) {
     fetchImpl
   );
   if (!text || !isMeaningfulFactText(text, resolved.page.title)) return null;
+  if (!citationMatchesPage(text, resolved.page.title, resolved.subject, claimText)) return null;
   return {
     text,
     sourceUrl: wikipediaUrlForTitle(resolved.page.title),

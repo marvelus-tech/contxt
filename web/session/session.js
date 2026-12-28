@@ -207,19 +207,38 @@ function feedRowLabel(event, page) {
   return event.detail || "Topic";
 }
 
+function repeatedHeadline(label, counts) {
+  return (counts.get(label) ?? 0) > 1;
+}
+
 function renderFeed() {
   const q = searchEl.value.trim().toLowerCase();
   feedEl.replaceChildren();
   feedNodes.length = 0;
-  const seenRows = new Set();
+  const headlineCounts = new Map();
+  for (const page of pages) {
+    const label = insightHeadline(page);
+    headlineCounts.set(label, (headlineCounts.get(label) ?? 0) + 1);
+  }
+  const seenPages = new Set();
   for (const event of feedEvents) {
     if (!eventMatchesFilter(event)) continue;
-    const page = event.refId ? pageById.get(event.refId) : null;
+    const ownerId = event.refId && pageById.has(event.refId)
+      ? event.refId
+      : pages.find((topic) => (topic.claimIds ?? []).includes(event.refId))?.id;
+    const page = ownerId ? pageById.get(ownerId) : null;
+    // One topic can be created and updated many times. Show each topic once.
+    if (page?.id) {
+      if (seenPages.has(page.id)) continue;
+      seenPages.add(page.id);
+    }
     const speaker = displaySpeaker(page?.currentSpeaker ?? event.speaker ?? "");
-    let label = feedRowLabel(event, page);
-    if (seenRows.has(label) && page?.currentClaim) label = page.currentClaim;
-    if (seenRows.has(label)) continue;
-    seenRows.add(label);
+    const headline = feedRowLabel(event, page);
+    const claim = String(page?.currentClaim ?? "").trim();
+    const label =
+      page && repeatedHeadline(headline, headlineCounts) && claim && claim !== headline
+        ? `${headline}: ${claim}`
+        : headline;
     const hay = `${label} ${speaker}`.toLowerCase();
     if (q && !hay.includes(q)) continue;
 
@@ -246,7 +265,12 @@ function renderFeed() {
   }
   if (feedNodes.length === 0) {
     for (const page of pages) {
-      const label = insightHeadline(page);
+      const headline = insightHeadline(page);
+      const claim = String(page.currentClaim ?? "").trim();
+      const label =
+        repeatedHeadline(headline, headlineCounts) && claim && claim !== headline
+          ? `${headline}: ${claim}`
+          : headline;
       if (q && !label.toLowerCase().includes(q)) continue;
       const li = document.createElement("li");
       li.className = "moments-row";
@@ -300,10 +324,8 @@ function updateCarouselChrome() {
   carouselCount.textContent = `Slide ${idx + 1} of ${pageOrder.length}`;
   btnPrev.disabled = idx <= 0;
   btnNext.disabled = idx >= pageOrder.length - 1;
-  const page = pageById.get(selectedId);
-  const clock = formatClock(page?.createdAtMs);
   const count = `${pageOrder.length} topic${pageOrder.length === 1 ? "" : "s"}`;
-  momentsPeek.textContent = clock ? `${count} · ${clock}` : count;
+  momentsPeek.textContent = count;
 }
 
 function pageIdForRef(refId, mediaMs) {

@@ -25,17 +25,21 @@ function visibilityNote() {
   return "Private";
 }
 
-function formatUpdatedAt(iso) {
-  try {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return String(iso ?? "");
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(date);
-  } catch {
-    return String(iso ?? "");
-  }
+function parseSessionDate(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  const normalized = raw.includes("T") ? raw : `${raw.replace(" ", "T")}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatUpdatedAt(session) {
+  const date = parseSessionDate(session?.updatedAt ?? session?.updated_at ?? session?.createdAt ?? session?.created_at);
+  if (!date) return "";
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
 const config = await loadApiConfig("../app/api-config.json");
@@ -71,17 +75,19 @@ if (!apiBase) {
       preview.className = "session-card__preview";
       preview.setAttribute("aria-hidden", "true");
       const letter = escapeHtml((s.title || "S").trim().slice(0, 1).toUpperCase() || "S");
-      preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span><span class="session-card__fallback-label">No image yet</span></span>`;
+      preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span></span>`;
       apiFetch(apiBase, `/api/sessions/${s.id}`)
         .then((detail) => {
           const pages = detail.snapshot?.pages ?? [];
-          const image = pages.map((page) => page.presentation?.heroImageUrl).find(Boolean);
+          const image =
+            pages.map((page) => page.presentation?.heroImageUrl).find(Boolean) ||
+            pages.flatMap((page) => page.presentation?.images ?? []).map((item) => item?.url).find(Boolean);
           if (!image) return;
           const img = document.createElement("img");
           img.src = image;
           img.alt = "";
           img.addEventListener("error", () => {
-            preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span><span class="session-card__fallback-label">No image yet</span></span>`;
+            preview.innerHTML = `<span class="session-card__fallback"><span class="session-card__fallback-letter">${letter}</span></span>`;
           });
           preview.replaceChildren(img);
         })
@@ -91,7 +97,9 @@ if (!apiBase) {
       open.textContent = s.title;
       const meta = document.createElement("p");
       meta.className = "meta";
-      meta.textContent = `Updated ${formatUpdatedAt(s.updatedAt)}`;
+      const updated = formatUpdatedAt(s);
+      meta.textContent = updated ? `Updated ${updated}` : "";
+      meta.hidden = !updated;
       const actions = document.createElement("div");
       actions.className = "app-actions";
       const rename = document.createElement("button");

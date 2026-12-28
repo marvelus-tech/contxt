@@ -88,16 +88,16 @@ async function injectLiveCards(page) {
         .map(
           (n) => `
         <article class="topic-slide${n === 4 ? " is-active" : ""}" data-page-id="demo-${n}">
-          <div class="topic-slide__frame topic-slide__frame--present">
-            <div class="topic-slide__visual-wrap">
-              <div class="topic-slide__visual">
+          <div class="topic-slide__frame topic-slide__frame--present slide-layout slide-layout--image-split" data-layout="image-split">
+            <div class="slide-layout__media">
+              <figure class="slide-media is-portrait">
                 <img class="topic-slide__img" alt="Portrait" width="320" height="400"
                   src="data:image/svg+xml,${encodeURIComponent(
                     `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='400'><rect width='320' height='400' fill='#c5b8a5'/><circle cx='160' cy='130' r='70' fill='#8d6b4f'/><rect x='70' y='220' width='180' height='160' fill='#3d4a63'/></svg>`,
                   )}">
-              </div>
+              </figure>
             </div>
-            <div class="topic-slide__body">
+            <div class="topic-slide__body slide-layout__body">
               <div class="topic-slide__heading">
                 <p class="topic-slide__eyebrow">You · 0:27</p>
                 <h3 class="topic-slide__title">George H. W. Bush vomiting incident</h3>

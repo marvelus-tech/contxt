@@ -7,7 +7,7 @@ import {
   slidePartsForPage,
   slideTitleForPage,
 } from "../web/live/slide-layouts.js";
-import { extractDatapointsForPage, shouldSkipWikiFile } from "../web/live/topic-presentation.js";
+import { extractDatapointsForPage, shouldSkipWikiFile, wikiTitlesForPage } from "../web/live/topic-presentation.js";
 import { shouldSkipWikiFile as skipFromLayouts } from "../web/live/slide-layouts.js";
 
 test("chooseSlideLayout picks text, image, mosaic, gallery, and data layouts", () => {
@@ -314,4 +314,88 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
   assert.match(many, /View 8 images/);
   assert.match(many, /role="dialog"/);
   assert.doesNotMatch(many, /[—–]/);
+});
+
+test("slide copy drops a repeated title and duplicate source chips", () => {
+  const html = renderSlideFrameHtml({
+    id: "everest",
+    title: "Mount Everest",
+    facts: [
+      {
+        text: "Mount Everest is Earth's highest mountain above sea level.",
+        sourceTitle: "Mount Everest",
+        sourceUrl: "https://en.wikipedia.org/wiki/Mount_Everest",
+      },
+      {
+        text: "It lies in the Mahalangur Himal sub-range of the Himalayas.",
+        sourceTitle: "Mount Everest",
+        sourceUrl: "https://en.wikipedia.org/wiki/Mount_Everest#Geography",
+      },
+    ],
+  });
+  assert.match(html, /Earth(?:'|&#39;)s highest mountain above sea level/);
+  assert.equal((html.match(/>Wikipedia</g) ?? []).length, 1);
+  const reef = renderSlideFrameHtml({
+    id: "reef",
+    title: "Great Barrier Reef",
+    facts: [{
+      text: "The Great Barrier Reef is the world's largest coral reef system.",
+      sourceTitle: "Great Barrier Reef",
+      sourceUrl: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+    }],
+  });
+  assert.match(reef, /world(?:'|&#39;)s largest coral reef system/i);
+  assert.doesNotMatch(reef, /The Great Barrier Reef is the world/);
+  const mismatched = renderSlideFrameHtml({
+    id: "washu",
+    title: "Washington University",
+    currentClaim: "Washington University",
+    facts: [
+      {
+        text: "Which? is a British brand that publishes product reviews.",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      },
+    ],
+  });
+  assert.doesNotMatch(mismatched, /British brand/);
+  const mismatchedHelper = renderSlideFrameHtml(
+    {
+      id: "washu",
+      title: "Washington University",
+      currentClaim: "Washington University",
+      facts: [
+        {
+          text: "Which? is a British brand that publishes product reviews.",
+          sourceTitle: "Which?",
+          sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+        },
+      ],
+    },
+    { keyFact: "is a British brand that publishes product reviews." },
+  );
+  assert.doesNotMatch(mismatchedHelper, /British brand/);
+  assert.deepEqual(
+    wikiTitlesForPage({
+      title: "Washington University",
+      currentClaim: "Washington University",
+      facts: [{
+        text: "Which? is a British brand that publishes product reviews.",
+        sourceTitle: "Which?",
+        sourceUrl: "https://en.wikipedia.org/wiki/Which%3F",
+      }],
+    }),
+    ["Washington University"],
+  );
+  const related = renderSlideFrameHtml({
+    id: "moon",
+    title: "Moon walk",
+    currentClaim: "Moon walk",
+    facts: [{
+      text: "Aldrin walked on the Moon during Apollo 11.",
+      sourceTitle: "Apollo 11",
+      sourceUrl: "https://en.wikipedia.org/wiki/Apollo_11",
+    }],
+  });
+  assert.match(related, /Aldrin walked on the Moon/);
 });

@@ -3,6 +3,8 @@
  * Logic mirrors pipeline/topic-media.ts and pipeline/datapoints.ts.
  */
 
+import { factMatchesPage } from "./slide-layouts.js";
+
 const YEAR_RE = /\b(1\d{3}|20\d{2})\b/;
 const MONTH_RE =
   "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
@@ -416,10 +418,21 @@ async function fetchWikiLeadThumbs(titles, signal) {
   return titles.map((title) => leadImageCache.get(String(title).trim().toLowerCase()) ?? null);
 }
 
-export async function resolveTopicHeroImage(page, { signal } = {}) {
+/** Wikipedia titles that belong to this topic. Mismatched citations are skipped. */
+export function wikiTitlesForPage(page) {
+  const titles = [];
+  const pageTitle = String(page?.title ?? "").trim();
   for (const fact of page?.facts ?? []) {
+    if (!factMatchesPage(page, pageTitle, fact)) continue;
     const title = wikipediaTitleFromUrl(fact?.sourceUrl);
-    if (!title) continue;
+    if (title && !titles.includes(title)) titles.push(title);
+  }
+  if (!titles.length && pageTitle) titles.push(pageTitle);
+  return titles;
+}
+
+export async function resolveTopicHeroImage(page, { signal } = {}) {
+  for (const title of wikiTitlesForPage(page)) {
     const image = await fetchWikiThumb(title, signal);
     if (image?.heroImageUrl) return image;
   }
@@ -462,11 +475,7 @@ async function fetchWikiExtraImages(title, signal, limit = 8) {
 }
 
 export async function resolveTopicImages(page, { signal } = {}) {
-  const titles = [];
-  for (const fact of page?.facts ?? []) {
-    const title = wikipediaTitleFromUrl(fact?.sourceUrl);
-    if (title && !titles.includes(title)) titles.push(title);
-  }
+  const titles = wikiTitlesForPage(page);
   const images = [];
   const seen = new Set();
   const push = (image) => {

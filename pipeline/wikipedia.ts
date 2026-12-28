@@ -701,7 +701,35 @@ async function resolveSubjectPage(
     else if (picked && pageMissesSpecificEntity(picked, specific)) picked = null;
   }
   if (!picked) return null;
-  return { page: picked, subject: specific || subject || picked.title };
+  const spoken = specific || subject || prefixSeed;
+  if (spoken && !pageMatchesSpokenTopic(picked, spoken)) return null;
+  return { page: picked, subject: spoken || picked.title };
+}
+
+function pageMatchesSpokenTopic(page: WikiPage, spoken: string): boolean {
+  if (!spoken.trim()) return true;
+  if (titleCarriesSubject(page.title, spoken)) return true;
+  const opening = `${page.title} ${page.extract.slice(0, 320)}`;
+  if (phraseInHaystack(spoken, opening)) return true;
+  const tokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  if (tokens.length === 0) return false;
+  const hay = normalizeMatchHaystack(opening);
+  const hits = tokens.filter((token) => hay.includes(token)).length;
+  return hits >= Math.ceil(tokens.length / 2);
+}
+
+function citationMatchesPage(text: string, pageTitle: string, spoken: string, claimText: string): boolean {
+  const hay = normalizeMatchHaystack(text);
+  const titleTokens = subjectTokens(pageTitle).filter((token) => token.length > 3);
+  const spokenTokens = subjectTokens(spoken).filter((token) => token.length > 3);
+  const claimTokens = subjectTokens(claimText).filter((token) => token.length > 3);
+  const namesPage = titleTokens.some((token) => hay.includes(token));
+  const namesSpoken = spokenTokens.some((token) => hay.includes(token));
+  const sharesClaim = claimTokens.some((token) => hay.includes(token));
+  // The page gate already checked the article. Reject only a pronoun sentence
+  // that names neither the article nor the spoken claim.
+  if (/^(?:he|she|they|it|this|that)\b/i.test(text.trim()) && !namesPage && !namesSpoken && !sharesClaim) return false;
+  return true;
 }
 
 function specificNumberedEntity(claimText: string): string | undefined {
@@ -935,6 +963,7 @@ export async function citeWikipediaClaim(
     fetchImpl,
   );
   if (!text || !isMeaningfulFactText(text, resolved.page.title)) return null;
+  if (!citationMatchesPage(text, resolved.page.title, resolved.subject, claimText)) return null;
   return {
     text,
     sourceUrl: wikipediaUrlForTitle(resolved.page.title),
