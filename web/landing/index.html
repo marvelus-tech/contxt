@@ -777,30 +777,32 @@
       }
       .hero-tagline { max-width: none; font-size: 1.55rem; }
       .hero-blurb { font-size: 0.98rem; }
-      .hero-frame { gap: 0.35rem; align-items: center; }
-      .hero-paren { height: 28.2rem; }
-      .hero-paren svg { width: auto; }
+      .hero-copy { order: 1; }
+      .hero-actions { order: 2; margin-top: 0; }
+      .hero-frame { order: 3; gap: 0.35rem; align-items: center; }
+      .hero-paren { width: 2.7rem; height: 26.8rem; }
+      .hero-paren svg { width: 100%; height: 100%; }
       .hero-cycle {
         width: min(100%, 16.6rem);
         height: 23.6rem;
       }
-      .hero-print { width: 14.5rem; top: 1.35rem; right: 0.45rem; }
+      .hero-print { width: 14.5rem; top: 1.7rem; right: 0.45rem; }
       .hero-print img, .hero-print svg { height: 9.7rem; }
-      .hero-slide--chart .hero-print { top: 1.35rem; }
+      .hero-slide--chart .hero-print { top: 1.7rem; }
       .hero-slide--chart .hero-print svg { height: 9.7rem; }
       .hero-panel {
-        top: 11.15rem;
+        top: 11.5rem;
         left: 0.15rem;
         bottom: auto;
         width: min(15.3rem, calc(100% - 0.3rem));
         padding: 0.9rem 0.95rem 0.95rem;
       }
-      .hero-slide--chart .hero-panel { top: 11.05rem; }
+      .hero-slide--chart .hero-panel { top: 11.4rem; }
       .hero-panel__said { font-size: 0.76rem; }
       .hero-panel__fact { margin-top: 0.5rem; font-size: 1.32rem; }
       .hero-panel__note { margin-top: 0.58rem; font-size: 0.82rem; line-height: 1.45; }
       .hero-panel__source { margin-top: 0.62rem; }
-      .hero-actions { justify-content: flex-start; margin-top: 0.35rem; }
+      .hero-actions { justify-content: flex-start; }
       .print-stack { min-height: 20rem; }
       .place-list { padding-right: 1.4rem; }
       .how-visual { min-height: 20rem; }
@@ -900,14 +902,14 @@
     @media (max-width: 379px) {
       .hero-wordmark { font-size: 4rem; }
       .hero-tagline { font-size: 1.38rem; }
-      .hero-paren { height: 27.2rem; }
+      .hero-paren { width: 2.45rem; height: 25.8rem; }
       .hero-cycle { width: min(100%, 15.6rem); height: 22.8rem; }
-      .hero-print { width: 13.7rem; top: 1.2rem; }
+      .hero-print { width: 13.7rem; top: 1.55rem; }
       .hero-print img, .hero-print svg { height: 9.1rem; }
-      .hero-slide--chart .hero-print { top: 1.2rem; }
+      .hero-slide--chart .hero-print { top: 1.55rem; }
       .hero-slide--chart .hero-print svg { height: 9.15rem; }
-      .hero-panel { top: 10.45rem; width: min(14.5rem, calc(100% - 0.25rem)); }
-      .hero-slide--chart .hero-panel { top: 10.4rem; }
+      .hero-panel { top: 10.8rem; width: min(14.5rem, calc(100% - 0.25rem)); }
+      .hero-slide--chart .hero-panel { top: 10.75rem; }
       .hero-panel__fact { font-size: 1.2rem; }
       .team-canvas { grid-template-columns: 6.8rem minmax(0, 1fr); }
       .team-card--image img { height: 4rem; }
@@ -974,7 +976,7 @@
         </div>
         <div class="hero-frame">
           <span class="hero-paren" aria-hidden="true">
-            <svg viewBox="0 0 56 280"><path d="M46 8 C4 66 4 214 46 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M46 8 C4 66 4 214 46 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
           </span>
           <div class="hero-cycle" id="hero-cycle" data-hero-cycle tabindex="0" aria-roledescription="carousel" aria-label="Spoken examples and the context CNTXT adds">
             <article class="hero-slide is-active" data-hero-slide>
@@ -1056,7 +1058,7 @@
             <p class="sr-only" data-hero-status aria-live="polite"></p>
           </div>
           <span class="hero-paren" aria-hidden="true">
-            <svg viewBox="0 0 56 280"><path d="M10 8 C52 66 52 214 10 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 56 280" preserveAspectRatio="none"><path d="M10 8 C52 66 52 214 10 272" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>
           </span>
         </div>
         <div class="hero-actions">
