@@ -1,6 +1,6 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
-import { createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
+import { apiFetch, createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
@@ -547,9 +547,111 @@ function snapshotHasSavableContent(snap) {
   return false;
 }
 
+const KNOWLEDGE_ACTIVE_KEY = "cntxt_active_knowledge_bases";
+let activeKnowledgeIds = [];
+let knowledgeUserId = "";
+let knowledgePickerReady = false;
+
+function knowledgeStorageKey() {
+  return knowledgeUserId ? `${KNOWLEDGE_ACTIVE_KEY}:${knowledgeUserId}` : KNOWLEDGE_ACTIVE_KEY;
+}
+
+function readActiveKnowledgeIds() {
+  if (!knowledgePickerReady) return undefined;
+  return activeKnowledgeIds.slice();
+}
+
+function writeActiveKnowledgeIds(ids) {
+  activeKnowledgeIds = ids;
+  try {
+    localStorage.setItem(knowledgeStorageKey(), JSON.stringify(ids));
+  } catch {
+    /* private mode */
+  }
+}
+
+async function persistKnowledgeChoice(apiBase, bases, enabledIds) {
+  const enabled = new Set(enabledIds);
+  const disabledIds = bases.map((base) => base.id).filter((id) => !enabled.has(id));
+  writeActiveKnowledgeIds(enabledIds);
+  try {
+    await apiFetch(apiBase, "/api/knowledge/session", {
+      method: "PUT",
+      body: JSON.stringify({ disabledIds }),
+    });
+  } catch {
+    /* keep the local choice if the account preference cannot be saved */
+  }
+}
+
+async function mountKnowledgePicker() {
+  const list = document.getElementById("record-knowledge-list");
+  const help = document.getElementById("record-knowledge-help");
+  if (!list) return;
+  const apiBase = recordApiConfig.apiBaseUrl?.trim() ?? "";
+  if (!apiBase) {
+    if (help) help.textContent = "Knowledge bases need the account API on this site.";
+    return;
+  }
+  try {
+    const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+    knowledgeUserId = me?.user?.id ? String(me.user.id) : "";
+    const data = await apiFetch(apiBase, "/api/knowledge-bases");
+    const bases = data.knowledgeBases ?? [];
+    let enabled = bases.map((base) => base.id);
+    try {
+      const prefs = await apiFetch(apiBase, "/api/knowledge/session");
+      if (Array.isArray(prefs.knowledgeBaseIds)) enabled = prefs.knowledgeBaseIds.map((id) => String(id));
+    } catch {
+      try {
+        const raw = localStorage.getItem(knowledgeStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) enabled = parsed.map((id) => String(id));
+        }
+      } catch {
+        /* default to every knowledge base */
+      }
+    }
+    const active = new Set(enabled);
+    writeActiveKnowledgeIds(bases.map((base) => base.id).filter((id) => active.has(id)));
+    knowledgePickerReady = true;
+    list.replaceChildren();
+    if (!bases.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/knowledge.html">Add a website or PDF</a>.';
+      list.appendChild(empty);
+      return;
+    }
+    for (const base of bases) {
+      const label = document.createElement("label");
+      label.className = "record-knowledge__item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = base.id;
+      input.checked = active.has(base.id);
+      input.addEventListener("change", () => {
+        const next = [...list.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
+        void persistKnowledgeChoice(apiBase, bases, next);
+      });
+      const text = document.createElement("span");
+      text.textContent = base.name;
+      label.append(input, text);
+      list.appendChild(label);
+    }
+  } catch {
+    knowledgePickerReady = true;
+    if (help) help.textContent = "Knowledge bases could not be loaded.";
+  }
+}
+
+void mountKnowledgePicker();
+
 const micControl = bindMicrophone({
   researchApiBase: recordApiConfig.apiBaseUrl,
   authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,

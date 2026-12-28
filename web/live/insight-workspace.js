@@ -148,10 +148,41 @@ function sourceDomain(url) {
     if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
     if (host === "wikidata.org" || host.endsWith(".wikidata.org")) return "Wikidata";
     if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    if (host === "knowledge.cntxt.app") return "Your knowledge";
     return host;
   } catch {
     return "Source";
   }
+}
+
+function isPrivateKnowledgeCitation(fact) {
+  if (fact?.provider === "knowledge" || fact?.private === true) return true;
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  try {
+    return new URL(sourceUrl).hostname === "knowledge.cntxt.app";
+  } catch {
+    return false;
+  }
+}
+
+function factCitationLabel(fact) {
+  if (isPrivateKnowledgeCitation(fact)) return "Your knowledge";
+  const labeled = String(fact?.citationLabel ?? "").trim();
+  if (labeled) return labeled;
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  return sourceUrl ? sourceDomain(sourceUrl) : "";
+}
+
+function factCitationHref(fact) {
+  if (isPrivateKnowledgeCitation(fact)) return "";
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return "";
+  try {
+    if (new URL(sourceUrl).hostname === "knowledge.cntxt.app") return "";
+  } catch {
+    return "";
+  }
+  return sourceUrl;
 }
 
 function truncate(text, max) {
@@ -463,12 +494,15 @@ export function createInsightWorkspace(refs, options = {}) {
       const factLine = fact
         ? `<p class="row-fact">${escapeHtml(factDisplayText(fact))}</p>`
         : "";
-      const sourceLine =
-        fact?.sourceUrl && live
-          ? `<a class="row-source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-              sourceDomain(fact.sourceUrl),
+      const citationHref = fact ? factCitationHref(fact) : "";
+      const citationText = fact ? factCitationLabel(fact) : "";
+      const sourceLine = citationText
+        ? citationHref && live
+          ? `<a class="row-source" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+              citationText,
             )}</a>`
-          : "";
+          : `<span class="row-source">${escapeHtml(citationText)}</span>`
+        : "";
       const headline = feedRowLabel(event, page);
       const claim = String(page?.currentClaim ?? "").trim();
       const label =
@@ -531,11 +565,14 @@ export function createInsightWorkspace(refs, options = {}) {
   }
 
   function factCardMarkup(fact, i, animateAttrs) {
-    const sourceUrl = String(fact.sourceUrl ?? "").trim();
-    const sourceLink = /^https?:\/\//i.test(sourceUrl)
-      ? `<a class="fact-card__source source-chip" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-          sourceDomain(sourceUrl),
-        )}</a>`
+    const citationHref = factCitationHref(fact);
+    const citationText = factCitationLabel(fact);
+    const sourceLink = citationText
+      ? citationHref
+        ? `<a class="fact-card__source source-chip" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+            citationText,
+          )}</a>`
+        : `<span class="fact-card__source source-chip">${escapeHtml(citationText)}</span>`
       : "";
     return `<li class="fact-card"${animateAttrs}>
         <div class="fact-card__head">

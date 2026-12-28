@@ -45,6 +45,14 @@ import {
   RESEARCH_LIMITS,
 } from "../../../pipeline/api/research-access.js";
 import { researchLiveClaim } from "../../../pipeline/api/live-research.js";
+import {
+  deleteUserKnowledge,
+  enabledKnowledgeBaseIds,
+  exportUserKnowledge,
+  handleKnowledgeApi,
+  researchWithKnowledge,
+} from "../../../pipeline/api/knowledge-api.js";
+import { redactPrivateKnowledgeFromSnapshot } from "../../../pipeline/api/knowledge-retrieve.js";
 import type { ApiEnv, SessionRow, SessionSnapshotPayload, UserRow } from "../../../pipeline/api/types.js";
 
 const magicLimiter = createMemoryRateLimiter(
@@ -231,7 +239,7 @@ export default {
       const headers = new Headers({
         ...Object.fromEntries(
           Object.entries({
-            "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+            "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
             "access-control-allow-headers": "content-type, authorization",
             "access-control-max-age": "86400",
             ...(origin
@@ -519,7 +527,7 @@ export default {
         { "retry-after": String(limit.retryAfterSec ?? 60) },
       );
     }
-    let body: { text?: string; topicTitle?: string };
+    let body: { text?: string; topicTitle?: string; knowledgeBaseIds?: unknown };
     try {
       body = (await request.json()) as typeof body;
     } catch {
@@ -530,13 +538,29 @@ export default {
       return respond({ error: "Claim text must be between 8 and 600 characters." }, 400);
     }
     const topicTitle = typeof body.topicTitle === "string" ? body.topicTitle.trim() : "";
+    const knowledgeBaseIds = Array.isArray(body.knowledgeBaseIds)
+      ? body.knowledgeBaseIds.map((id) => String(id)).filter(Boolean)
+      : await enabledKnowledgeBaseIds(env, access.user.id);
     try {
-      const facts = await researchLiveClaim(text, topicTitle, env, fetch);
+      const facts = await researchWithKnowledge(
+        env,
+        access.user,
+        text,
+        topicTitle,
+        knowledgeBaseIds,
+        () => researchLiveClaim(text, topicTitle, env, (input, init) => fetch(input, init)),
+      );
       return respond({ facts });
     } catch (err) {
       console.error(JSON.stringify({ message: "research error", err: String(err) }));
       return respond({ error: "Research is temporarily unavailable." }, 502);
     }
+  }
+
+  if (url.pathname.startsWith("/api/knowledge")) {
+    const knowledgeUser = await resolveAuthUser(request, env);
+    const knowledgeResponse = await handleKnowledgeApi(request, env, knowledgeUser, respond);
+    if (knowledgeResponse) return knowledgeResponse;
   }
 
   const publicShareMatch = url.pathname.match(/^\/api\/public\/share\/([^/]+)$/);
@@ -551,7 +575,7 @@ export default {
     if (!row) return respond({ error: "Not found." }, 404);
     const obj = await env.SNAPSHOTS.get(row.r2_key);
     if (!obj) return respond({ error: "Snapshot missing." }, 404);
-    const snapshot = await obj.json();
+    const snapshot = redactPrivateKnowledgeFromSnapshot(await obj.json());
     return respond({
       session: { title: row.title, slug: row.slug, updatedAt: row.updated_at },
       snapshot,
@@ -737,6 +761,7 @@ export default {
       exportedAt: new Date().toISOString(),
       user: { id: user.id, email: user.email, createdAt: user.created_at },
       sessions: snapshots,
+      knowledgeBases: await exportUserKnowledge(env, user.id),
     });
   }
 
@@ -747,6 +772,7 @@ export default {
     for (const row of rows) {
       await env.SNAPSHOTS.delete(row.r2_key);
     }
+    await deleteUserKnowledge(env, user.id);
     await env.DB.prepare("DELETE FROM server_sessions WHERE user_id = ?").bind(user.id).run();
     await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
     await env.DB.prepare("DELETE FROM session_events WHERE user_id = ?").bind(user.id).run();

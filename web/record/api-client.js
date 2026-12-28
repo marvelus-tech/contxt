@@ -102,6 +102,42 @@ export async function apiFetch(base, path, init = {}) {
   return apiFetchUncached(base, path, init);
 }
 
+/** Upload a file without forcing a JSON content type. */
+export async function apiUpload(base, path, body, extraHeaders = {}) {
+  const root = String(base ?? "").trim();
+  if (root) await ensureBootstrap(root);
+  const url = apiUrl(base, path);
+  if (!url) throw new Error("API is not configured on this site.");
+  const headers = new Headers(extraHeaders);
+  const token = getStoredSessionToken(base);
+  if (token && !headers.has("authorization")) {
+    headers.set("authorization", `Bearer ${token}`);
+  }
+  let res;
+  try {
+    res = await nativeFetch(url, {
+      method: "POST",
+      headers,
+      body,
+      credentials: "omit",
+    });
+  } catch (err) {
+    throw new Error(friendlyApiError(err));
+  }
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    const msg = data?.error ?? friendlyApiError(null, res.status);
+    throw new Error(typeof msg === "string" ? msg : friendlyApiError(null, res.status));
+  }
+  return data;
+}
+
 /**
  * fetch() wrapper: attaches bearer only for requests to the CNTXT API origin.
  * @param {string} apiBase

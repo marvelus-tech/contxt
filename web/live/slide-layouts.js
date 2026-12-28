@@ -381,11 +381,11 @@ function knowledgeHost(url) {
 }
 
 function citationChipLabel(fact, href) {
-  const labeled = String(fact?.citationLabel ?? "").trim();
-  if (labeled) return labeled;
-  if (fact?.provider === "knowledge" || knowledgeHost(href)) {
+  if (fact?.provider === "knowledge" || fact?.private === true || knowledgeHost(href)) {
     return "Your knowledge";
   }
+  const labeled = String(fact?.citationLabel ?? "").trim();
+  if (labeled) return labeled;
   return sourceDomain(href);
 }
 
@@ -394,7 +394,7 @@ function sourceLinksHtml(page) {
   const chips = [];
   for (const fact of page?.facts ?? []) {
     const href = String(fact?.sourceUrl ?? "").trim();
-    const knowledge = fact?.provider === "knowledge" || knowledgeHost(href);
+    const knowledge = fact?.provider === "knowledge" || fact?.private === true || knowledgeHost(href);
     const labelText = citationChipLabel(fact, href);
     // Two Wikipedia URLs still read as the same source chip.
     const key = knowledge ? `knowledge:${labelText}` : labelText.toLowerCase();

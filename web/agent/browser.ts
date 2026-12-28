@@ -39,7 +39,31 @@ export function initCntxtAgent(overrides?: { siteBaseUrl?: string }): CntxtAgent
     overrides?.siteBaseUrl ??
     detectSiteBaseFromLocation(loc.href, loc.pathname, canonical);
 
-  const core = createCntxtAgent({ siteBaseUrl });
+  const core = createCntxtAgent({
+    siteBaseUrl,
+    getApiContext: async () => {
+      let apiBase = "";
+      try {
+        const configUrl = new URL("app/api-config.json", siteBaseUrl).href;
+        const response = await fetch(configUrl, { cache: "no-store" });
+        if (response.ok) {
+          const config = (await response.json()) as { apiBaseUrl?: string };
+          apiBase = String(config.apiBaseUrl ?? "").trim();
+        }
+      } catch {
+        apiBase = "";
+      }
+      let token: string | null = null;
+      try {
+        token = apiBase
+          ? localStorage.getItem(`cntxt_session_bearer:${apiBase.replace(/\/$/, "")}`)
+          : null;
+      } catch {
+        token = null;
+      }
+      return { apiBase, token };
+    },
+  });
   const { surfaces } = registerCntxtWebMcpTools((name, input) => core.invokeTool(name, input));
 
   const facade: CntxtAgentGlobal = {

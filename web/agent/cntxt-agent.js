@@ -7,6 +7,7 @@ var CNTXT_PUBLIC_ROUTES = {
   play_deck: { path: "play/", label: "Play ingest lab (maintainer facing)" },
   app_sign_in: { path: "app/", label: "Sign in and account entry" },
   app_sessions: { path: "sessions/", label: "Private saved sessions list" },
+  app_knowledge: { path: "app/knowledge.html", label: "Private knowledge bases" },
   help_faq: { path: "sessions/help/faq.html", label: "FAQ" },
   help_live_research: { path: "sessions/help/live-research.html", label: "How live research works" },
   help_saving: { path: "sessions/help/saving-sessions.html", label: "Saving sessions" },
@@ -56,6 +57,26 @@ function joinBase(base, ...segments) {
 function createCntxtAgent(options) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const siteBaseUrl = options.siteBaseUrl.endsWith("/") ? options.siteBaseUrl : `${options.siteBaseUrl}/`;
+  async function apiCall(path, init = {}) {
+    if (!options.getApiContext) {
+      throw new Error("Account API is not available in this agent context.");
+    }
+    const ctx = await options.getApiContext();
+    if (!ctx.apiBase) throw new Error("Account API is not configured on this site.");
+    if (!ctx.token) throw new Error("Sign in required.");
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${ctx.token}`);
+    if (init.body && !headers.has("content-type") && !(init.body instanceof FormData)) {
+      headers.set("content-type", "application/json");
+    }
+    const response = await fetchImpl(`${ctx.apiBase.replace(/\/$/, "")}${path}`, {
+      ...init,
+      headers
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body?.error ?? `API ${response.status}`);
+    return body;
+  }
   async function listPublicSessions() {
     const url = joinBase(siteBaseUrl, "sessions/sessions.json");
     const response = await fetchImpl(url, { headers: { accept: "application/json" } });
@@ -154,6 +175,39 @@ function createCntxtAgent(options) {
         if (!resolved) return { ok: false, key, url: null };
         return { ok: true, key: resolved.key, url: resolved.url, label: resolved.label };
       }
+      case "cntxt_list_knowledge_bases":
+        return apiCall("/api/knowledge-bases");
+      case "cntxt_create_knowledge_base":
+        return apiCall("/api/knowledge-bases", {
+          method: "POST",
+          body: JSON.stringify({ name: String(input.name ?? "") })
+        });
+      case "cntxt_import_website": {
+        const id = String(input.knowledgeBaseId ?? input.id ?? "");
+        const created = await apiCall(`/api/knowledge-bases/${encodeURIComponent(id)}/sources/website`, {
+          method: "POST",
+          body: JSON.stringify({ url: String(input.url ?? "") })
+        });
+        const sourceId = created.source?.id;
+        if (!sourceId) return created;
+        let last = created;
+        for (let i = 0; i < 24; i += 1) {
+          last = await apiCall(
+            `/api/knowledge-bases/${encodeURIComponent(id)}/sources/${encodeURIComponent(sourceId)}/crawl-step`,
+            { method: "POST", body: "{}" }
+          );
+          if (last.done) break;
+        }
+        return last;
+      }
+      case "cntxt_retrieve_knowledge":
+        return apiCall("/api/knowledge/retrieve", {
+          method: "POST",
+          body: JSON.stringify({
+            text: String(input.text ?? ""),
+            knowledgeBaseIds: Array.isArray(input.knowledgeBaseIds) ? input.knowledgeBaseIds : []
+          })
+        });
       default:
         throw new Error(`unknown tool: ${name}`);
     }
@@ -203,6 +257,51 @@ var AGENT_TOOL_DEFINITIONS = [
         key: { type: "string", description: "Route key from cntxt_describe publicRoutes." }
       },
       required: ["key"],
+      additionalProperties: false
+    },
+    readOnly: true
+  },
+  {
+    name: "cntxt_list_knowledge_bases",
+    description: "List the signed-in user's private knowledge bases.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true
+  },
+  {
+    name: "cntxt_create_knowledge_base",
+    description: "Create a named private knowledge base for the signed-in user.",
+    inputSchema: {
+      type: "object",
+      properties: { name: { type: "string", description: "Knowledge base name." } },
+      required: ["name"],
+      additionalProperties: false
+    },
+    readOnly: false
+  },
+  {
+    name: "cntxt_import_website",
+    description: "Import a website into a knowledge base by crawling same-site pages, then return included links and counts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        knowledgeBaseId: { type: "string" },
+        url: { type: "string", description: "Public http or https website address." }
+      },
+      required: ["knowledgeBaseId", "url"],
+      additionalProperties: false
+    },
+    readOnly: false
+  },
+  {
+    name: "cntxt_retrieve_knowledge",
+    description: "Retrieve cited passages from selected private knowledge bases for a spoken topic.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        knowledgeBaseIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["text", "knowledgeBaseIds"],
       additionalProperties: false
     },
     readOnly: true
@@ -273,7 +372,29 @@ function initCntxtAgent(overrides) {
   const loc = globalThis.location;
   const canonical = globalThis.document?.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null;
   const siteBaseUrl = overrides?.siteBaseUrl ?? detectSiteBaseFromLocation(loc.href, loc.pathname, canonical);
-  const core = createCntxtAgent({ siteBaseUrl });
+  const core = createCntxtAgent({
+    siteBaseUrl,
+    getApiContext: async () => {
+      let apiBase = "";
+      try {
+        const configUrl = new URL("app/api-config.json", siteBaseUrl).href;
+        const response = await fetch(configUrl, { cache: "no-store" });
+        if (response.ok) {
+          const config = await response.json();
+          apiBase = String(config.apiBaseUrl ?? "").trim();
+        }
+      } catch {
+        apiBase = "";
+      }
+      let token = null;
+      try {
+        token = apiBase ? localStorage.getItem(`cntxt_session_bearer:${apiBase.replace(/\/$/, "")}`) : null;
+      } catch {
+        token = null;
+      }
+      return { apiBase, token };
+    }
+  });
   const { surfaces } = registerCntxtWebMcpTools((name, input) => core.invokeTool(name, input));
   const facade = {
     version: core.version,

@@ -2227,3 +2227,27 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
     padding-inline: 0.65rem;
   }
 }
+
+.record-knowledge {
+  margin-top: 0.85rem;
+  max-width: 36rem;
+}
+
+.record-knowledge summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.record-knowledge__list {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.record-knowledge__item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+}

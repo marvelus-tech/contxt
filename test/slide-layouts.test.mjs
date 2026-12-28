@@ -171,10 +171,13 @@ test("slide titles skip boilerplate and knowledge sources stay unlabeled links",
       text: "A private note about the topic.",
       sourceUrl: "https://knowledge.cntxt.app/doc/1",
       sourceTitle: "Lab notes",
+      citationLabel: "notes.pdf, page 1",
       provider: "knowledge",
+      private: true,
     }],
   });
   assert.match(html, /Your knowledge/);
+  assert.doesNotMatch(html, /notes\.pdf, page 1/);
   assert.doesNotMatch(html, /href="https:\/\/knowledge\.cntxt\.app/);
   assert.equal(
     extractDatapointsForPage({

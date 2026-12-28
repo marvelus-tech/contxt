@@ -19,6 +19,7 @@ export class HybridLiveResearcher implements Researcher {
     private readonly apiBase: string | undefined,
     private readonly fetchImpl: typeof fetch,
     private readonly trackRequest?: () => void,
+    private readonly getKnowledgeBaseIds?: () => string[] | undefined,
   ) {}
 
   async research(claim: Claim, topic: Topic, context?: ResearchContext): Promise<Fact[]> {
@@ -27,6 +28,7 @@ export class HybridLiveResearcher implements Researcher {
       const url = apiUrl(base, "/api/research");
       try {
         this.trackRequest?.();
+        const knowledgeBaseIds = this.getKnowledgeBaseIds?.();
         const response = await this.fetchImpl(url, {
           method: "POST",
           credentials: "omit",
@@ -34,13 +36,16 @@ export class HybridLiveResearcher implements Researcher {
           body: JSON.stringify({
             text: claim.text,
             topicTitle: topic.title,
+            ...(Array.isArray(knowledgeBaseIds) ? { knowledgeBaseIds } : {}),
           }),
         });
         if (responseDisablesApi(url, response.status)) {
           this.apiResearchUnavailable = true;
         } else if (response.ok) {
           const body = (await response.json()) as { facts?: Fact[] };
-          const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl) : [];
+          const facts = Array.isArray(body.facts)
+            ? body.facts.filter((f) => f?.sourceUrl || f?.citationLabel)
+            : [];
           if (facts.length > 0) return facts;
         }
       } catch {

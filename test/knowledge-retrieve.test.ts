@@ -1,0 +1,367 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  mergeKnowledgeAndPublicFacts,
+  redactPrivateKnowledgeFromSnapshot,
+  retrieveKnowledgeFacts,
+} from "../pipeline/api/knowledge-retrieve.js";
+import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
+
+test("jazz query does not cite unrelated reef portal pages", () => {
+  const facts = retrieveKnowledgeFacts("Tell me about the history of jazz music in New Orleans", [
+    {
+      id: "p1",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "Portal:Current events is a Wikipedia portal with coordinates and community links.",
+      url: "https://en.wikipedia.org/wiki/Portal:Current_events",
+      title: "Portal:Current events",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "p2",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "Geographic coordinates identify a reef location on the map. History of the survey is listed here.",
+      url: "https://en.wikipedia.org/wiki/Geographic_coordinate_system",
+      title: "Geographic coordinate system",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "p3",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb_reef",
+      text: "The Great Barrier Reef is the world's largest coral reef system, off Queensland, Australia.",
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 0);
+});
+
+test("speed of light does not match pages on units or numbers alone", () => {
+  const facts = retrieveKnowledgeFacts("The speed of light is about 300,000 kilometres per second", [
+    {
+      id: "reef",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "The Great Barrier Reef stretches for 2,300 kilometres and is the world's largest coral reef system.",
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "iss",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "The International Space Station orbits Earth about every 90 minutes at roughly 28,000 kilometres per hour.",
+      url: "https://en.wikipedia.org/wiki/International_Space_Station",
+      title: "International Space Station",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "light",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "In vacuum, the speed of light is about 300,000 kilometres per second.",
+      url: "https://en.wikipedia.org/wiki/Speed_of_light",
+      title: "Speed of light",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.sourceUrl ?? "", /Speed_of_light/);
+  assert.match(facts[0]?.text ?? "", /speed of light/i);
+});
+
+test("pricing questions return the support agent monthly price", () => {
+  const facts = retrieveKnowledgeFacts("How much does the support agent cost per month?", [
+    {
+      id: "price",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "The support agent answers missed calls and books the job. The support agent is $399 a month.",
+      url: "https://marvelus.cc/pricing",
+      title: "Pricing",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /\$399/);
+});
+
+test("retrieved snippets drop wiki noise and keyword lists", () => {
+  const noisy = retrieveKnowledgeFacts("Great Barrier Reef visitor numbers", [
+    {
+      id: "noise",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: 'The Great Barrier Reef is the world\'s largest coral reef system. {"visitation_num": 2000000, "location": "Queensland"} Visitors see the reef each year. [ 1 ] [ 2 ] [ edit ]',
+      url: "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      title: "Great Barrier Reef",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(noisy.length, 1);
+  assert.doesNotMatch(noisy[0]?.text ?? "", /visitation_num|\[\s*1\s*\]|\[\s*edit\s*\]/i);
+
+  const keywords = retrieveKnowledgeFacts("support agent reviews bookings", [
+    {
+      id: "keys",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "support agent, missed calls, reviews, bookings, seo, ads, local service, aftercare, reputation",
+      url: "https://marvelus.cc/",
+      title: "Home",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(keywords.length, 0);
+
+  const disambig = retrieveKnowledgeFacts("Mercury planet orbit", [
+    {
+      id: "d",
+      source_id: "src_wiki",
+      knowledge_base_id: "kb1",
+      text: "Mercury may refer to the planet, the element, or the Roman god.",
+      url: "https://en.wikipedia.org/wiki/Mercury_(disambiguation)",
+      title: "Mercury (disambiguation)",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(disambig.length, 0);
+});
+
+test("PDF facts use a topic title rather than the file name", () => {
+  const facts = retrieveKnowledgeFacts("commissioning report canopy output", [
+    {
+      id: "2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "The commissioning report lists measured canopy output after installation.",
+      url: null,
+      title: "The commissioning report lists measured canopy output",
+      filename: "report.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.doesNotMatch(facts[0]?.sourceTitle ?? "", /\.pdf$/i);
+  assert.match(facts[0]?.citationLabel ?? "", /report\.pdf, page 2/);
+});
+
+test("PDF retrieval cites the page that answers the question", () => {
+  const facts = retrieveKnowledgeFacts("How long does the rooftop warranty last?", [
+    {
+      id: "p1",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "This handbook explains the rooftop warranty, installation steps, and maintenance visits.",
+      url: null,
+      title: "guide.pdf",
+      filename: "guide.pdf",
+      page_number: 1,
+      source_kind: "pdf",
+    },
+    {
+      id: "p2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "The rooftop warranty lasts 25 years from the installation date.",
+      url: null,
+      title: "guide.pdf",
+      filename: "guide.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.equal(facts.length >= 1, true);
+  assert.equal(facts[0]?.pageNumber, 2);
+  assert.match(facts[0]?.citationLabel ?? "", /guide\.pdf, page 2/);
+  assert.match(facts[0]?.text ?? "", /25 years/);
+});
+
+test("FAQ questions cite the following answer", () => {
+  const facts = retrieveKnowledgeFacts("How much does the support agent cost per month?", [
+    {
+      id: "faq",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "How much does the support agent cost per month? The support agent is $399 a month.",
+      url: "https://marvelus.cc/faq",
+      title: "Questions",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /\$399/);
+  assert.doesNotMatch(facts[0]?.text ?? "", /\?/);
+});
+
+test("retrieval prefers a complete prose sentence over a keyword list", () => {
+  const facts = retrieveKnowledgeFacts("support agent reviews bookings", [
+    {
+      id: "mix",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "support agent, missed calls, reviews, bookings, seo, ads, local service. The support agent reviews bookings after every completed job.",
+      url: "https://marvelus.cc/aftercare",
+      title: "Aftercare",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /reviews bookings after every completed job/);
+  assert.doesNotMatch(facts[0]?.text ?? "", /missed calls, reviews, bookings/);
+});
+
+test("retrieveKnowledgeFacts cites website URL and PDF page", () => {
+  const facts = retrieveKnowledgeFacts("Northwind solar canopies for civic buildings", [
+    {
+      id: "1",
+      source_id: "src_web",
+      knowledge_base_id: "kb1",
+      text: "Northwind Studio designs solar canopies for civic buildings and publishes measured output.",
+      url: "https://client.example/services",
+      title: "Services",
+      page_number: null,
+      source_kind: "website",
+    },
+    {
+      id: "2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "The commissioning report lists measured canopy output after installation.",
+      url: null,
+      title: "report.pdf",
+      filename: "report.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.ok(facts.length >= 1);
+  assert.equal(facts[0]?.provider, "knowledge");
+  assert.equal(facts[0]?.private, true);
+  assert.match(facts[0]?.sourceUrl ?? "", /client\.example\/services|knowledge\.cntxt\.app/);
+});
+
+test("merge prefers knowledge facts and keeps public research", () => {
+  const merged = mergeKnowledgeAndPublicFacts(
+    [
+      {
+        text: "Northwind Studio designs solar canopies.",
+        sourceUrl: "https://client.example/services",
+        provider: "knowledge",
+        private: true,
+      },
+    ],
+    [
+      {
+        text: "Solar power converts sunlight into electricity.",
+        sourceUrl: "https://en.wikipedia.org/wiki/Solar_power",
+      },
+    ],
+  );
+  assert.equal(merged[0]?.provider, "knowledge");
+  assert.equal(merged[1]?.sourceUrl, "https://en.wikipedia.org/wiki/Solar_power");
+});
+
+test("public snapshots drop private knowledge citations", () => {
+  const redacted = redactPrivateKnowledgeFromSnapshot({
+    pages: [
+      {
+        facts: [
+          { text: "Private canopy note", sourceUrl: "https://client.example/services", provider: "knowledge", private: true },
+          { text: "Public solar fact", sourceUrl: "https://en.wikipedia.org/wiki/Solar_power" },
+        ],
+      },
+    ],
+  }) as { pages: { facts: { text: string }[] }[] };
+  assert.equal(redacted.pages[0]?.facts.length, 1);
+  assert.equal(redacted.pages[0]?.facts[0]?.text, "Public solar fact");
+});
+
+test("researchWithKnowledge does not send knowledge text into public research", async () => {
+  let publicQuery = "";
+  const env = {
+    DB: {
+      prepare(query: string) {
+        return {
+          bind(...args: unknown[]) {
+            return {
+              async first() {
+                if (query.includes("FROM knowledge_bases")) {
+                  return { id: "kb1", user_id: "usr_1", name: "Client", created_at: "", updated_at: "", deleted_at: null };
+                }
+                return null;
+              },
+              async all() {
+                if (query.includes("FROM knowledge_chunks") || query.includes("knowledge_chunks_fts")) {
+                  return {
+                    results: [
+                      {
+                        id: "c1",
+                        source_id: "src_web",
+                        knowledge_base_id: "kb1",
+                        text: "Northwind Studio designs solar canopies for civic buildings.",
+                        url: "https://client.example/services",
+                        title: "Services",
+                        page_number: null,
+                        source_kind: "website",
+                        filename: null,
+                      },
+                    ],
+                  };
+                }
+                return { results: [] };
+              },
+              async run() {
+                return {};
+              },
+            };
+          },
+        };
+      },
+    },
+    SNAPSHOTS: {
+      async get() {
+        return null;
+      },
+      async put() {},
+      async delete() {},
+    },
+  };
+  const facts = await researchWithKnowledge(
+    env as never,
+    { id: "usr_1", email: "a@example.com", google_sub: null, created_at: "" },
+    "Northwind solar canopies for civic buildings",
+    "Northwind",
+    ["kb1"],
+    async () => {
+      publicQuery = "public-only";
+      return [
+        {
+          text: "Solar power converts sunlight into electricity.",
+          sourceUrl: "https://en.wikipedia.org/wiki/Solar_power",
+        },
+      ];
+    },
+  );
+  assert.equal(publicQuery, "public-only");
+  assert.equal(facts[0]?.provider, "knowledge");
+  assert.ok(facts.some((fact) => /wikipedia/.test(fact.sourceUrl ?? "")));
+});

@@ -3196,16 +3196,18 @@ function responseDisablesApi(path, status) {
   return path.endsWith("/api/research") && (status === 404 || status === 405 || status === 501);
 }
 var HybridLiveResearcher = class {
-  constructor(wikipedia, apiBase, fetchImpl, trackRequest) {
+  constructor(wikipedia, apiBase, fetchImpl, trackRequest, getKnowledgeBaseIds) {
     this.wikipedia = wikipedia;
     this.apiBase = apiBase;
     this.fetchImpl = fetchImpl;
     this.trackRequest = trackRequest;
+    this.getKnowledgeBaseIds = getKnowledgeBaseIds;
   }
   wikipedia;
   apiBase;
   fetchImpl;
   trackRequest;
+  getKnowledgeBaseIds;
   id = "hybrid-live";
   apiResearchUnavailable = false;
   async research(claim, topic, context) {
@@ -3214,20 +3216,22 @@ var HybridLiveResearcher = class {
       const url = apiUrl(base, "/api/research");
       try {
         this.trackRequest?.();
+        const knowledgeBaseIds = this.getKnowledgeBaseIds?.();
         const response = await this.fetchImpl(url, {
           method: "POST",
           credentials: "omit",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({
             text: claim.text,
-            topicTitle: topic.title
+            topicTitle: topic.title,
+            ...Array.isArray(knowledgeBaseIds) ? { knowledgeBaseIds } : {}
           })
         });
         if (responseDisablesApi(url, response.status)) {
           this.apiResearchUnavailable = true;
         } else if (response.ok) {
           const body = await response.json();
-          const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl) : [];
+          const facts = Array.isArray(body.facts) ? body.facts.filter((f) => f?.sourceUrl || f?.citationLabel) : [];
           if (facts.length > 0) return facts;
         }
       } catch {
@@ -3419,7 +3423,8 @@ function createMicrophonePipeline(fetchImpl = bindFetch(), options = {}) {
     fetchImpl,
     () => {
       stats.requests += 1;
-    }
+    },
+    options.getKnowledgeBaseIds
   );
   const session = createPipelineSession({
     runId: "microphone",
