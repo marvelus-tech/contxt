@@ -13,12 +13,21 @@ const root = resolve(import.meta.dirname, "../..");
 const API = "https://contxt-api.marvelus.workers.dev";
 
 const VIEWPORTS = [
+  { name: "narrow", width: 320, height: 700 },
   { name: "small", width: 360, height: 740 },
   { name: "mobile", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
   { name: "laptop", width: 1280, height: 800 },
   { name: "desktop", width: 1440, height: 900 },
 ];
+
+const HEADER_LABEL = {
+  empty: "Record",
+  live: "Recording",
+  paused: "Paused",
+  reconnecting: "Reconnecting",
+  stopped: "Record",
+};
 
 function rectsOverlap(a, b) {
   const gap = 1;
@@ -51,10 +60,8 @@ async function prepPublishedTree() {
 
 async function setPhase(page, phase) {
   await page.evaluate((next) => {
-    const dock = document.querySelector(".record-dock");
-    const layout = document.querySelector(".record-layout");
-    dock?.classList.remove("is-capturing", "is-transport", "is-live", "is-paused", "is-post-session", "is-metering", "is-connecting");
-    layout?.classList.remove("is-capturing", "is-post-session");
+    const mapped = next === "empty" ? "idle" : next;
+    window.dispatchEvent(new CustomEvent("cntxt-record-phase", { detail: mapped }));
     const actions = document.getElementById("session-actions");
     if (next === "empty") {
       document.getElementById("record-coach")?.removeAttribute("hidden");
@@ -63,15 +70,10 @@ async function setPhase(page, phase) {
     }
     document.getElementById("record-coach")?.setAttribute("hidden", "");
     if (next === "stopped") {
-      dock?.classList.add("is-post-session");
-      layout?.classList.add("is-post-session");
       if (actions) actions.hidden = false;
       return;
     }
-    dock?.classList.add("is-capturing", "is-transport", "is-metering");
-    layout?.classList.add("is-capturing");
-    if (next === "paused") dock?.classList.add("is-paused");
-    else dock?.classList.add("is-live");
+    document.querySelector(".record-dock")?.classList.add("is-metering");
     if (actions) actions.hidden = true;
   }, phase);
 }
@@ -183,6 +185,90 @@ async function scrollClear(page, selector, label) {
       result.rect.bottom <= result.dock.top + 1,
       `${label}: ${selector} is not fully above the dock`,
     );
+  }
+}
+
+async function assertMeterClearOfTimer(page, label) {
+  const result = await page.evaluate(() => {
+    const timer = document.querySelector(".record-timer");
+    const spectrum = document.querySelector(".record-spectrum");
+    if (!timer || !spectrum) return { missing: true };
+    const timerBox = timer.getBoundingClientRect();
+    const spectrumBox = spectrum.getBoundingClientRect();
+    const segs = [...document.querySelectorAll(".record-spectrum__seg")]
+      .map((seg) => seg.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    const painted = segs.reduce(
+      (acc, box) => ({
+        top: Math.min(acc.top, box.top),
+        bottom: Math.max(acc.bottom, box.bottom),
+        left: Math.min(acc.left, box.left),
+        right: Math.max(acc.right, box.right),
+      }),
+      { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity },
+    );
+    const hit = document.elementFromPoint(
+      Math.round(timerBox.left + Math.min(24, timerBox.width / 2)),
+      Math.round(timerBox.top + timerBox.height / 2),
+    );
+    return {
+      missing: false,
+      mobile: window.innerWidth <= 820,
+      timerBottom: timerBox.bottom,
+      spectrumTop: spectrumBox.top,
+      spectrumWidth: spectrumBox.width,
+      viewport: window.innerWidth,
+      paintedTop: painted.top,
+      paintedBottom: painted.bottom,
+      paintedLeft: painted.left,
+      timerRight: timerBox.right,
+      hitTimer: Boolean(hit && (timer === hit || timer.contains(hit))),
+      hitClass: hit?.className ?? "",
+    };
+  });
+  assert.ok(!result.missing, `${label}: timer or meter missing`);
+  assert.ok(result.hitTimer, `${label}: timer is covered by ${result.hitClass}`);
+  if (result.mobile) {
+    assert.ok(
+      result.paintedTop >= result.timerBottom - 1,
+      `${label}: meter segments paint over the timer (seg.top=${result.paintedTop}, timer.bottom=${result.timerBottom})`,
+    );
+    assert.ok(
+      result.spectrumTop >= result.timerBottom - 1,
+      `${label}: meter is not below the timer`,
+    );
+    assert.ok(
+      result.spectrumWidth <= Math.min(180, result.viewport * 0.55),
+      `${label}: meter is too wide (${result.spectrumWidth}px)`,
+    );
+  } else {
+    assert.ok(
+      result.paintedLeft >= result.timerRight - 1,
+      `${label}: meter segments overlap the timer`,
+    );
+  }
+}
+
+async function assertHeaderState(page, phase, label) {
+  const result = await page.evaluate(() => {
+    const cta = document.querySelector("[data-cntxt-record] span");
+    const meta = document.getElementById("session-meta");
+    const head = document.querySelector(".session-head");
+    return {
+      cta: cta?.textContent?.trim() ?? "",
+      meta: meta?.textContent?.trim() ?? "",
+      metaVisible: Boolean(meta && head && getComputedStyle(head).display !== "none" && getComputedStyle(meta).display !== "none"),
+    };
+  });
+  assert.equal(result.cta, HEADER_LABEL[phase], `${label}: header says ${result.cta}`);
+  if (phase === "paused" || phase === "reconnecting" || phase === "live") {
+    assert.ok(result.metaVisible, `${label}: recording status is hidden`);
+  }
+  if (phase === "paused") {
+    assert.equal(result.meta, "Recording paused. Tap Resume to continue.", `${label}: paused status`);
+  }
+  if (phase === "reconnecting") {
+    assert.equal(result.meta, "Reconnecting…", `${label}: reconnecting status`);
   }
 }
 
@@ -325,6 +411,7 @@ async function checkState(page, viewport, phase) {
   if (phase !== "empty") await injectLiveCards(page);
 
   const snap = await measure(page);
+  await assertHeaderState(page, phase, label);
   await assertScrollportSeparated(page, label);
   if (phase === "stopped") {
     assert.ok(snap.dock, `${label}: save bar missing after stop`);
@@ -354,9 +441,14 @@ async function checkState(page, viewport, phase) {
   await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
   await assertControlReachable(page, "#btn-transcript", label);
 
-  if (phase === "live" || phase === "paused") {
+  if (phase === "live" || phase === "paused" || phase === "reconnecting") {
+    await assertMeterClearOfTimer(page, label);
     await assertControlReachable(page, "#btn-record-pause", label);
     await assertControlReachable(page, "#btn-record-stop", label);
+    if (page.viewportSize().width < 860) {
+      await assertControlReachable(page, "#nav-toggle", label);
+    }
+    await assertControlReachable(page, "#btn-transcript", label);
   }
   if (phase === "stopped") {
     await scrollClear(page, "#session-actions", label);
@@ -395,7 +487,7 @@ async function main() {
       const page = await context.newPage();
       await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
       await page.waitForSelector("#account-chip:not([hidden])", { timeout: 10_000 });
-      for (const phase of ["empty", "live", "paused", "stopped"]) {
+      for (const phase of ["empty", "live", "paused", "reconnecting", "stopped"]) {
         await checkState(page, viewport.name, phase);
       }
       await context.close();

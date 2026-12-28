@@ -482,7 +482,34 @@ function setWorkspaceBusy(busy) {
   }
 }
 
+let headerRecordPhase = "idle";
+
+function headerRecordLabel(phase) {
+  if (phase === "live") return "Recording";
+  if (phase === "paused") return "Paused";
+  if (phase === "reconnecting") return "Reconnecting";
+  if (phase === "connecting" || phase === "requesting-permission") return "Connecting";
+  if (phase === "stopping") return "Stopping";
+  if (phase === "saving") return "Saving";
+  return "Record";
+}
+
+function syncHeaderRecordState(phase) {
+  headerRecordPhase = phase || "idle";
+  const label = headerRecordLabel(headerRecordPhase);
+  document.querySelectorAll("[data-cntxt-record], .cntxt-nav-mobile a.cntxt-link--cta").forEach((anchor) => {
+    const span = anchor.querySelector("span");
+    if (span) span.textContent = label;
+    anchor.setAttribute("aria-label", label);
+  });
+}
+
+window.addEventListener("cntxt-auth-changed", () => {
+  syncHeaderRecordState(headerRecordPhase);
+});
+
 function updateMicChrome(phase) {
+  syncHeaderRecordState(phase);
   const listening = listeningPhases.has(phase);
   const live = phase === "live";
   const paused = phase === "paused";
@@ -826,12 +853,18 @@ const micControl = bindMicrophone({
 
 paintTimer();
 setIdleTransportLabel("idle");
+syncHeaderRecordState("idle");
+
+window.addEventListener("cntxt-record-phase", (event) => {
+  if (typeof event.detail === "string") updateMicChrome(event.detail);
+});
 
 btnRecordStop?.addEventListener("click", () => {
   if (stopPending) return;
   stopPending = true;
   setStopTransport(true);
   workspace.updateLiveContext({ recordPhase: "stopping", isLive: false });
+  syncHeaderRecordState("stopping");
 });
 
 btnRecordAgain?.addEventListener("click", () => {
@@ -859,6 +892,7 @@ btnSaveAccount?.addEventListener("click", async () => {
   btnSaveAccount.setAttribute("aria-busy", "true");
   btnSaveAccount.textContent = "Saving…";
   workspace.updateLiveContext({ recordPhase: "saving", isLive: false });
+  syncHeaderRecordState("saving");
   try {
     const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
@@ -876,6 +910,7 @@ btnSaveAccount?.addEventListener("click", async () => {
     btnSaveAccount.removeAttribute("aria-busy");
     btnSaveAccount.textContent = saveLabel || "Save to my account";
     workspace.updateLiveContext({ recordPhase: "stopped", isLive: false });
+    syncHeaderRecordState("stopped");
   }
 });
 
