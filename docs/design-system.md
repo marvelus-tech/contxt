@@ -74,7 +74,7 @@ Insight areas use a subtle dotted field that fades at the edges. The dots stay b
 
 ## Landing composition
 
-The landing hero is asymmetric: a large headline on the left and layered product UI on the right. Thin lines and labeled pills show listen, transcribe, find context, and present. Cards overlap at different sizes. A later section uses a tinted light field, with tonal contrast inside the statement. No invented customer logos or testimonials.
+The landing hero is a spacious lockup: a heavy CNTXT wordmark, parentheses, and a cycling collage of spoken lines, photo prints, and fact labels. One primary action sits under the lockup. Lower sections use numbered editorial markers, stacked photo prints, a highlighted list of spoken settings, and a team photograph with assembling context cards. No invented customer logos or testimonials.
 
 ## Copy
 

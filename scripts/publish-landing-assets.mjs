@@ -23,7 +23,7 @@ const fromWeb = join(root, "web");
 const fromSeo = join(root, "web/seo");
 const fromFaq = join(root, "web/faq");
 const footerJs = join(root, "web/footer.js");
-const landingFiles = ["index.html", "wave-mask.js", "field.js", "hero-hub.js"];
+const landingFiles = ["index.html", "wave-mask.js", "field.js", "hero-hub.js", "hero-cycle.js", "team-assemble.js"];
 const siteRootFiles = ["shared.css", "favicon.svg", "favicon.ico", "shell.js", "nav.js"];
 
 async function copyFaqBundle(destRoot) {
@@ -45,6 +45,7 @@ for (const dir of new Set([staging, outDir])) {
     "newsreader-latin-wght-normal.woff2",
     "ibm-plex-mono-latin-400-normal.woff2",
     "ibm-plex-mono-latin-500-normal.woff2",
+    "anton-latin-400-normal.woff2",
   ]) {
     await cp(join(fromWeb, "fonts", font), join(dir, "fonts", font));
   }

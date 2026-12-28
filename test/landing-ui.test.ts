@@ -20,32 +20,31 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.doesNotMatch(html, /translateY\(-110%\)/);
   assert.match(html, /100dvh/);
   assert.match(html, /hero-shell--light/);
-  assert.match(html, /hero-preview/);
-  assert.doesNotMatch(html, /hero-backdrop/);
-  assert.doesNotMatch(html, /data-hero-backdrop/);
-  assert.match(html, /hero-floor/);
-  assert.match(html, /hero-stage/);
-  assert.match(html, /data-hero-spectrum/);
-  const floor = html.match(/class="hero-floor[\s\S]*?<\/div>\s*<\/section>/)?.[0] ?? "";
-  assert.match(html, /<h1 id="hero-title"/);
-  assert.match(floor, /id="product"/);
-  assert.match(floor, /data-hero-spectrum/);
-  assert.match(html, /hero-hub\.js/);
-  const heroCopy = html.match(/class="hero-copy"[\s\S]*?<\/div>/)?.[0] ?? "";
-  assert.ok(heroCopy.length > 0, "hero-copy block");
-  assert.doesNotMatch(heroCopy, /class="lede"/);
-  assert.doesNotMatch(heroCopy, /class="audience"/);
-  assert.match(html, /story-intro/);
-  assert.match(
-    html,
-    /Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk\./,
-  );
-  assert.match(html, /For listeners, journalists, and teams who think in speech\./);
+  assert.match(html, /hero-cycle/);
+  assert.match(html, /hero-wordmark/);
+  assert.match(html, /hero-cycle\.js/);
+  assert.match(html, /team-assemble\.js/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+  assert.match(html, /<h1 id="hero-title" class="hero-wordmark">CNTXT<\/h1>/);
+  const hero = html.match(/class="hero-shell[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.ok(hero.length > 0, "hero block");
+  assert.equal((hero.match(/Start live session/g) ?? []).length, 1);
+  assert.doesNotMatch(hero, /Watch the 1992 demo/);
+  assert.match(hero, /384,400 kilometers/);
+  assert.match(hero, /299,792,458 meters per second/);
+  assert.match(hero, /90 percent of the world's ice/);
+  assert.match(html, /id="about"/);
   assert.match(html, /We see what you mean\./);
-  assert.match(html, /Start live session/);
+  assert.match(html, /id="places"/);
+  assert.match(html, /Lectures/);
+  assert.match(html, /Meetings/);
+  assert.match(html, /Podcasts/);
+  assert.match(html, /id="team"/);
+  assert.match(html, /assets\/team-talk\.jpg/);
+  assert.match(html, /Presentation ready/);
   assert.match(html, /href="app\/\?return=\/cntxt\/sessions\/record\/"/);
   assert.match(html, /data-cta-record="app\/\?return=\/cntxt\/sessions\/record\/"/);
-  assert.match(html, /sessions\/1992-debate\/">Watch the 1992 demo/);
+  assert.match(html, /sessions\/1992-debate\/">demo/);
 
   const mobileNav = html.match(/class="landing-nav-mobile"[\s\S]*?<\/nav>/)?.[0] ?? "";
   assert.ok(mobileNav.length > 0, "mobile nav block");
@@ -79,4 +78,9 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(nav, /Sign in/);
   assert.match(shared, /max-width: 1099px[\s\S]*account-chip__email/);
   assert.match(shared, /max-width: 379px[\s\S]*data-hide-when-signed-in/);
+
+  const publish = await readFile(resolve("scripts/publish-landing-assets.mjs"), "utf8");
+  assert.match(publish, /hero-cycle\.js/);
+  assert.match(publish, /team-assemble\.js/);
+  assert.match(publish, /anton-latin-400-normal\.woff2/);
 });

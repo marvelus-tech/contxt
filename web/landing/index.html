@@ -4,23 +4,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Live context for spoken content</title>
-  <meta name="description" content="CNTXT turns sound and transcript into a live visual experience with cited topic pages. Start a session or explore the 1992 demo.">
+  <meta name="description" content="CNTXT listens while people talk and attaches cited facts, images, and a ready presentation. Start a live session from the CNTXT home page.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/">
   <meta property="og:title" content="CNTXT | Live context for spoken content">
-  <meta property="og:description" content="Sound and transcript become cited topic pages while you talk. Start a live session on CNTXT.">
+  <meta property="og:description" content="Spoken words become cited context while the conversation continues. Start a live session on CNTXT.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT">
   <meta name="twitter:description" content="Speech becomes cited topic pages while you talk. Start a live session.">
-  <meta name="theme-color" content="#f6f4ef">
+  <meta name="theme-color" content="#f7f5f0">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="stylesheet" href="shared.css">
   <link rel="stylesheet" href="faq/faq-accordion.css">
   <style>
-    :root {
-      --slide-blur-far: 6px;
+    @font-face {
+      font-family: "Anton";
+      font-style: normal;
+      font-display: swap;
+      font-weight: 400;
+      src: url("fonts/anton-latin-400-normal.woff2") format("woff2");
     }
     html { scroll-padding-top: var(--cntxt-top-h); }
     .landing-top { position: sticky; }
@@ -28,418 +32,480 @@
       position: relative;
       display: flex;
       flex-direction: column;
+      justify-content: center;
       min-height: 100svh;
-      padding: calc(var(--cntxt-top-h) + 2rem) 0 0;
+      padding: calc(var(--cntxt-top-h) + 2.5rem) var(--cntxt-gutter) 3.5rem;
+      background: #f7f5f0;
       isolation: isolate;
     }
     .hero-shell--light { color-scheme: light; }
-    .hero-inner {
+    .hero-lockup {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(0.4rem, 1.6vw, 1.1rem);
+      width: min(100%, 78rem);
+      margin: 0 auto;
+    }
+    .hero-wordmark {
+      margin: 0;
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-size: clamp(4.4rem, 12vw, 9.4rem);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 0.82;
+      color: #11100e;
+      text-transform: uppercase;
+    }
+    .hero-paren {
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-size: clamp(3.2rem, 8vw, 6.4rem);
+      font-weight: 400;
+      line-height: 0.8;
+      color: #11100e;
+      transform: translateY(0.08em);
+    }
+    .hero-cycle {
       position: relative;
-      z-index: 2;
+      width: min(100%, 24.5rem);
+      height: 22.5rem;
+      flex: 0 1 24.5rem;
+      padding-right: 0.4rem;
+    }
+    .hero-slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hero-slide.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+    }
+    .hero-said {
+      position: absolute;
+      top: 0.15rem;
+      left: 0.2rem;
+      right: 0.4rem;
+      margin: 0;
+      max-width: 18rem;
+      font-size: 0.92rem;
+      line-height: 1.35;
+      color: #3f3b36;
+    }
+    .hero-print {
+      position: absolute;
+      top: 3.3rem;
+      right: 0.2rem;
+      width: 14.2rem;
+      margin: 0;
+      padding: 0.55rem 0.55rem 1.35rem;
+      background: #fff;
+      box-shadow: 0 18px 40px -24px rgba(17, 16, 14, 0.45);
+      transform: rotate(7deg);
+    }
+    .hero-print img,
+    .hero-print svg {
+      display: block;
+      width: 100%;
+      height: 9.6rem;
+      object-fit: cover;
+      background: #eceae4;
+    }
+    .hero-slip {
+      position: absolute;
+      margin: 0;
+      padding: 0.45rem 0.7rem 0.4rem;
+      background: #f3efe4;
+      color: #11100e;
+      font-family: "Anton", "Arial Narrow", sans-serif;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 0.9;
+      text-transform: uppercase;
+      box-shadow: 0 10px 24px -16px rgba(17, 16, 14, 0.4);
+    }
+    .hero-slip--main {
+      left: 0.1rem;
+      top: 8.4rem;
+      max-width: 16.5rem;
+      font-size: clamp(1.7rem, 3.4vw, 2.35rem);
+      transform: rotate(-8deg);
+    }
+    .hero-slip--small {
+      left: 1.4rem;
+      bottom: 1.1rem;
+      font-size: 1.15rem;
+      transform: rotate(4deg);
+    }
+    .hero-credit {
+      position: absolute;
+      right: 0.7rem;
+      bottom: 0.15rem;
+      margin: 0;
+      max-width: 14rem;
+      font-size: 0.62rem;
+      line-height: 1.3;
+      color: #6f6a63;
+      text-align: right;
+    }
+    .hero-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+      margin-top: 2.4rem;
+    }
+    .hero-cta {
+      min-height: 2.75rem;
+    }
+    .hero-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .hero-controls button,
+    .team-controls button {
+      min-height: 2.75rem;
+      padding: 0.4rem 0.85rem;
+      border: 0;
+      border-radius: 10px;
+      background: #eceae4;
+      color: #161513;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .hero-controls button:hover,
+    .team-controls button:hover { background: #e3e0d8; }
+    .hero-controls button:focus-visible,
+    .team-controls button:focus-visible {
+      outline: none;
+      box-shadow: var(--focus);
+    }
+
+    .editorial {
       width: 100%;
       max-width: var(--cntxt-content-max);
       margin: 0 auto;
-      padding: 0 var(--cntxt-gutter) 2rem;
+      padding: 4.5rem var(--cntxt-gutter);
+      scroll-margin-top: var(--cntxt-top-h);
+    }
+    .editorial__meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 0 0 1.5rem;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .editorial__mark {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+    .about-grid {
       display: grid;
       gap: 2rem;
       align-items: center;
     }
-    .hero-copy { max-width: 34rem; }
-    .kicker {
-      margin: 0 0 1rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-    .promise {
+    .about-copy h2 {
       margin: 0;
-      font-family: var(--sans);
-      font-size: clamp(2.75rem, 7vw, 4.75rem);
+      max-width: 12ch;
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
       font-weight: 500;
-      letter-spacing: -0.055em;
-      line-height: 0.98;
-      color: var(--ink);
-      text-wrap: balance;
+      letter-spacing: -0.05em;
+      line-height: 0.96;
     }
-    .hero-lede {
-      margin: 1.25rem 0 0;
+    .about-copy p {
+      margin: 1.1rem 0 0;
       max-width: 28rem;
+      color: var(--muted);
       font-size: 1.05rem;
       line-height: 1.55;
-      color: var(--muted);
     }
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
-    }
-    .hero-enter { animation: hero-enter 0.38s ease-out both; }
-    .hero-enter--delay { animation-delay: 0.12s; }
-    @keyframes hero-enter {
-      from { transform: translateY(10px); opacity: 0.01; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    .btn-play { min-height: 48px; padding-inline: 1.2rem; }
-
-    .hero-preview {
+    .print-stack {
       position: relative;
-      width: min(100%, 34rem);
-      min-height: 26rem;
-      justify-self: end;
+      min-height: 22rem;
     }
-    .hero-sequence {
-      display: flex;
-      align-items: center;
-      gap: 0;
-      margin: 0 0 1.25rem;
-      padding: 0;
-      list-style: none;
-    }
-    .hero-sequence li {
-      display: flex;
-      align-items: center;
-      flex: 1;
-      min-width: 0;
-    }
-    .hero-sequence li:not(:last-child)::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      margin: 0 0.4rem;
-      background: color-mix(in srgb, var(--accent) 35%, var(--line-strong));
-    }
-    .hero-sequence span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      background: var(--surface);
-      box-shadow: var(--depth-1);
-      font-size: 0.72rem;
-      font-weight: 650;
-      color: var(--ink);
-      white-space: nowrap;
-    }
-    .hero-sequence i {
-      width: 0.4rem;
-      height: 0.4rem;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-    .hero-stack {
-      position: relative;
-      display: grid;
-      gap: 0.85rem;
-      min-height: 0;
-    }
-    .hero-card {
-      background: var(--surface);
-      border-radius: 18px;
-      box-shadow: var(--depth-3);
-    }
-    .hero-card--transcript {
-      padding: 0.9rem 1rem 1rem;
-      max-width: 22rem;
-    }
-    .hero-card--insight {
-      overflow: hidden;
-      margin-left: 1.5rem;
-    }
-    .hero-card--source {
-      padding: 0.85rem 0.95rem;
-      max-width: 18rem;
-      margin-left: auto;
-    }
-    .hero-preview__head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-bottom: 0.65rem;
-    }
-    .hero-preview__pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--record);
-      background: var(--record-soft);
-      border-radius: 999px;
-      padding: 0.2rem 0.55rem;
-    }
-    .hero-preview__live {
-      width: 0.45rem;
-      height: 0.45rem;
-      border-radius: 50%;
-      background: var(--record);
-    }
-    .hero-preview__meta {
-      font-size: 0.75rem;
-      color: var(--ink-tertiary);
-    }
-    .hero-preview__quote {
+    .print-stack figure {
+      position: absolute;
       margin: 0;
-      font-size: 0.92rem;
-      font-weight: 550;
-      line-height: 1.45;
-      color: var(--ink);
-    }
-    .hero-frame {
-      margin: 0.55rem;
-      padding: 0.3rem;
-      border-radius: 14px;
+      padding: 0.5rem 0.5rem 1.2rem;
       background: #fff;
-      box-shadow: inset 0 0 0 1px rgba(22, 21, 19, 0.06);
+      box-shadow: 0 18px 36px -22px rgba(17, 16, 14, 0.4);
     }
-    .hero-frame__art {
+    .print-stack img {
       display: block;
       width: 100%;
       height: 9.5rem;
       object-fit: cover;
-      border-radius: 11px;
     }
-    .hero-frame__credit {
-      margin: 0.35rem 0 0;
-      font-size: 0.68rem;
-      color: var(--muted);
-    }
-    .hero-card--insight .hero-card__body {
-      padding: 0.15rem 1rem 1rem;
-    }
-    .hero-card__label {
-      margin: 0 0 0.25rem;
-      font-size: 0.72rem;
-      font-weight: 650;
-      color: var(--muted);
-    }
-    .hero-card__title {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1.25;
-    }
-    .hero-preview__stack {
+    .print-stack figure:nth-child(1) { width: 13.5rem; top: 1.2rem; left: 0.4rem; transform: rotate(-8deg); }
+    .print-stack figure:nth-child(2) { width: 14.5rem; top: 3.4rem; left: 6.2rem; transform: rotate(6deg); z-index: 2; }
+    .print-stack figure:nth-child(3) { width: 12.2rem; top: 9.2rem; left: 2.2rem; transform: rotate(-2deg); z-index: 3; }
+
+    .place-list {
       list-style: none;
-      margin: 0.7rem 0 0;
+      margin: 0;
       padding: 0;
-      display: grid;
-      gap: 0.45rem;
-    }
-    .hero-preview__stack li {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.45rem 0.6rem;
-      align-items: start;
-      font-size: 0.8rem;
-      line-height: 1.4;
-      color: var(--muted);
-    }
-    .hero-preview__tag {
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-    .hero-preview__source { color: var(--ink); font-weight: 650; }
-
-    .hero-floor {
-      position: relative;
-      width: 100%;
-      margin-top: auto;
-      min-height: 7rem;
-      display: grid;
-      grid-template-areas: "floor";
-      align-items: end;
-    }
-    .hero-floor > * { grid-area: floor; }
-    .hero-floor__spectrum,
-    .hero-floor__particles {
-      display: block;
-      width: 100%;
-      height: 7rem;
-      align-self: end;
-      pointer-events: none;
-      opacity: 0.55;
-    }
-    .hero-brand {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-    }
-
-    .use-row {
-      width: 100%;
-      max-width: var(--cntxt-content-max);
-      margin: 0 auto;
-      padding: 1.5rem var(--cntxt-gutter) 2.5rem;
-    }
-    .use-row p {
-      margin: 0 0 1rem;
       text-align: center;
-      color: var(--muted);
-      font-size: 0.92rem;
     }
-    .use-row ul {
-      list-style: none;
+    .place-list li {
+      position: relative;
       margin: 0;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 0.75rem 1.5rem;
-    }
-    .use-row li {
-      font-size: 0.95rem;
-      font-weight: 650;
-      letter-spacing: -0.02em;
-      color: color-mix(in srgb, var(--ink) 55%, var(--canvas));
-    }
-
-    .statement {
-      background: var(--tint);
-      padding: 4rem 0;
-    }
-    .statement__inner {
-      width: 100%;
-      max-width: var(--cntxt-content-max);
-      margin: 0 auto;
-      padding: 0 var(--cntxt-gutter);
-      display: grid;
-      gap: 1.5rem;
-    }
-    .statement h2 {
-      margin: 0;
-      font-size: clamp(2rem, 4.5vw, 3.15rem);
+      padding: 0.15rem 0;
+      font-size: clamp(2.1rem, 6vw, 4.2rem);
       font-weight: 500;
       letter-spacing: -0.045em;
-      line-height: 1.08;
-      color: color-mix(in srgb, var(--ink) 38%, var(--tint));
+      line-height: 1.05;
+      color: #161513;
     }
-    .statement h2 strong {
-      display: block;
-      font-weight: 500;
-      color: var(--ink);
-    }
-    .statement p {
-      margin: 0;
-      max-width: 28rem;
-      color: var(--muted);
-      font-size: 1.02rem;
-      line-height: 1.55;
-    }
-
-    .story {
-      width: 100%;
-      max-width: var(--cntxt-content-max);
-      margin: 0 auto 4.5rem;
-      padding: calc(var(--cntxt-top-h) + 1.25rem) var(--cntxt-gutter) 0;
-      scroll-margin-top: var(--cntxt-top-h);
-    }
-    .story-intro { max-width: 38rem; margin: 0 0 2.25rem; }
-    .story-intro .lede { margin: 0; font-size: 1.08rem; color: var(--muted); }
-    .story-intro .audience { margin: 0.65rem 0 0; color: var(--muted); }
-    .story section { margin-top: 3rem; }
-    .story h2 {
-      margin: 0 0 1.15rem;
-      font-family: var(--sans);
-      font-size: 1.7rem;
-      font-weight: 500;
-      letter-spacing: -0.04em;
-      color: var(--ink);
-    }
-    .steps {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
-    }
-    .steps li {
-      margin: 0;
-      padding: 1.15rem 1.2rem 1.25rem;
-      background: var(--surface);
-      border-radius: 18px;
-      box-shadow: var(--depth-2);
-    }
-    .steps span {
+    .place-list .is-hot {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      min-width: 2rem;
-      height: 2rem;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.78rem;
-      font-weight: 700;
+      gap: 0.8rem;
+      margin: 0.35rem 0;
+      padding: 0.05em 0.35em 0.12em;
+      background: #161513;
+      color: #fff;
     }
-    .steps h3 {
-      margin: 0.7rem 0 0.3rem;
-      font-size: 1.15rem;
+    .place-list__photo {
+      display: inline-block;
+      width: 4.6rem;
+      margin-left: 0.45rem;
+      padding: 0.22rem;
+      background: #fff;
+      vertical-align: middle;
+      box-shadow: 0 10px 22px -14px rgba(17, 16, 14, 0.4);
+      transform: rotate(7deg);
+    }
+    .place-list__photo img { display: block; width: 100%; height: 3.4rem; object-fit: cover; }
+
+    .how-list {
+      list-style: none;
+      margin: 1.5rem 0 0;
+      padding: 0;
+    }
+    .how-list li {
+      margin: 0;
+      font-size: clamp(2rem, 6vw, 4.4rem);
+      letter-spacing: -0.05em;
+      line-height: 1.02;
+    }
+    .how-list li:nth-child(1) { font-weight: 400; color: #8a847a; }
+    .how-list li:nth-child(2) { font-weight: 500; color: #5c5852; }
+    .how-list li:nth-child(3) { font-weight: 600; color: #2a2824; }
+    .how-list li:nth-child(4) { font-weight: 700; color: #161513; }
+    .how-note {
+      margin: 1.4rem 0 0;
+      max-width: 32rem;
+      color: var(--muted);
+    }
+    .how-note a { color: var(--ink); }
+
+    .team-section { padding-top: 2rem; }
+    .team-section h2 {
+      margin: 0 0 1.4rem;
+      max-width: 16ch;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+    }
+    .team-stage {
+      position: relative;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #ddd8cf;
+      min-height: 28rem;
+    }
+    .team-stage > img {
+      display: block;
+      width: 100%;
+      height: 34rem;
+      object-fit: cover;
+      object-position: 62% 45%;
+    }
+    .team-piece {
+      position: absolute;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .team-piece.is-in {
+      opacity: 1;
+      transform: none;
+    }
+    .team-said {
+      max-width: 16rem;
+      padding: 0.7rem 0.85rem;
+      background: #fff;
+      color: #161513;
+      font-size: 0.92rem;
+      line-height: 1.35;
+      box-shadow: 0 12px 28px -18px rgba(17, 16, 14, 0.45);
+    }
+    .team-said--a { left: 1rem; top: 1.1rem; }
+    .team-said--b { right: 1rem; top: 5.4rem; }
+    .team-card {
+      width: min(18.5rem, calc(100% - 2rem));
+      padding: 0.9rem 1rem 1rem;
+      background: #fff;
+      box-shadow: 0 16px 32px -18px rgba(17, 16, 14, 0.4);
+    }
+    .team-card p { margin: 0; }
+    .team-card__label {
+      margin-bottom: 0.3rem;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 650;
+    }
+    .team-card__title {
+      font-size: 1rem;
       font-weight: 600;
       letter-spacing: -0.03em;
+      line-height: 1.3;
     }
-    .steps p { margin: 0; color: var(--muted); }
-    .final-cta {
-      margin-top: 3.5rem;
-      padding: 2rem 1.5rem;
-      background: var(--surface);
-      border-radius: 24px;
-      box-shadow: var(--depth-2);
+    .team-card--fact { left: 1.2rem; bottom: 7.6rem; }
+    .team-card--source { left: calc(50% - 6.1rem); right: auto; bottom: 1.25rem; width: 12.2rem; }
+    .team-card--image { right: 1.4rem; top: 8.6rem; width: 11.5rem; padding: 0.45rem; }
+    .team-card--image img { width: 100%; height: 6.4rem; object-fit: cover; }
+    .team-card--data { left: 1.2rem; bottom: 1.2rem; width: 16.5rem; }
+    .team-deck {
+      right: 1.2rem;
+      left: auto;
+      bottom: 1.1rem;
+      width: min(20rem, calc(100% - 2rem));
+      padding: 1rem 1.05rem 1.1rem;
+      background: #fff;
+      box-shadow: 0 22px 40px -20px rgba(17, 16, 14, 0.45);
+      transform: none;
+    }
+    .team-deck.is-in { transform: none; }
+    .team-deck ol {
+      margin: 0.7rem 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.4rem;
+    }
+    .team-deck li {
+      padding: 0.4rem 0.5rem;
+      background: #f6f4ef;
+      font-size: 0.82rem;
+    }
+    .team-controls {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+      gap: 0.4rem;
+      margin-top: 0.9rem;
     }
-    .final-cta h2 { margin: 0 0 0.35rem; }
-    .final-cta p { margin: 0; color: var(--muted); }
+    .team-caption {
+      margin: 0.8rem 0 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .photo-credits {
+      width: 100%;
+      max-width: var(--cntxt-content-max);
+      margin: 0 auto;
+      padding: 0 var(--cntxt-gutter) 2.5rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.45;
+    }
+
     @media (min-width: 900px) {
-      .hero-inner { grid-template-columns: minmax(0, 1.05fr) minmax(22rem, 0.95fr); }
-      .statement__inner { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); align-items: end; }
+      .about-grid { grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr); }
+      .place-list__photo {
+        width: 8.6rem;
+        margin-left: 0;
+        padding: 0.3rem;
+        box-shadow: 0 14px 28px -16px rgba(17, 16, 14, 0.4);
+        transform: rotate(8deg);
+      }
+      .place-list__photo img { height: 6.4rem; }
     }
     @media (max-width: 899px) {
-      .hero-preview { width: 100%; min-height: 0; justify-self: stretch; }
-      .hero-stack {
-        display: grid;
-        gap: 0.75rem;
-        min-height: 0;
-      }
-      .hero-card--transcript,
-      .hero-card--insight,
-      .hero-card--source {
-        position: static;
-        width: 100%;
-      }
-      .hero-sequence { flex-wrap: wrap; gap: 0.4rem; }
-      .hero-sequence li { flex: 0 0 auto; }
-      .hero-sequence li:not(:last-child)::after { width: 1.25rem; flex: 0 0 1.25rem; }
-    }
-    @media (max-width: 720px) {
       .hero-shell {
         min-height: 100dvh;
-        padding: calc(var(--cntxt-top-h) + max(1.15rem, env(safe-area-inset-top))) 0 0;
+        justify-content: flex-start;
+        padding: calc(var(--cntxt-top-h) + max(1.4rem, env(safe-area-inset-top))) 1rem 2.2rem;
       }
-      .hero-copy .cta-row { flex-direction: column; align-items: stretch; }
-      .hero-copy .btn-play, .hero-copy .btn-tonal { width: 100%; }
-      .steps { grid-template-columns: 1fr; }
-      .hero-shell .promise { font-size: clamp(2.35rem, 12vw, 3.1rem); }
-      .use-row ul { justify-content: flex-start; }
+      .hero-lockup {
+        flex-direction: column;
+        align-items: center;
+        gap: 0.7rem;
+      }
+      .hero-wordmark { font-size: clamp(4.2rem, 22vw, 6.2rem); }
+      .hero-lockup {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        justify-items: center;
+      }
+      .hero-wordmark { grid-column: 1 / -1; }
+      .hero-paren { display: block; font-size: 3.4rem; align-self: center; }
+      .hero-cycle {
+        width: min(100%, 18.5rem);
+        height: 20.8rem;
+        flex-basis: auto;
+      }
+      .hero-print { width: 13.6rem; }
+      .hero-print img, .hero-print svg { height: 9rem; }
+      .print-stack { min-height: 20rem; }
+      .team-stage {
+        display: grid;
+        gap: 0.65rem;
+        overflow: visible;
+        background: transparent;
+        min-height: 0;
+      }
+      .team-stage > img { height: 18rem; object-position: 68% 42%; border-radius: 4px; }
+      .team-card--image img { width: 100%; height: 9rem; object-fit: cover; }
+      .team-piece {
+        position: relative;
+        left: auto;
+        right: auto;
+        top: auto;
+        bottom: auto;
+        width: 100%;
+        max-width: none;
+        transform: none;
+      }
+      .team-piece:not(.is-in) { display: none; }
+      .team-said--a {
+        position: absolute;
+        left: 0.7rem;
+        top: 0.7rem;
+        width: min(16rem, calc(100% - 1.4rem));
+      }
+      .team-said--a:not(.is-in) { display: none; }
+      .team-card--source { display: block; }
+      .team-deck,
+      .team-deck.is-in { transform: none; left: auto; }
+    }
+    @media (max-width: 379px) {
+      .hero-wordmark { font-size: 3.8rem; }
+      .hero-cycle { height: 20.6rem; }
+      .hero-said { font-size: 0.84rem; }
+      .hero-slip--main { font-size: 1.55rem; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .hero-enter { animation: none; }
+      .hero-slide,
+      .team-piece {
+        transition: none;
+        transform: none;
+      }
+      .team-deck.is-in { transform: none; }
     }
   </style>
 </head>
 <body class="cntxt-shell">
-  <a class="skip" href="#how">Skip to content</a>
+  <a class="skip" href="#about">Skip to content</a>
   <header class="cntxt-top landing-top" id="landing-top">
     <div class="cntxt-top__inner">
       <a class="cntxt-brand" href="./">
@@ -473,113 +539,183 @@
   </header>
   <main id="story">
     <section class="hero-shell hero-shell--light" aria-labelledby="hero-title">
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <p class="kicker hero-enter">Context for anything you say out loud</p>
-          <h1 id="hero-title" class="promise hero-enter hero-enter--delay">We see what you mean.</h1>
-          <p class="hero-lede hero-enter hero-enter--delay">CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
-          <div class="cta-row hero-enter hero-enter--delay">
-            <a class="btn btn-play btn-primary" href="app/?return=/cntxt/sessions/record/">Start live session</a>
-            <a class="btn-tonal" href="sessions/1992-debate/">Watch the 1992 demo</a>
-          </div>
+      <div class="hero-lockup">
+        <h1 id="hero-title" class="hero-wordmark">CNTXT</h1>
+        <span class="hero-paren" aria-hidden="true">(</span>
+        <div class="hero-cycle" id="hero-cycle" data-hero-cycle>
+          <article class="hero-slide is-active" data-hero-slide>
+            <p class="hero-said" data-hero-said>The Moon is about 384,400 kilometers from Earth.</p>
+            <figure class="hero-print">
+              <img src="assets/moon.jpg" alt="The full Moon photographed by the Galileo spacecraft" width="900" height="900">
+            </figure>
+            <p class="hero-slip hero-slip--main">384,400 KM</p>
+            <p class="hero-slip hero-slip--small">NASA average</p>
+            <p class="hero-credit">NASA/JPL/USGS. Public domain.</p>
+          </article>
+          <article class="hero-slide" data-hero-slide aria-hidden="true">
+            <p class="hero-said" data-hero-said>DNA carries the genetic instructions for living things.</p>
+            <figure class="hero-print">
+              <img src="assets/dna.jpg" alt="Illustration of a DNA double helix" width="960" height="722">
+            </figure>
+            <p class="hero-slip hero-slip--main">Double helix</p>
+            <p class="hero-slip hero-slip--small">3 billion bases</p>
+            <p class="hero-credit">National Human Genome Research Institute. Public domain.</p>
+          </article>
+          <article class="hero-slide" data-hero-slide aria-hidden="true">
+            <p class="hero-said" data-hero-said>Antarctica holds about 90 percent of the world's ice.</p>
+            <figure class="hero-print">
+              <img src="assets/antarctica.jpg" alt="Aerial view of Antarctic ice and islands in McMurdo Sound" width="1100" height="824">
+            </figure>
+            <p class="hero-slip hero-slip--main">90 percent</p>
+            <p class="hero-slip hero-slip--small">USGS ice mass</p>
+            <p class="hero-credit">NSF/Josh Landis. Public domain.</p>
+          </article>
+          <article class="hero-slide" data-hero-slide aria-hidden="true">
+            <p class="hero-said" data-hero-said>Light in a vacuum travels at 299,792,458 meters per second.</p>
+            <figure class="hero-print">
+              <svg viewBox="0 0 320 208" role="img" aria-label="Chart comparing one second of light travel with one second of sound travel">
+                <rect width="320" height="208" fill="#f7f5f0"></rect>
+                <text x="16" y="28" fill="#161513" font-size="13" font-family="Inter, sans-serif">Distance in 1 second</text>
+                <rect x="16" y="52" width="288" height="28" fill="#161513"></rect>
+                <text x="24" y="71" fill="#fff" font-size="12" font-family="Inter, sans-serif">Light, 299,792 km</text>
+                <rect x="16" y="96" width="18" height="28" fill="#8a847a"></rect>
+                <text x="42" y="115" fill="#161513" font-size="12" font-family="Inter, sans-serif">Sound in air, 0.343 km</text>
+                <text x="16" y="168" fill="#5c5852" font-size="11" font-family="Inter, sans-serif">NIST: speed of light is exact.</text>
+              </svg>
+            </figure>
+            <p class="hero-slip hero-slip--main">Light speed</p>
+            <p class="hero-slip hero-slip--small">299,792 km/s</p>
+            <p class="hero-credit">Original chart. Speed of light from NIST.</p>
+          </article>
+          <article class="hero-slide" data-hero-slide aria-hidden="true">
+            <p class="hero-said" data-hero-said>The Amazon River carries more water than any other river.</p>
+            <figure class="hero-print">
+              <img src="assets/amazon.jpg" alt="Aerial photograph of the Amazon River winding through rainforest" width="1100" height="729">
+            </figure>
+            <p class="hero-slip hero-slip--main">Largest flow</p>
+            <p class="hero-slip hero-slip--small">USGS</p>
+            <p class="hero-credit">NASA Johnson Space Center. Public domain.</p>
+          </article>
+          <article class="hero-slide" data-hero-slide aria-hidden="true">
+            <p class="hero-said" data-hero-said>The United States federal deficit was 290.3 billion dollars in fiscal year 1992.</p>
+            <figure class="hero-print">
+              <img src="assets/meeting.jpg" alt="People seated at a table during a group discussion" width="1280" height="851">
+            </figure>
+            <p class="hero-slip hero-slip--main">$290.3 billion</p>
+            <p class="hero-slip hero-slip--small">CBO, FY 1992</p>
+            <p class="hero-credit">Harless Todd, U.S. Fish and Wildlife Service. Public domain.</p>
+          </article>
+          <p class="sr-only" data-hero-status aria-live="polite"></p>
         </div>
-        <aside class="hero-preview hero-enter hero-enter--delay" aria-label="Example of sourced context during a live session">
-          <ol class="hero-sequence" aria-label="How a spoken sentence becomes a cited insight">
-            <li><span><i aria-hidden="true"></i>Listen</span></li>
-            <li><span><i aria-hidden="true"></i>Transcribe</span></li>
-            <li><span><i aria-hidden="true"></i>Find context</span></li>
-            <li><span><i aria-hidden="true"></i>Present</span></li>
-          </ol>
-          <div class="hero-stack">
-            <article class="hero-card hero-card--transcript">
-              <div class="hero-preview__head">
-                <p class="hero-preview__pill"><span class="hero-preview__live" aria-hidden="true"></span> Live session</p>
-                <p class="hero-preview__meta">12:04</p>
-              </div>
-              <p class="hero-preview__quote">"The 1992 federal budget deficit was over 300 billion dollars."</p>
-            </article>
-            <article class="hero-card hero-card--insight">
-              <div class="hero-frame">
-                <img class="hero-frame__art" src="assets/meeting.jpg" alt="People in a meeting around a table" width="1280" height="851">
-                <p class="hero-frame__credit">Photo: Harless Todd, U.S. Fish and Wildlife Service. Public domain.</p>
-              </div>
-              <div class="hero-card__body">
-                <p class="hero-card__label">Cited fact</p>
-                <p class="hero-card__title">The United States federal budget deficit was $290.4 billion in fiscal year 1992.</p>
-              </div>
-            </article>
-            <article class="hero-card hero-card--source">
-              <p class="hero-card__label">Source</p>
-              <p class="hero-card__title">Wikipedia</p>
-              <p class="hero-preview__quote">United States federal budget</p>
-            </article>
-          </div>
-        </aside>
+        <span class="hero-paren" aria-hidden="true">)</span>
       </div>
-      <div
-        class="hero-floor hero-stage"
-        id="hero-stage"
-        role="img"
-        aria-label="Full-width audio spectrum on a light surface, overlapping the CNTXT title"
-      >
-        <h1 id="product" class="hero-brand">CNTXT</h1>
-        <canvas class="hero-floor__spectrum" data-hero-spectrum width="1280" height="320" aria-hidden="true"></canvas>
-        <canvas class="hero-floor__particles" data-hero-particles width="1280" height="320" aria-hidden="true"></canvas>
+      <div class="hero-actions">
+        <a class="cntxt-link cntxt-link--cta hero-cta" href="app/?return=/cntxt/sessions/record/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg>
+          <span>Start live session</span>
+        </a>
+        <div class="hero-controls">
+          <button type="button" data-hero-prev>Previous example</button>
+          <button type="button" data-hero-pause aria-pressed="false">Pause examples</button>
+          <button type="button" data-hero-next>Next example</button>
+        </div>
       </div>
     </section>
-    <section class="use-row" aria-label="Where CNTXT is used">
-      <p>Built for any spoken setting</p>
-      <ul>
-        <li>Meetings</li>
+
+    <section class="editorial" id="about" aria-labelledby="about-heading">
+      <div class="editorial__meta">
+        <p>Context for anything you say out loud</p>
+        <p class="editorial__mark">(01)</p>
+      </div>
+      <div class="about-grid">
+        <div class="about-copy">
+          <h2 id="about-heading">We see what you mean.</h2>
+          <p>CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going.</p>
+        </div>
+        <div class="print-stack" aria-hidden="true">
+          <figure><img src="assets/moon.jpg" alt="" width="900" height="900"></figure>
+          <figure><img src="assets/dna.jpg" alt="" width="960" height="722"></figure>
+          <figure><img src="assets/antarctica.jpg" alt="" width="1100" height="824"></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="editorial" id="places" aria-labelledby="places-heading">
+      <div class="editorial__meta">
+        <p>Built for any spoken setting</p>
+        <p class="editorial__mark">(02)</p>
+      </div>
+      <h2 id="places-heading" class="sr-only">Where CNTXT is used</h2>
+      <ul class="place-list">
+        <li>Lectures</li>
+        <li class="is-hot">Meetings
+          <span class="place-list__photo"><img src="assets/team-talk.jpg" alt="" width="1600" height="1200"></span>
+        </li>
         <li>Interviews</li>
-        <li>Classes</li>
-        <li>Briefings</li>
         <li>Podcasts</li>
+        <li>Briefings</li>
       </ul>
     </section>
-    <section class="statement" aria-labelledby="statement-heading">
-      <div class="statement__inner">
-        <h2 id="statement-heading">The conversation moves on.<strong>The context should stay.</strong></h2>
-        <p>People speak in claims, names, and numbers. CNTXT keeps those moments attached to sources, so you can check them without leaving the room.</p>
+
+    <section class="editorial" id="how" aria-labelledby="how-heading">
+      <div class="editorial__meta">
+        <p>Live sessions keep a cited record</p>
+        <p class="editorial__mark">(03)</p>
       </div>
+      <h2 id="how-heading" class="sr-only">How it works</h2>
+      <ol class="how-list">
+        <li>Listen</li>
+        <li>Transcribe</li>
+        <li>Find context</li>
+        <li>Present</li>
+      </ol>
+      <p class="how-note">Start a live session and speak naturally. Finished sentences become a transcript, checkable claims keep their sources, and the cited pages stay ready for replay. The public 1992 session is open as a <a href="sessions/1992-debate/">demo</a>.</p>
     </section>
+
+    <section class="editorial team-section" id="team" aria-labelledby="team-heading">
+      <div class="editorial__meta">
+        <p>Talk freely. CNTXT keeps the notes.</p>
+        <p class="editorial__mark">(04)</p>
+      </div>
+      <h2 id="team-heading">A conversation can stay a conversation.</h2>
+      <div class="team-stage" id="team-stage" data-team-step="0">
+        <img src="assets/team-talk.jpg" alt="Three colleagues sitting together and talking in a bright workspace" width="1600" height="1200">
+        <p class="team-piece team-said team-said--a" data-team-piece="0">The Moon is about 384,400 kilometers from Earth.</p>
+        <p class="team-piece team-said team-said--b" data-team-piece="1">That is roughly 30 Earth diameters.</p>
+        <article class="team-piece team-card team-card--fact" data-team-piece="2">
+          <p class="team-card__label">Cited fact</p>
+          <p class="team-card__title">NASA gives the Moon's average distance from Earth as 384,400 kilometers.</p>
+        </article>
+        <article class="team-piece team-card team-card--image" data-team-piece="3">
+          <img src="assets/moon.jpg" alt="The full Moon" width="900" height="900">
+        </article>
+        <article class="team-piece team-card team-card--source" data-team-piece="3">
+          <p class="team-card__label">Source</p>
+          <p class="team-card__title">NASA Moon facts</p>
+        </article>
+        <article class="team-piece team-card team-card--data" data-team-piece="4">
+          <p class="team-card__label">Data</p>
+          <p class="team-card__title">About 30 Earths fit in that average distance.</p>
+        </article>
+        <article class="team-piece team-card team-deck" data-team-piece="5">
+          <p class="team-card__label">Presentation ready</p>
+          <p class="team-card__title">Lunar distance briefing</p>
+          <ol>
+            <li>Spoken claim, kept with the transcript</li>
+            <li>Cited NASA distance and Moon image</li>
+            <li>Scale note: about 30 Earth diameters</li>
+          </ol>
+        </article>
+      </div>
+      <div class="team-controls">
+        <button type="button" data-team-pause aria-pressed="false">Pause assembly</button>
+        <button type="button" data-team-replay>Replay assembly</button>
+      </div>
+      <p class="sr-only" data-team-status aria-live="polite"></p>
+      <p class="team-caption">People in this photograph are not CNTXT customers. The cards are mock session content.</p>
+    </section>
+
     <div class="story">
-      <section aria-labelledby="how">
-        <div class="story-intro">
-          <p class="lede">Live sessions transcribe your voice, research claims, and assemble cited topic pages and visuals while you talk.</p>
-          <p class="audience">For listeners, journalists, and teams who think in speech.</p>
-        </div>
-        <h2 id="how">How it works</h2>
-        <ol class="steps">
-          <li>
-            <span>01</span>
-            <h3>Listen</h3>
-            <p>Start a live session and speak naturally. CNTXT captures the audio as you talk.</p>
-          </li>
-          <li>
-            <span>02</span>
-            <h3>Transcribe</h3>
-            <p>Finished sentences appear as a readable transcript you can scan.</p>
-          </li>
-          <li>
-            <span>03</span>
-            <h3>Find context</h3>
-            <p>Checkable claims are researched and kept with real source links.</p>
-          </li>
-          <li>
-            <span>04</span>
-            <h3>Present</h3>
-            <p>Cited insight cards and a timeline stay ready for replay or a room.</p>
-          </li>
-        </ol>
-      </section>
-      <section class="final-cta" aria-labelledby="final-cta-heading">
-        <div>
-          <h2 id="final-cta-heading">Start with a live session</h2>
-          <p>Name the conversation, speak, and keep the cited record.</p>
-        </div>
-        <a class="btn-primary" href="app/?return=/cntxt/sessions/record/">Start live session</a>
-      </section>
       <section id="faq" class="faq-section" aria-labelledby="faq-heading">
         <h2 id="faq-heading">Questions</h2>
         <p class="faq-section__lede">
@@ -595,6 +731,7 @@
         ></div>
       </section>
     </div>
+    <p class="photo-credits">Photographs: NASA/JPL/USGS Moon, public domain. NHGRI DNA illustration, public domain. NSF/Josh Landis Antarctica, public domain. NASA ISS Amazon River, public domain. Harless Todd, U.S. Fish and Wildlife Service meeting, public domain. Team conversation photograph, Unsplash License.</p>
   </main>
   <footer class="cntxt-foot cntxt-foot--brand">
     <div class="cntxt-foot__inner">
@@ -635,9 +772,12 @@
   <script type="module" src="footer.js"></script>
   <script type="module" src="faq/faq-mount.js"></script>
   <script type="module">
-    import { mountHeroStage } from "./hero-hub.js"
-    const stageRoot = document.getElementById("hero-stage")
-    if (stageRoot) mountHeroStage(stageRoot)
+    import { mountHeroCycle } from "./hero-cycle.js"
+    import { mountTeamAssemble } from "./team-assemble.js"
+    const cycle = document.getElementById("hero-cycle")
+    if (cycle) mountHeroCycle(cycle)
+    const team = document.getElementById("team-stage")
+    if (team) mountTeamAssemble(team)
     const topBar = document.getElementById("landing-top")
     if (topBar) topBar.classList.add("is-revealed")
   </script>
