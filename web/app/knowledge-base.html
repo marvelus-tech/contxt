@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Knowledge base</title>
-  <meta name="description" content="Import a website or PDF into a private CNTXT knowledge base, review included links, and refresh sources when the site changes.">
+  <meta name="description" content="Import a website or PDF into a private CNTXT knowledge base, review included pages, and refresh sources when the site changes.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/knowledge-base.html">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -23,8 +23,6 @@
       <nav class="cntxt-top__desktop" aria-label="Account">
         <ul class="cntxt-top__nav">
           <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
-          <li><a class="cntxt-link" href="sessions.html">My sessions</a></li>
-          <li><a class="cntxt-link" href="knowledge.html" aria-current="page">Knowledge</a></li>
           <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
           <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
         </ul>
@@ -42,8 +40,7 @@
     <div class="cntxt-nav-panel" id="nav-panel" hidden>
       <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
         <a href="../sessions/">Sessions</a>
-        <a href="sessions.html">My sessions</a>
-        <a href="knowledge.html" aria-current="page">Knowledge</a>
+        <a href="../sessions/1992-debate/">Demo</a>
         <a href="../sessions/help/faq.html">Questions</a>
         <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
       </nav>
@@ -85,14 +82,18 @@
       <p class="muted">Text based PDFs work best. Scanned image files are stored with a clear error if no text can be read.</p>
       <form id="pdf-form">
         <label for="pdf-file">PDF file</label>
-        <div class="knowledge-create__row">
+        <div class="knowledge-drop" id="pdf-drop">
           <input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required>
+          <p class="knowledge-drop__title">Drop a PDF here, or choose a file</p>
+          <p class="knowledge-drop__file" id="pdf-file-name">No file chosen</p>
+        </div>
+        <div class="knowledge-create__row knowledge-create__row--end">
           <button type="submit" class="btn-primary">Upload PDF</button>
         </div>
       </form>
     </section>
 
-    <section aria-labelledby="sources-heading">
+    <section class="knowledge-sources-block" aria-labelledby="sources-heading">
       <h2 id="sources-heading" class="knowledge-sources-title">Sources</h2>
       <div id="source-list" class="knowledge-sources"></div>
     </section>
@@ -106,8 +107,7 @@
           <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
             <li><a href="../sessions/">Sessions</a></li>
             <li><a href="../sessions/record/">Record</a></li>
-            <li><a href="sessions.html">My sessions</a></li>
-            <li><a href="knowledge.html">Knowledge</a></li>
+            <li><a href="../sessions/1992-debate/">Demo</a></li>
           </ul>
         </nav>
         <nav class="cntxt-foot__group" aria-label="Help">

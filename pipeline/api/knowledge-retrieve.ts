@@ -46,6 +46,7 @@ export function contentTokens(text: string): string[] {
 export function cleanKnowledgeSnippet(text: string): string {
   return stripMarkup(text)
     .replace(/\[\s*citation needed\s*\]/gi, " ")
+    .replace(/\?\./g, "?")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -55,14 +56,35 @@ function looksLikeProse(sentence: string): boolean {
   if (clean.length < 24) return false;
   if (/[{}]/.test(clean)) return false;
   if (/\bmay refer to\b/i.test(clean)) return false;
+  if (/[×*]/.test(clean) && !/\b(is|are|costs?)\b/i.test(clean)) return false;
   const commas = (clean.match(/,/g) ?? []).length;
   const words = clean.split(/\s+/).filter(Boolean);
-  if (commas >= 4 && !/[.!?]/.test(clean)) return false;
+  if (commas >= 4) return false;
   if (commas >= 3 && commas / Math.max(words.length, 1) > 0.22 && !/\b(is|are|was|were|has|have|costs?|includes?|covers?|lasts?)\b/i.test(clean)) {
     return false;
   }
   if (!/[.!?]["')\]]?$/.test(clean) && words.length < 8) return false;
+  if (!/[.!?]["')\]]?$/.test(clean) && !/\b(is|are|was|were|has|have|costs?|includes?|covers?|lasts?|answers?|books?)\b/i.test(clean)) {
+    return false;
+  }
   return /[A-Za-z]{3,}/.test(clean);
+}
+
+function isQuestionSentence(sentence: string): boolean {
+  const clean = sentence.trim();
+  if (/\?["')\]]?$/.test(clean)) return true;
+  return /^(how|what|when|where|why|who|which|is|are|do|does|did|can|could|should|will)\b/i.test(clean);
+}
+
+function looksLikeAnswer(sentence: string): boolean {
+  const clean = sentence.trim();
+  if (!clean || isQuestionSentence(clean)) return false;
+  if (looksLikeProse(clean)) return true;
+  if (clean.length < 8) return false;
+  if (/\b(?:\d+|four|five|ten|twenty)\s+(?:minutes?|hours?|days?|weeks?|months?|years?)\b/i.test(clean)) return true;
+  if (hasPrice(clean)) return true;
+  if (/\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/i.test(clean)) return true;
+  return false;
 }
 
 function asksPrice(query: string): boolean {
@@ -142,25 +164,31 @@ function sentenceScore(sentence: string, queryTokens: string[], query: string): 
   const complete = /[.!?]["')\]]?$/.test(sentence) ? 2 : 0;
   const lengthBonus = tokens.length >= 8 ? 1 : 0;
   const priceBonus = asksPrice(query) && hasPrice(sentence) ? 6 : 0;
-  const questionPenalty = /\?["')\]]?$/.test(sentence) ? 8 : 0;
+  const questionPenalty = isQuestionSentence(sentence) ? 8 : 0;
   const durationBonus =
-    /\b(how long|lasts?|duration)\b/i.test(query) && /\b\d+\s+(years?|months?|days?|weeks?)\b/i.test(sentence)
+    /\b(how long|lasts?|duration|take)\b/i.test(query) &&
+    /\b(?:\d+|four|five|ten|twenty)\s+(years?|months?|days?|weeks?|minutes?|hours?)\b/i.test(sentence)
       ? 6
       : 0;
-  return hits * 3 + complete + lengthBonus + priceBonus + durationBonus - questionPenalty;
+  const hoursBonus =
+    /\b(hours?|open|opening|saturday|sunday|weekday)\b/i.test(query) &&
+    /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b/i.test(sentence)
+      ? 8
+      : 0;
+  return hits * 3 + complete + lengthBonus + priceBonus + durationBonus + hoursBonus - questionPenalty;
 }
 
 function bestSentence(text: string, queryTokens: string[], query: string): string {
-  const cleaned = cleanKnowledgeSnippet(text);
+  const cleaned = cleanKnowledgeSnippet(text).replace(/\?\./g, "?");
   const raw = cleaned.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
-  const sentences = raw.filter(looksLikeProse);
+  const sentences = raw.filter((sentence) => looksLikeAnswer(sentence));
   if (!sentences.length) return "";
   let best = sentences[0]!;
   let bestScore = -1;
   let bestIndex = 0;
   for (let i = 0; i < raw.length; i += 1) {
     const sentence = raw[i]!;
-    if (!looksLikeProse(sentence) && !/\?["')\]]?$/.test(sentence)) continue;
+    if (!looksLikeAnswer(sentence) && !isQuestionSentence(sentence)) continue;
     const score = sentenceScore(sentence, queryTokens, query);
     if (score > bestScore) {
       bestScore = score;
@@ -168,11 +196,11 @@ function bestSentence(text: string, queryTokens: string[], query: string): strin
       bestIndex = i;
     }
   }
-  if (/\?["')\]]?$/.test(best)) {
-    const answer = raw.slice(bestIndex + 1).find((sentence) => looksLikeProse(sentence) && !/\?["')\]]?$/.test(sentence));
+  if (isQuestionSentence(best)) {
+    const answer = raw.slice(bestIndex + 1).find((sentence) => looksLikeAnswer(sentence));
     if (answer) best = answer;
   }
-  if (!looksLikeProse(best)) return "";
+  if (!looksLikeAnswer(best)) return "";
   return best.replace(/\.{2,}/g, ".").slice(0, 320);
 }
 

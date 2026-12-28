@@ -39,10 +39,20 @@ export function titleFromUrlPath(pageUrl: string): string {
     const slug = decodeURIComponent(path.split("/").filter(Boolean).pop() ?? "");
     const words = slug.replace(/[-_]+/g, " ").trim();
     if (!words) return "Home";
-    return words.replace(/\b[a-z]/g, (char) => char.toUpperCase()).slice(0, 120);
+    return titleCaseSlug(words).slice(0, 120);
   } catch {
     return "";
   }
+}
+
+const TITLE_ACRONYMS = new Set(["seo", "crm", "faq", "api", "ai", "llm", "gbp"]);
+
+function titleCaseSlug(slug: string): string {
+  return slug
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => (TITLE_ACRONYMS.has(word.toLowerCase()) ? word.toUpperCase() : word.replace(/\b[a-z]/g, (char) => char.toUpperCase())))
+    .join(" ");
 }
 
 function weakPageTitle(title: string): boolean {
@@ -52,6 +62,8 @@ function weakPageTitle(title: string): boolean {
   if (words.length <= 2) return true;
   if (/^(twenty minutes|illustrative only|not as a crm|seo)\b/i.test(clean)) return true;
   if (/^(not|illustrative|twenty)\b/i.test(clean) && words.length <= 4) return true;
+  if (/^(pick|choose|select|enter|start)\b/i.test(clean)) return true;
+  if (clean.split(",").length >= 4) return true;
   return false;
 }
 
@@ -64,10 +76,12 @@ function readableUrlTitle(pageUrl: string): string {
       .map((part) => decodeURIComponent(part).replace(/[-_]+/g, " ").trim())
       .filter(Boolean)
       .join(" ");
-    if (!joined) return pathTitle;
-    return joined.replace(/\b[a-z]/g, (char) => char.toUpperCase()).slice(0, 120);
+    if (!joined) return titleCaseSlug(pathTitle);
+    const titled = titleCaseSlug(joined).slice(0, 120);
+    if (!weakPageTitle(titled)) return titled;
+    return titled;
   } catch {
-    return pathTitle;
+    return titleCaseSlug(pathTitle);
   }
 }
 
@@ -87,7 +101,11 @@ export function distinctPageTitle(
   const sharedSiteTitle = Boolean(siteTitle && htmlTitle === siteTitle);
   const htmlHasPath = htmlTitle.toLowerCase().includes(pathTitle.toLowerCase());
   const candidate = !htmlTitle || sharedSiteTitle || !htmlHasPath ? shortHeading || pathTitle : htmlTitle;
-  if (weakPageTitle(candidate)) return readableUrlTitle(pageUrl) || pathTitle;
+  if (weakPageTitle(candidate)) {
+    const urlTitle = readableUrlTitle(pageUrl);
+    if (urlTitle && urlTitle !== "Home") return urlTitle;
+    return pathTitle;
+  }
   return candidate;
 }
 

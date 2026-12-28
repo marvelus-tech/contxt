@@ -282,11 +282,29 @@ test("weak extracted headings fall back to a readable URL title", () => {
   );
   assert.equal(
     distinctPageTitle("Marvelus", "https://marvelus.cc/not-as-a-crm", "Not as a CRM. The agent books the job and stops there.", "Marvelus"),
-    "Not As A Crm",
+    "Not As A CRM",
   );
   assert.equal(
     distinctPageTitle("Seo", "https://marvelus.cc/services/seo", "Seo. Local pages explain the service area.", "Marvelus"),
-    "Services Seo",
+    "Services SEO",
+  );
+  assert.equal(
+    distinctPageTitle(
+      "Get found, booked, helped, reviewed | MarvelUs",
+      "https://marvelus.cc/seo",
+      "LLM citation SEO, get cited by ChatGPT, Perplexity citations, generative engine optimization, GEO. LLM citation SEO for ChatGPT and Perplexity.",
+      "Get found, booked, helped, reviewed | MarvelUs",
+    ),
+    "SEO",
+  );
+  assert.equal(
+    distinctPageTitle(
+      "Get found, booked, helped, reviewed | MarvelUs",
+      "https://marvelus.cc/pricing",
+      "Pick the type of service business you run. Our support agent answers the phone and the chat so a small team stops losing jobs to voicemail.",
+      "Get found, booked, helped, reviewed | MarvelUs",
+    ),
+    "Pricing",
   );
   assert.equal(
     distinctPageTitle("Cost Of Missed Calls", "https://marvelus.cc/cost-of-missed-calls", "Cost Of Missed Calls. A missed call can lose the job.", "Marvelus"),

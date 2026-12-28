@@ -313,8 +313,7 @@
 }
 
 .knowledge-create input[type="text"],
-.knowledge-import input[type="url"],
-.knowledge-import input[type="file"] {
+.knowledge-import input[type="url"] {
   width: 100%;
 }
 
@@ -327,6 +326,67 @@
 
 .knowledge-create__row input {
   flex: 1 1 16rem;
+}
+
+.knowledge-create__row--end {
+  justify-content: flex-end;
+  margin-top: 0.85rem;
+}
+
+.knowledge-main .back-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.knowledge-main .back-link:hover {
+  color: var(--accent);
+}
+
+.knowledge-drop {
+  position: relative;
+  margin-top: 0.15rem;
+  padding: 1.15rem 1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: var(--raised);
+  text-align: center;
+}
+
+.knowledge-drop.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.knowledge-drop input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.knowledge-drop:focus-within {
+  box-shadow: var(--focus);
+}
+
+.knowledge-drop__title {
+  margin: 0;
+  font-weight: 650;
+}
+
+.knowledge-drop__file {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.knowledge-sources-block {
+  margin-top: 1.75rem;
 }
 
 .knowledge-list {

@@ -32,6 +32,38 @@ function statusLabel(status) {
   return status;
 }
 
+function includedCountLabel(source) {
+  const count = Number(source.pagesIncluded ?? 0);
+  if (source.kind === "pdf") {
+    return `${count} included section${count === 1 ? "" : "s"}`;
+  }
+  return `${count} included link${count === 1 ? "" : "s"}`;
+}
+
+function websiteImportStatus(count, done) {
+  const n = Number(count ?? 0);
+  const noun = n === 1 ? "website link" : "website links";
+  return done ? `Included ${n} ${noun}.` : `Importing. ${n} ${noun} included.`;
+}
+
+function pdfFileName() {
+  return document.getElementById("pdf-file-name");
+}
+
+function showPdfFile(file) {
+  const label = pdfFileName();
+  if (label) label.textContent = file?.name ? file.name : "No file chosen";
+}
+
+function assignPdfFile(file) {
+  const input = document.getElementById("pdf-file");
+  if (!(input instanceof HTMLInputElement) || !file) return;
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  showPdfFile(file);
+}
+
 function renderSources(sources) {
   listEl.replaceChildren();
   if (!sources.length) {
@@ -60,11 +92,11 @@ function renderSources(sources) {
         </div>
       </div>
       ${source.error ? `<p class="knowledge-source__error">${escapeHtml(source.error)}</p>` : ""}
-      <p class="knowledge-included">${Number(source.pagesIncluded ?? 0)} included link${Number(source.pagesIncluded ?? 0) === 1 ? "" : "s"}</p>
+      <p class="knowledge-included">${escapeHtml(includedCountLabel(source))}</p>
       ${failedCount ? `<p class="meta">${failedCount} could not be included</p>` : ""}
       ${
         included.length
-          ? `<div class="knowledge-links"><p class="knowledge-links__label">Included links</p><ul>${included
+          ? `<div class="knowledge-links"><p class="knowledge-links__label">${source.kind === "pdf" ? "Included sections" : "Included links"}</p><ul>${included
               .map(
                 (row) =>
                   `<li><a href="${escapeHtml(row.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(row.title || row.url)}</a><span>${escapeHtml(row.url)}</span></li>`,
@@ -92,14 +124,10 @@ async function crawlUntilDone(apiBase, sourceId) {
       { method: "POST", body: "{}" },
     );
     const source = step.source;
-    showStatus(
-      `Importing. ${source?.pagesIncluded ?? 0} included links.`,
-    );
+    showStatus(websiteImportStatus(source?.pagesIncluded ?? 0, false));
     await loadDetail(apiBase);
     if (step.done) {
-      showStatus(
-        `Included ${source?.pagesIncluded ?? 0} links.`,
-      );
+      showStatus(websiteImportStatus(source?.pagesIncluded ?? 0, true));
       return;
     }
     if (step.busy) await new Promise((resolve) => setTimeout(resolve, 400));
@@ -155,6 +183,33 @@ document.getElementById("website-form")?.addEventListener("submit", async (event
   } catch (err) {
     showStatus(err instanceof Error ? err.message : "Website import failed.", true);
   }
+});
+
+const pdfDrop = document.getElementById("pdf-drop");
+const pdfInput = document.getElementById("pdf-file");
+pdfInput?.addEventListener("change", () => {
+  showPdfFile(pdfInput instanceof HTMLInputElement ? pdfInput.files?.[0] : null);
+});
+for (const type of ["dragenter", "dragover"]) {
+  pdfDrop?.addEventListener(type, (event) => {
+    event.preventDefault();
+    pdfDrop.classList.add("is-over");
+  });
+}
+for (const type of ["dragleave", "drop"]) {
+  pdfDrop?.addEventListener(type, (event) => {
+    event.preventDefault();
+    pdfDrop.classList.remove("is-over");
+  });
+}
+pdfDrop?.addEventListener("drop", (event) => {
+  const file = event.dataTransfer?.files?.[0];
+  if (!file) return;
+  if (file.type && file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    showStatus("Choose a PDF file.", true);
+    return;
+  }
+  assignPdfFile(file);
 });
 
 document.getElementById("pdf-form")?.addEventListener("submit", async (event) => {

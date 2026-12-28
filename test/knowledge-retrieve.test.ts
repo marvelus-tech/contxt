@@ -193,6 +193,72 @@ test("PDF retrieval cites the page that answers the question", () => {
   assert.match(facts[0]?.text ?? "", /25 years/);
 });
 
+test("free questionnaire cites the four minute answer", () => {
+  const facts = retrieveKnowledgeFacts("How long does the free questionnaire take?", [
+    {
+      id: "quiz",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "How long does the free questionnaire take?. About four minutes. Sixteen multiple choice questions. No account required to start.",
+      url: "https://marvelus.cc/revenue-capture-score",
+      title: "Revenue Capture Score",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /About four minutes/);
+  assert.doesNotMatch(facts[0]?.text ?? "", /How long does the free questionnaire take/);
+});
+
+test("missed calls questions cite prose instead of keyword lists", () => {
+  const facts = retrieveKnowledgeFacts("How much does a missed call cost a service business?", [
+    {
+      id: "keys",
+      source_id: "src_site",
+      knowledge_base_id: "kb1",
+      text: "inbound calls × miss rate × book rate if answered × average job gross. LLM citation SEO, get cited by ChatGPT, Perplexity citations, generative engine optimization, GEO, answer engine optimization. A missed call costs whatever that job would have paid, times the chance the caller books you if a person answers.",
+      url: "https://marvelus.cc/blog/cost-of-missed-calls",
+      title: "Cost Of Missed Calls",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.equal(facts.length, 1);
+  assert.match(facts[0]?.text ?? "", /missed call costs whatever that job would have paid/i);
+  assert.doesNotMatch(facts[0]?.text ?? "", /miss rate × book rate|generative engine optimization/);
+});
+
+test("Saturday opening hours cite the PDF page with the hours", () => {
+  const facts = retrieveKnowledgeFacts("What are the Saturday opening hours?", [
+    {
+      id: "p1",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "This handbook lists weekday hours, Saturday opening hours, and holiday closures for the front desk.",
+      url: null,
+      title: "hours.pdf",
+      filename: "hours.pdf",
+      page_number: 1,
+      source_kind: "pdf",
+    },
+    {
+      id: "p2",
+      source_id: "src_pdf",
+      knowledge_base_id: "kb1",
+      text: "Saturday opening hours are 9:00 am to 1:00 pm. Sunday is closed.",
+      url: null,
+      title: "hours.pdf",
+      filename: "hours.pdf",
+      page_number: 2,
+      source_kind: "pdf",
+    },
+  ]);
+  assert.equal(facts.length >= 1, true);
+  assert.equal(facts[0]?.pageNumber, 2);
+  assert.match(facts[0]?.text ?? "", /9:00 am to 1:00 pm/);
+});
+
 test("FAQ questions cite the following answer", () => {
   const facts = retrieveKnowledgeFacts("How much does the support agent cost per month?", [
     {

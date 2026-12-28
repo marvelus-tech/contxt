@@ -15,6 +15,10 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   const detail = await readFile(resolve("web/app/knowledge-base.html"), "utf8");
   assert.match(detail, /Import a website/);
   assert.match(detail, /Upload a PDF/);
+  assert.match(detail, /id="pdf-drop"/);
+  assert.match(detail, /Drop a PDF here, or choose a file/);
+  assert.doesNotMatch(detail, /My sessions/);
+  assert.doesNotMatch(list, /My sessions/);
   const nav = await readFile(resolve("web/nav.js"), "utf8");
   assert.match(nav, /id: "sessions"/);
   assert.doesNotMatch(nav, /id: "mine"/);
@@ -26,7 +30,11 @@ test("knowledge pages stay private, light, and free of em dashes", async () => {
   const recordJs = await readFile(resolve("web/record/record.js"), "utf8");
   assert.match(recordJs, /\/api\/knowledge\/session/);
   const detailJs = await readFile(resolve("web/app/knowledge-base.js"), "utf8");
-  assert.match(detailJs, /included links/);
+  assert.match(detailJs, /included link/);
+  assert.match(detailJs, /Included links/);
+  assert.match(detailJs, /included section/);
+  assert.match(detailJs, /website links/);
+  assert.match(detailJs, /DataTransfer/);
   assert.doesNotMatch(detailJs, /i < 24/);
   assert.doesNotMatch(detailJs, /Skipped/);
   assert.match(detailJs, /pdf-extract\.js/);
