@@ -135,12 +135,25 @@
       object-fit: cover;
       background: #f4f1ea;
     }
-    .hero-slide--chart .hero-print { top: 2.1rem; }
-    .hero-slide--chart .hero-print svg { height: 14.2rem; }
+    .hero-slide--chart .hero-print {
+      top: 2.1rem;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .hero-slide--chart .hero-print svg {
+      height: 14.2rem;
+      background: transparent;
+    }
     .hero-slide--chart .hero-slip--main {
       bottom: 7.7rem;
       max-width: 17.2rem;
       font-size: clamp(1.9rem, 3.1vw, 2.5rem);
+    }
+    .hero-slip--speed {
+      max-width: none;
+      white-space: nowrap;
+      font-size: clamp(1.55rem, 2.45vw, 2.05rem);
     }
     .hero-slide--chart .hero-slip--note { bottom: 3.7rem; max-width: 17.4rem; }
     .hero-slide--chart .hero-slip--source { bottom: 0.45rem; }
@@ -615,11 +628,12 @@
       .hero-print img, .hero-print svg { height: 11.6rem; }
       .hero-slide--chart .hero-print { top: 4.35rem; }
       .hero-slide--chart .hero-print svg { height: 8.3rem; }
-      .hero-said { left: 0.2rem; max-width: 16.6rem; font-size: 0.84rem; }
+      .hero-said { left: 0.2rem; max-width: 19.4rem; font-size: 0.84rem; }
       .hero-slip--main { font-size: 1.7rem; max-width: 13.4rem; bottom: 5.35rem; left: 1.05rem; --tilt: -5deg; }
       .hero-slip--note { font-size: 0.78rem; max-width: 12.2rem; left: 0.35rem; bottom: 2.45rem; }
       .hero-slip--source { right: 0.35rem; bottom: 0.15rem; }
       .hero-slide--chart .hero-slip--main { bottom: 6.55rem; font-size: 1.42rem; max-width: 12.6rem; }
+      .hero-slip--speed { max-width: none; font-size: 1.18rem; }
       .hero-slide--chart .hero-slip--note { bottom: 3.35rem; }
       .hero-slide--chart .hero-slip--source { bottom: 0.2rem; }
       .hero-actions { margin-top: 2.15rem; }
@@ -705,8 +719,10 @@
       .hero-print { width: 16.4rem; }
       .hero-print img, .hero-print svg { height: 10.6rem; }
       .hero-slip--main { left: 1.15rem; font-size: 1.28rem; max-width: 12.4rem; }
+      .hero-said { max-width: 18.2rem; }
       .hero-slide--chart .hero-print { top: 4.15rem; }
       .hero-slide--chart .hero-slip--main { bottom: 6.25rem; font-size: 1.18rem; }
+      .hero-slip--speed { font-size: 1.05rem; }
       .team-said--b { top: 5.55rem; }
       .team-canvas > img { height: 30.4rem; }
       .team-card--image { width: 7.8rem; bottom: 7.55rem; }
@@ -793,7 +809,6 @@
             <p class="hero-said hero-piece" data-hero-piece data-hero-said>How hot did prices run in 2022?</p>
             <figure class="hero-print hero-piece" data-hero-piece>
               <svg viewBox="0 0 420 220" role="img" aria-label="Bar chart of US annual average inflation: 1.2 percent in 2020, 4.7 percent in 2021, and 8.0 percent in 2022">
-                <rect width="420" height="220" fill="#f7f5f0"></rect>
                 <text x="22" y="30" fill="#161513" font-size="16" font-family="Inter, sans-serif" font-weight="700">US inflation, annual average</text>
                 <rect x="42" y="132" width="72" height="36" fill="#8f887c"></rect>
                 <rect x="164" y="96" width="72" height="72" fill="#8a847a"></rect>
@@ -822,19 +837,16 @@
           <article class="hero-slide hero-slide--chart" data-hero-slide aria-hidden="true">
             <p class="hero-said hero-piece" data-hero-piece data-hero-said>How fast is light, really?</p>
             <figure class="hero-print hero-piece" data-hero-piece>
-              <svg viewBox="0 0 420 220" role="img" aria-label="Chart comparing distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers">
-                <rect width="420" height="220" fill="#f7f5f0"></rect>
-                <text x="22" y="28" fill="#161513" font-size="15" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
-                <text x="22" y="62" fill="#161513" font-size="26" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
-                <text x="248" y="60" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
-                <rect x="22" y="74" width="376" height="26" fill="#11100e"></rect>
-                <text x="22" y="138" fill="#161513" font-size="26" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
-                <text x="168" y="136" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
-                <rect x="22" y="150" width="56" height="26" fill="#5c5852"></rect>
-                <text x="90" y="168" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
+              <svg viewBox="0 0 420 220" role="img" aria-label="Distance traveled in one second: light 299,792 kilometers, sound in air 0.343 kilometers, about 874,000 times slower">
+                <text x="22" y="32" fill="#161513" font-size="15" font-family="Inter, sans-serif" font-weight="700">Distance in one second</text>
+                <text x="22" y="78" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Light</text>
+                <text x="22" y="112" fill="#161513" font-size="32" font-family="Inter, sans-serif" font-weight="700">299,792 km</text>
+                <text x="22" y="150" fill="#5c5852" font-size="14" font-family="Inter, sans-serif">Sound in air</text>
+                <text x="22" y="184" fill="#161513" font-size="32" font-family="Inter, sans-serif" font-weight="700">0.343 km</text>
+                <text x="248" y="184" fill="#3f3b36" font-size="14" font-family="Inter, sans-serif">About 874,000 times slower</text>
               </svg>
             </figure>
-            <p class="hero-slip hero-slip--main hero-piece" data-hero-piece>299,792,458 m/s</p>
+            <p class="hero-slip hero-slip--main hero-slip--speed hero-piece" data-hero-piece>299,792,458 m/s</p>
             <p class="hero-slip hero-slip--note hero-piece" data-hero-piece>Exact speed of light in a vacuum</p>
             <p class="hero-slip hero-slip--source hero-piece" data-hero-piece>National Institute of Standards and Technology</p>
           </article>
