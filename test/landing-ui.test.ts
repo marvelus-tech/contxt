@@ -46,7 +46,9 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(hero, /CNTXT listens, writes down what was said, and attaches cited context while the conversation is still going\./);
   assert.match(html, /id="places"/);
   assert.match(html, /id="knowledge"/);
-  assert.match(html, /Give CNTXT more context by adding your own knowledge base or your company's\./);
+  assert.match(html, /Leverage your company's info as a knowledge base\./);
+  assert.match(html, /Add your website or PDFs, and CNTXT cites them during conversations\./);
+  assert.match(html, /href="app\/knowledge\.html"/);
   assert.match(html, /Lectures/);
   assert.match(html, /Meetings/);
   assert.match(html, /Podcasts/);
@@ -90,7 +92,8 @@ test("landing page matches try UX plan: SEO, nav, and CTA", async () => {
   assert.match(html, /cntxt-link--cta[\s\S]*Record/);
   const nav = await readFile(resolve("web/nav.js"), "utf8");
   assert.match(nav, /id: "sessions"/);
-  assert.match(nav, /id: "mine"/);
+  assert.doesNotMatch(nav, /id: "mine"/);
+  assert.match(nav, /if \(!authed\)/);
   assert.match(nav, /placeRecordCta/);
   assert.match(nav, /markCurrent\(anchor, "record", current\)/);
   assert.match(nav, /Sign in/);

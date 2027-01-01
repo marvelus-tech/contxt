@@ -8,8 +8,9 @@ function claimTextsFromTimeline(timeline) {
   const seen = new Set();
   for (const event of timeline ?? []) {
     const text = String(event?.claim ?? event?.detail ?? "").trim();
-    if (!text || seen.has(text)) continue;
-    seen.add(text);
+    const id = String(event?.refId ?? event?.id ?? `${event?.mediaMs ?? ""}:${text}`);
+    if (!text || seen.has(id)) continue;
+    seen.add(id);
     out.push({ text, mediaMs: Number(event?.mediaMs ?? 0) });
   }
   return out;
@@ -24,7 +25,7 @@ export function normalizeSavedSnapshot(snapshot) {
     : [];
 
   if (pages.length > 0) {
-    return { pages, timeline, transcriptOnly: false, lineCount: transcript.length };
+    return { pages, timeline, transcript, transcriptOnly: false, lineCount: transcript.length };
   }
 
   const fromTimeline = claimTextsFromTimeline(timeline);
@@ -51,6 +52,7 @@ export function normalizeSavedSnapshot(snapshot) {
   return {
     pages: syntheticPages,
     timeline,
+    transcript: lines.map((row) => row.text),
     transcriptOnly: syntheticPages.length > 0,
     lineCount: lines.length,
   };

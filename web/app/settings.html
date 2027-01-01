@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Settings</title>
+  <meta name="description" content="Manage private CNTXT knowledge bases in account settings. Add a website or PDF, then choose which bases stay available to cite.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/settings.html">
+  <meta name="theme-color" content="#f6f4ef">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#knowledge">Skip to knowledge settings</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Account">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
+        </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../sessions/record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <span data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></span>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../sessions/">Sessions</a>
+        <a href="../sessions/1992-debate/">Demo</a>
+        <a href="../sessions/help/faq.html">Questions</a>
+        <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main app-main knowledge-main" id="main">
+    <div class="sessions-head">
+      <div>
+        <p class="page-kicker"><span class="meta-chip meta-chip--lock">Private</span></p>
+        <h1>Settings</h1>
+        <p id="user-line" class="muted">Loading</p>
+      </div>
+    </div>
+
+    <section id="knowledge" class="settings-knowledge" aria-labelledby="knowledge-heading">
+      <h2 id="knowledge-heading">Knowledge</h2>
+      <p class="knowledge-lede muted">Account knowledge bases stay private. Turn on the ones you want CNTXT to cite.</p>
+
+      <form id="create-form" class="knowledge-create surface-card" aria-labelledby="create-heading">
+        <h3 id="create-heading">New knowledge base</h3>
+        <label for="kb-name">Name</label>
+        <div class="knowledge-create__row">
+          <input id="kb-name" name="name" type="text" maxlength="80" placeholder="Client website" autocomplete="off" required>
+          <button type="submit" class="btn-primary">Create</button>
+        </div>
+      </form>
+
+      <div id="status" class="status-banner" role="status" hidden></div>
+      <ul id="kb-list" class="knowledge-list" aria-label="Your knowledge bases"></ul>
+    </section>
+  </main>
+
+  <footer class="cntxt-foot cntxt-foot--compact">
+    <div class="cntxt-foot__inner">
+      <div class="cntxt-foot__grid">
+        <nav class="cntxt-foot__group" aria-label="Product">
+          <p class="cntxt-foot__label" id="foot-product">Product</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
+            <li><a href="../sessions/">Sessions</a></li>
+            <li><a href="../sessions/record/">Record</a></li>
+            <li><a href="../sessions/1992-debate/">Demo</a></li>
+          </ul>
+        </nav>
+        <nav class="cntxt-foot__group" aria-label="Help">
+          <p class="cntxt-foot__label" id="foot-help">Help</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
+            <li><a href="../sessions/help/faq.html">Questions</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="cntxt-foot__legal">
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="../footer.js"></script>
+  <script type="module" src="knowledge.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./api-config.json",
+      signInPath: "index.html",
+      sessionsHref: "sessions.html",
+    });
+  </script>
+</body>
+</html>

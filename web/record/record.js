@@ -1,7 +1,8 @@
 import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
-import { createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
+import { apiFetch, createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
+import { bindAudioFile } from "./file-audio.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
 await ensureSignedIn({
@@ -12,7 +13,7 @@ await ensureSignedIn({
 await mountAccountChip({
   apiConfigPath: "./api-config.json",
   signInPath: "../../app/index.html",
-  sessionsHref: "../../app/sessions.html",
+  sessionsHref: "../../sessions/",
 });
 const recordApiConfig = await loadApiConfig();
 import { repairCitationFactsInPages } from "./fact-repair.js";
@@ -23,6 +24,7 @@ import {
   enqueuePageEnrichment,
   extractDatapointsForPage,
 } from "./topic-presentation.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 const partialEl = document.getElementById("partial");
 const heardNow = document.getElementById("heard-now");
@@ -77,13 +79,16 @@ const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
 const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
+const btnPlayAudio = document.getElementById("btn-play-audio");
+const audioFileInput = document.getElementById("audio-file");
+const micUnavailable = btnMic?.disabled === true;
 const btnRecordStop = document.getElementById("btn-record-stop");
 const btnRecordPause = document.getElementById("btn-record-pause");
 const recordTimerEl = document.getElementById("record-timer");
 const recordTimerValue = recordTimerEl?.querySelector(".record-timer__value");
 const recordTimerPhase = document.getElementById("record-timer-phase");
 const sessionMeta = document.getElementById("session-meta");
-const liveChip = document.getElementById("live-chip");
+const dockStatus = document.getElementById("record-dock-status");
 const workspaceEl = document.getElementById("workspace");
 const recordDock = document.querySelector(".record-dock");
 const recordLayout = document.querySelector(".record-layout");
@@ -122,25 +127,22 @@ btnDismissCoach?.addEventListener("click", dismissRecordCoach);
 initRecordCoach();
 
 const recordRail = document.getElementById("record-rail");
-const btnRailTranscript = document.getElementById("btn-rail-transcript");
 const btnTimeline = document.getElementById("btn-timeline");
+const transcriptUi = mountTranscriptPanel({
+  trigger: document.getElementById("btn-transcript"),
+  sourceList: document.getElementById("transcript"),
+  mode: "live",
+});
 
 function syncRecordRail() {
   const moments = btnTimeline?.getAttribute("aria-expanded") === "true";
   recordRail?.classList.toggle("is-moments", moments);
-  btnRailTranscript?.classList.toggle("is-on", !moments);
-  btnRailTranscript?.setAttribute("aria-selected", moments ? "false" : "true");
-  btnTimeline?.classList.toggle("is-on", moments);
-  btnTimeline?.setAttribute("aria-selected", moments ? "true" : "false");
+  document.body.classList.toggle("topics-open", moments);
+  btnTimeline?.classList.toggle("is-on", true);
+  btnTimeline?.setAttribute("aria-selected", "true");
 }
 
-btnRailTranscript?.addEventListener("click", () => {
-  if (btnTimeline?.getAttribute("aria-expanded") === "true") btnTimeline.click();
-  syncRecordRail();
-});
 btnTimeline?.addEventListener("click", () => {
-  // Workspace toggles aria-expanded in its own click listener. A microtask can
-  // run between those listeners, so sync on the next task after both have run.
   window.setTimeout(syncRecordRail, 0);
 });
 document.getElementById("btn-close-moments")?.addEventListener("click", () => {
@@ -161,9 +163,9 @@ function renderSessionOutcome(snapshot) {
   ).length;
   sessionOutcomeStats.replaceChildren();
   const rows = [
-    ["Insights", String(withFacts.length)],
+    ["Cited topics", String(withFacts.length)],
     ["Topics", String(pages.length)],
-    ["Wikipedia lookups", String(lookups)],
+    ["Lookups", String(lookups)],
     ["Skipped claims", String(skipped)],
   ];
   for (const [label, value] of rows) {
@@ -185,6 +187,7 @@ let timerAnchorMs = 0;
 let timerRaf = 0;
 let lastMicPhase = "idle";
 let resumeArmPending = false;
+let stopPending = false;
 
 function formatElapsed(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -227,6 +230,15 @@ function resetTimer() {
   paintTimer();
 }
 
+function setStopTransport(stopping) {
+  if (!btnRecordStop) return;
+  const labelEl = btnRecordStop.querySelector(".record-transport-btn__text");
+  btnRecordStop.disabled = stopping;
+  btnRecordStop.toggleAttribute("aria-busy", stopping);
+  btnRecordStop.setAttribute("aria-label", stopping ? "Stopping recording" : "Stop recording");
+  if (labelEl) labelEl.textContent = stopping ? "Stopping…" : "Stop";
+}
+
 function updatePauseTransport(phase) {
   if (!btnRecordPause) return;
   const labelEl = btnRecordPause.querySelector(".record-transport-btn__text");
@@ -241,17 +253,16 @@ function updatePauseTransport(phase) {
     if (glyph) glyph.hidden = false;
     return;
   }
-  if (phase === "live") {
+  // Reconnecting is a connection status, not a pause action. Keep Pause usable.
+  if (phase === "live" || phase === "reconnecting") {
     btnRecordPause.setAttribute("aria-label", "Pause recording");
     if (labelEl) labelEl.textContent = "Pause";
     if (glyph) glyph.hidden = false;
     return;
   }
-  if (prepPhases.has(phase) && capturingPhases.has(phase)) {
-    let copy = resumeArmPending ? "Resuming…" : "Starting…";
-    if (phase === "reconnecting") copy = resumeArmPending ? "Resuming…" : "Reconnecting…";
-    btnRecordPause.setAttribute("aria-label", copy);
-    if (labelEl) labelEl.textContent = copy;
+  if (resumeArmPending && prepPhases.has(phase)) {
+    btnRecordPause.setAttribute("aria-label", "Resuming recording");
+    if (labelEl) labelEl.textContent = "Resuming…";
     btnRecordPause.classList.add("is-arming");
     btnRecordPause.disabled = true;
     btnRecordPause.setAttribute("aria-busy", "true");
@@ -318,14 +329,30 @@ function setIdleTransportLabel(phase) {
   if (failedPhases.has(phase)) {
     label = "Start again";
   }
+  const starting = phase === "requesting-permission" || phase === "connecting";
+  btnMic.disabled = micUnavailable || starting;
+  btnMic.toggleAttribute("aria-busy", starting);
   btnMic.setAttribute("aria-label", phase === "idle" || !phase ? "Start recording" : label);
   micLabel.textContent = label;
 }
 
-function setTimerPhaseText() {
+function setTimerPhaseText(phase) {
   if (!recordTimerPhase) return;
-  recordTimerPhase.hidden = true;
-  recordTimerPhase.textContent = "";
+  let copy = "";
+  if (phase === "reconnecting") copy = "Reconnecting…";
+  else if (phase === "paused") copy = "Paused";
+  else if (phase === "stopping") copy = "Stopping…";
+  recordTimerPhase.hidden = !copy;
+  recordTimerPhase.textContent = copy;
+}
+
+function setDockStatus(phase) {
+  if (!dockStatus) return;
+  let copy = "";
+  if (phase === "stopped") copy = "Session complete. Save your slides or record again.";
+  else if (phase === "saving") copy = "Saving to your account…";
+  dockStatus.hidden = !copy;
+  dockStatus.textContent = copy;
 }
 
 function applyBandLit(band, litCount) {
@@ -421,26 +448,34 @@ function schedulePresentationEnrichment(snapshot) {
   for (const page of snapshot?.pages ?? []) {
     const factCount = page.facts?.length ?? 0;
     if (factCount === 0) continue;
-  const hasPresentation =
+    const hasPresentation =
       page.presentation?.imageStatus === "ready" ||
       page.presentation?.imageStatus === "miss";
     if (hasPresentation && (page.presentation?.datapoints?.length ?? 0) > 0) continue;
+    if (page.presentation?.imageStatus === "retry" && page.presentation?.retryAt > Date.now()) continue;
     if (!page.presentation?.datapoints?.length) {
       workspace.patchPagePresentation(page.id, {
         datapoints: extractDatapointsForPage(page),
-        imageStatus: page.presentation?.heroImageUrl ? "ready" : "loading",
+        imageStatus: page.presentation?.images?.length || page.presentation?.heroImageUrl ? "ready" : "loading",
       });
     } else if (!hasPresentation) {
       workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
     }
     enqueuePageEnrichment(page.id, async (signal) => {
       const presentation = await enrichPagePresentation(page, { signal });
+      if (presentation.imageStatus === "retry") {
+        workspace.patchPagePresentation(page.id, { ...presentation, retryAt: Date.now() + 1500 });
+        window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
+        return;
+      }
       workspace.patchPagePresentation(page.id, presentation);
     }).catch(() => {
       workspace.patchPagePresentation(page.id, {
-        imageStatus: "miss",
+        imageStatus: "retry",
+        retryAt: Date.now() + 1500,
         datapoints: extractDatapointsForPage(page),
       });
+      window.setTimeout(() => schedulePresentationEnrichment({ pages: [page] }), 1600);
     });
   }
 }
@@ -467,30 +502,43 @@ function updateMicChrome(phase) {
   const live = phase === "live";
   const paused = phase === "paused";
   const capturing = capturingPhases.has(phase);
+  const showTransport =
+    phase === "live" ||
+    phase === "paused" ||
+    phase === "reconnecting" ||
+    phase === "stopping" ||
+    (resumeArmPending && prepPhases.has(phase));
   setIdleTransportLabel(phase);
-  setTimerPhaseText();
+  setTimerPhaseText(phase);
+  setDockStatus(phase);
   recordDock?.classList.toggle("is-live", live);
   recordDock?.classList.toggle("is-paused", paused);
-  if (liveChip) {
-    const showChip = live || paused;
-    liveChip.hidden = !showChip;
-    liveChip.textContent = paused ? "Paused" : "Live";
-  }
-  recordDock?.classList.toggle("is-capturing", capturing);
+  recordDock?.classList.toggle("is-capturing", capturing || phase === "stopping");
+  recordDock?.classList.toggle("is-transport", showTransport);
   recordDock?.classList.toggle("is-connecting", listening && !live && !paused);
-  recordLayout?.classList.toggle("is-capturing", capturing);
+  recordLayout?.classList.toggle("is-capturing", capturing || phase === "stopping");
   const postSession = phase === "stopped";
   recordDock?.classList.toggle("is-post-session", postSession);
   recordLayout?.classList.toggle("is-post-session", postSession);
   workspace.updateLiveContext({
-    recordPhase: postSession ? "stopped" : paused ? "paused" : capturing ? "live" : "idle",
+    recordPhase: phase || "idle",
     isLive: live,
   });
+  if (paused) transcriptUi?.setListening("paused");
+  else if (live) transcriptUi?.setListening("listening");
+  else transcriptUi?.setListening("idle");
   updatePauseTransport(phase);
+  setStopTransport(phase === "stopping" || stopPending);
   if (phase === "live") {
     statusEl.dataset.live = "true";
   } else {
     delete statusEl.dataset.live;
+  }
+  if (failedPhases.has(phase)) {
+    statusEl.classList.add("is-bad", "mic-status--visible");
+    if (!statusEl.textContent?.trim() || statusEl.textContent === "Microphone is idle.") {
+      statusEl.textContent = "Recording stopped. Tap Record to try again.";
+    }
   }
 }
 
@@ -506,6 +554,7 @@ function syncTranscriptPanel() {
   if (!transcriptEl || !transcriptPanel) return;
   const count = transcriptEl.querySelectorAll("li").length;
   transcriptPanel.classList.toggle("has-lines", count > 0);
+  transcriptUi?.refresh();
 }
 
 const TRANSCRIPT_ORPHAN_RE =
@@ -537,9 +586,134 @@ function snapshotHasSavableContent(snap) {
   return false;
 }
 
-const micControl = bindMicrophone({
+const KNOWLEDGE_ACTIVE_KEY = "cntxt_active_knowledge_bases";
+let activeKnowledgeIds = [];
+let knowledgeUserId = "";
+let knowledgePickerReady = false;
+
+function knowledgeStorageKey() {
+  return knowledgeUserId ? `${KNOWLEDGE_ACTIVE_KEY}:${knowledgeUserId}` : KNOWLEDGE_ACTIVE_KEY;
+}
+
+function readActiveKnowledgeIds() {
+  if (!knowledgePickerReady) return undefined;
+  return activeKnowledgeIds.slice();
+}
+
+function writeActiveKnowledgeIds(ids) {
+  activeKnowledgeIds = ids;
+  try {
+    localStorage.setItem(knowledgeStorageKey(), JSON.stringify(ids));
+  } catch {
+    /* private mode */
+  }
+}
+
+async function persistKnowledgeChoice(apiBase, bases, enabledIds) {
+  const enabled = new Set(enabledIds);
+  const disabledIds = bases.map((base) => base.id).filter((id) => !enabled.has(id));
+  writeActiveKnowledgeIds(enabledIds);
+  try {
+    await apiFetch(apiBase, "/api/knowledge/session", {
+      method: "PUT",
+      body: JSON.stringify({ disabledIds }),
+    });
+  } catch {
+    /* keep the local choice if the account preference cannot be saved */
+  }
+}
+
+async function mountKnowledgePicker() {
+  const list = document.getElementById("record-knowledge-list");
+  const help = document.getElementById("record-knowledge-help");
+  if (!list) return;
+  const apiBase = recordApiConfig.apiBaseUrl?.trim() ?? "";
+  if (!apiBase) {
+    if (help) help.textContent = "Knowledge bases need the account API on this site.";
+    return;
+  }
+  try {
+    const me = await apiFetch(apiBase, "/api/me").catch(() => null);
+    knowledgeUserId = me?.user?.id ? String(me.user.id) : "";
+    const data = await apiFetch(apiBase, "/api/knowledge-bases");
+    const bases = data.knowledgeBases ?? [];
+    let enabled = bases.map((base) => base.id);
+    try {
+      const prefs = await apiFetch(apiBase, "/api/knowledge/session");
+      if (Array.isArray(prefs.knowledgeBaseIds)) enabled = prefs.knowledgeBaseIds.map((id) => String(id));
+    } catch {
+      try {
+        const raw = localStorage.getItem(knowledgeStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) enabled = parsed.map((id) => String(id));
+        }
+      } catch {
+        /* default to every knowledge base */
+      }
+    }
+    const active = new Set(enabled);
+    writeActiveKnowledgeIds(bases.map((base) => base.id).filter((id) => active.has(id)));
+    knowledgePickerReady = true;
+    list.replaceChildren();
+    if (!bases.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.innerHTML = 'No knowledge bases yet. <a href="../../app/settings.html#knowledge">Add a website or PDF</a>.';
+      list.appendChild(empty);
+      return;
+    }
+    for (const base of bases) {
+      const label = document.createElement("label");
+      label.className = "record-knowledge__item";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = base.id;
+      input.checked = active.has(base.id);
+      input.addEventListener("change", () => {
+        const next = [...list.querySelectorAll("input[type=checkbox]:checked")].map((el) => el.value);
+        void persistKnowledgeChoice(apiBase, bases, next);
+      });
+      const text = document.createElement("span");
+      text.textContent = base.name;
+      label.append(input, text);
+      list.appendChild(label);
+    }
+  } catch {
+    knowledgePickerReady = true;
+    if (help) help.textContent = "Knowledge bases could not be loaded.";
+  }
+}
+
+void mountKnowledgePicker();
+
+function reserveDockSpace() {
+  const dock = document.querySelector(".record-dock");
+  const shell = document.querySelector(".record-shell");
+  if (!dock || !shell) return;
+  const height = Math.ceil(dock.getBoundingClientRect().height);
+  if (height > 0) shell.style.setProperty("--record-dock-h", `${height}px`);
+}
+
+reserveDockSpace();
+window.addEventListener("resize", reserveDockSpace);
+
+const micUi = {
   researchApiBase: recordApiConfig.apiBaseUrl,
   authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
+  button: btnMic,
+  stopButton: btnRecordStop,
+  pauseButton: btnRecordPause,
+  label: micLabel,
+  manageLabel: false,
+};
+
+const micControl = bindMicrophone({
+  ...micUi,
+  researchApiBase: recordApiConfig.apiBaseUrl,
+  authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
   button: btnMic,
   stopButton: btnRecordStop,
   pauseButton: btnRecordPause,
@@ -548,6 +722,9 @@ const micControl = bindMicrophone({
   onPhase(notice) {
     const phase = notice.phase;
     const priorPhase = lastMicPhase;
+    if (phase === "stopped" || phase === "idle" || failedPhases.has(phase)) {
+      stopPending = false;
+    }
     if (priorPhase === "paused" && prepPhases.has(phase)) {
       resumeArmPending = true;
     }
@@ -640,10 +817,14 @@ const micControl = bindMicrophone({
       setSpeechTeaser(text);
       setHeardNow(text);
       workspace.updateLiveContext({ partialText: lastPartialForWorkspace, isLive: isRecordLive() });
+      transcriptUi?.setPartial(lastPartialForWorkspace);
+      transcriptUi?.setListening("hearing");
     } else if (isRecordLive()) {
       setSpeechTeaser("");
       setHeardNow("");
       workspace.updateLiveContext({ partialText: "", isLive: true });
+      transcriptUi?.setPartial("");
+      transcriptUi?.setListening("listening");
     } else if (resumeArmPending || prepPhases.has(lastMicPhase)) {
       setSpeechTeaser("");
       setHeardNow("");
@@ -663,6 +844,8 @@ const micControl = bindMicrophone({
     heardLive.textContent = text;
     appendTranscriptLine(text);
     transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    transcriptUi?.setPartial("");
+    transcriptUi?.refresh();
   },
   onLevel(rms) {
     if (lastMicPhase !== "live") return;
@@ -675,13 +858,100 @@ const micControl = bindMicrophone({
   },
   onSnapshot(snapshot) {
     workspace.applySnapshot(snapshot, liveWorkspaceContext());
-    schedulePresentationEnrichment(snapshot);
-    void repairSnapshotCitationFacts(snapshot);
+    void repairSnapshotCitationFacts(snapshot).finally(() => {
+      schedulePresentationEnrichment(snapshot);
+    });
   },
 });
 
+const fileControl = bindAudioFile({
+  ...micUi,
+  button: btnPlayAudio,
+  fileInput: audioFileInput,
+  onPhase(notice) {
+    if (notice.phase === "connecting") {
+      btnMic.disabled = true;
+      resetTimer();
+    }
+    if (notice.phase === "live") startTimer();
+    if (notice.phase === "paused") pauseTimer();
+    // File stop and natural end must clear the shared Stop latch. The mic
+    // callback is the only other place that resets it.
+    if (notice.phase === "stopped" || notice.phase === "idle" || failedPhases.has(notice.phase)) {
+      stopPending = false;
+      setStopTransport(false);
+      pauseTimer();
+      btnMic.disabled = false;
+    }
+    updateMicChrome(notice.phase === "connecting" ? "connecting" : notice.phase);
+    statusEl.textContent = notice.phase === "live" ? "Playing the audio file." : notice.message;
+    if (notice.phase === "stopped") {
+      sessionActions.hidden = false;
+      renderSessionOutcome(workspace.getLastSnapshot());
+      workspace.updateLiveContext({ partialText: "", isLive: false, recordPhase: "stopped" });
+    }
+    if (notice.phase === "live" || notice.phase === "paused" || notice.phase === "connecting") {
+      sessionActions.hidden = true;
+      workspace.updateLiveContext({ isLive: notice.phase === "live" });
+    }
+    lastMicPhase = notice.phase;
+    reserveDockSpace();
+  },
+  onPartial(text) {
+    partialEl.textContent = text || "Waiting for speech.";
+    if (text) {
+      setSpeechTeaser(text);
+      setHeardNow(text);
+    }
+  },
+  onFinal(text) {
+    appendTranscriptLine(text);
+    heardLive.textContent = text;
+  },
+  onLevel(rms) {
+    const level = Math.max(0, Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280)));
+    updateSpectrum(level);
+  },
+  onSnapshot(snapshot) {
+    workspace.applySnapshot(snapshot, liveWorkspaceContext());
+    void repairSnapshotCitationFacts(snapshot).finally(() => {
+      schedulePresentationEnrichment(snapshot);
+    });
+  },
+});
+
+window.__cntxtStartFileSession = async (audioUrl) => {
+  if (!audioUrl) return { ok: false, error: "audioUrl is required." };
+  await fileControl.startFromUrl(audioUrl);
+  return { ok: true };
+};
+
 paintTimer();
 setIdleTransportLabel("idle");
+setDockStatus("idle");
+
+window.addEventListener("cntxt-record-phase", (event) => {
+  if (typeof event.detail === "string") updateMicChrome(event.detail);
+});
+
+btnRecordStop?.addEventListener("click", () => {
+  if (stopPending) return;
+  stopPending = true;
+  setStopTransport(true);
+  workspace.updateLiveContext({ recordPhase: "stopping", isLive: false });
+  setTimerPhaseText("stopping");
+  // File stop can finish before this listener runs. Clear the latch if nothing
+  // is still capturing, including after the file ends on its own.
+  queueMicrotask(() => {
+    if (!stopPending) return;
+    if (fileControl.isActive()) return;
+    if (lastMicPhase === "live" || lastMicPhase === "paused" || lastMicPhase === "connecting" || lastMicPhase === "reconnecting" || lastMicPhase === "stopping") {
+      return;
+    }
+    stopPending = false;
+    setStopTransport(false);
+  });
+});
 
 btnRecordAgain?.addEventListener("click", () => {
   sessionActions.hidden = true;
@@ -703,18 +973,30 @@ btnSaveAccount?.addEventListener("click", async () => {
   const title = params.get("name")?.trim() || "live-session";
   statusEl.textContent = "Saving to your account…";
   statusEl.classList.remove("is-bad");
+  const saveLabel = btnSaveAccount.textContent;
+  btnSaveAccount.disabled = true;
+  btnSaveAccount.setAttribute("aria-busy", "true");
+  btnSaveAccount.textContent = "Saving…";
+  workspace.updateLiveContext({ recordPhase: "saving", isLive: false });
+  setDockStatus("saving");
   try {
     const res = await saveSnapshotToAccount(snap, title, transcript);
     if (res?.session?.id) {
       lastSavedSessionId = res.session.id;
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
       if (sessionShareRow) sessionShareRow.hidden = false;
     } else if (res) {
-      statusEl.textContent = "Saved to your account. Open My sessions to browse it.";
+      statusEl.textContent = "Saved to your account. Open Sessions to browse it.";
     }
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not save.";
     statusEl.classList.add("is-bad");
+  } finally {
+    btnSaveAccount.disabled = false;
+    btnSaveAccount.removeAttribute("aria-busy");
+    btnSaveAccount.textContent = saveLabel || "Save to my account";
+    workspace.updateLiveContext({ recordPhase: "stopped", isLive: false });
+    setDockStatus("stopped");
   }
 });
 
@@ -727,7 +1009,7 @@ btnCopyShare?.addEventListener("click", async () => {
     const link = await createShareLink(lastSavedSessionId);
     if (!link) return;
     await navigator.clipboard.writeText(link);
-    statusEl.textContent = "Share link copied. Anyone with the link can view read-only.";
+    statusEl.textContent = "Share link copied. Anyone with the link can view this session.";
   } catch (err) {
     statusEl.textContent = err instanceof Error ? err.message : "Could not create share link.";
     statusEl.classList.add("is-bad");

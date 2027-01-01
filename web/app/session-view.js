@@ -6,6 +6,7 @@ import { repairCitationFactsInPages } from "./fact-repair.js";
 import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
 import { createInsightWorkspace } from "./insight-workspace.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 const params = new URLSearchParams(location.search);
 const sessionId = params.get("id")?.trim();
@@ -30,6 +31,11 @@ if (!sessionId) {
 
       const normalized = normalizeSavedSnapshot(data.snapshot ?? {});
       await repairCitationFactsInPages(normalized.pages);
+      mountTranscriptPanel({
+        trigger: document.getElementById("btn-transcript"),
+        mode: "saved",
+        lines: normalized.transcript ?? [],
+      });
       const citedCount = normalized.pages.filter((p) => (p.facts?.length ?? 0) > 0).length;
 
       const navPresent = document.getElementById("nav-present");
@@ -37,13 +43,30 @@ if (!sessionId) {
         navPresent.hidden = false;
         navPresent.href = `present.html?id=${encodeURIComponent(sessionId)}`;
       }
+      const shareBtn = document.getElementById("btn-share");
+      if (shareBtn) {
+        shareBtn.hidden = false;
+        shareBtn.addEventListener("click", async () => {
+          try {
+            const shared = await apiFetch(apiBase, `/api/sessions/${sessionId}/share-link`, { method: "POST" });
+            const token = String(shared.shareToken ?? "").trim();
+            if (!token) throw new Error("No share token returned.");
+            const url = new URL("share.html", location.href);
+            url.searchParams.set("t", token);
+            await navigator.clipboard.writeText(url.toString());
+            shareBtn.textContent = "Link copied";
+          } catch (err) {
+            shareBtn.textContent = err instanceof Error ? err.message : "Share failed";
+          }
+        });
+      }
 
       const meta = document.getElementById("session-meta");
       if (meta) {
         if (normalized.transcriptOnly) {
-          meta.textContent = `Transcript · ${normalized.lineCount} line${normalized.lineCount === 1 ? "" : "s"} · your account`;
+          meta.textContent = `${normalized.lineCount} transcript line${normalized.lineCount === 1 ? "" : "s"}`;
         } else {
-          meta.textContent = `Read-only · ${citedCount} insight${citedCount === 1 ? "" : "s"} · your account`;
+          meta.textContent = `${citedCount} topic${citedCount === 1 ? "" : "s"}`;
         }
       }
 
@@ -75,13 +98,23 @@ if (!sessionId) {
         researchRequests: data.snapshot?.meta?.researchRequests,
       });
       for (const page of normalized.pages) {
-        if (!(page.facts?.length > 0) || page.presentation?.heroImageUrl) continue;
+        if (!(page.facts?.length > 0) || page.presentation?.images?.length || page.presentation?.heroImageUrl) continue;
         workspace.patchPagePresentation(page.id, { imageStatus: "loading" });
         enqueuePageEnrichment(page.id, async (signal) => {
           const presentation = await enrichPagePresentation(page, { signal });
           workspace.patchPagePresentation(page.id, presentation);
+          if (presentation.imageStatus === "retry") {
+            window.setTimeout(() => {
+              enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+                workspace.patchPagePresentation(
+                  page.id,
+                  await enrichPagePresentation(page, { signal: retrySignal }),
+                );
+              }).catch(() => {});
+            }, 1200);
+          }
         }).catch(() => {
-          workspace.patchPagePresentation(page.id, { imageStatus: "miss" });
+          workspace.patchPagePresentation(page.id, { imageStatus: "retry" });
         });
       }
 

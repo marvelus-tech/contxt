@@ -115,6 +115,8 @@ test("speaker naming on real AssemblyAI and Deepgram output, no names given", as
 });
 
 test("rewriteQuestionToClaim turns checkable questions into declaratives", () => {
+  const driving = rewriteQuestionToClaim("Can safe driving bring the car policy price down?");
+  assert.equal(driving && "text" in driving ? driving.text : "", "safe driving can bring the car policy price down.");
   const spiders = rewriteQuestionToClaim("Are black widow spiders in the United States?");
   assert.ok(spiders && !("unresolved" in spiders));
   assert.match((spiders as { text: string }).text, /black widow spiders are in/i);
@@ -128,6 +130,13 @@ test("rewriteQuestionToClaim turns checkable questions into declaratives", () =>
 test("extractEntityPhrases prefers Lake Ontario over loose tokens", () => {
   const phrases = extractEntityPhrases("Lake Ontario is a tiny lake near Toronto.");
   assert.ok(phrases.some((p) => /lake ontario/i.test(p)));
+});
+
+test("extractEntityPhrases keeps numbered names such as Apollo 11", () => {
+  const phrases = extractEntityPhrases("I wonder if Apollo 11 landed on the Moon.");
+  assert.ok(phrases.some((p) => /^apollo 11$/i.test(p)));
+  const spoken = extractEntityPhrases("Apollo eleven landed on the Moon in 1969.");
+  assert.ok(spoken.some((p) => /^apollo 11$/i.test(p)));
 });
 
 test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => {
@@ -146,6 +155,12 @@ test("grammaticalSubjectPhrase reads lowercase and common-noun subjects", () => 
   );
   assert.equal(grammaticalSubjectPhrase("coffee contains caffeine."), "coffee");
   assert.equal(grammaticalSubjectPhrase("Insulin is used to treat diabetes."), "Insulin");
+  assert.equal(
+    grammaticalSubjectPhrase(
+      "which is taking place before an audience here in the athletic complex on the campus of Washington University in St. Louis, Missouri.",
+    ),
+    "Washington University",
+  );
 });
 
 test("extractor splits a merged sentence when speech recognition drops the break", async () => {
@@ -166,6 +181,19 @@ test("extractor splits a merged sentence when speech recognition drops the break
   assert.match(claims[1]?.text ?? "", /Soviet Union/i);
 });
 
+test("extractor joins a claim split after Mr.", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const claims = await extractor.extract(
+    [
+      { startMs: 0, endMs: 1000, speaker: "CLINTON", text: "Since Mr. Bush and Mr." },
+      { startMs: 1000, endMs: 1800, speaker: "CLINTON", text: "Reagan have been in." },
+    ],
+    { mediaTimeMs: 1800 },
+  );
+  assert.equal(claims.length, 1);
+  assert.equal(claims[0]?.text, "Since Mr. Bush and Mr. Reagan have been in.");
+});
+
 test("extractor marks derivedFromQuestion and resolves they", async () => {
   const extractor = new HeuristicClaimExtractor();
   const first = await extractor.extract(
@@ -180,6 +208,26 @@ test("extractor marks derivedFromQuestion and resolves they", async () => {
   );
   assert.equal(second.length, 1);
   assert.match(second[0]?.text ?? "", /poisonous/i);
+});
+
+test("short follow-up questions stay available and filler questions are dropped", async () => {
+  const extractor = new HeuristicClaimExtractor();
+  const follow = await extractor.extract(
+    [{ startMs: 0, endMs: 1000, text: "Does that apply to renters too?" }],
+    { mediaTimeMs: 1000 },
+  );
+  assert.equal(follow.length, 1);
+  assert.equal(follow[0]?.derivedFromQuestion, true);
+  assert.equal(follow[0]?.checkable, false);
+  assert.match(follow[0]?.text ?? "", /renters/i);
+
+  for (const text of ["And what happened?", "Well?", "Maybe?", "Kids?"]) {
+    const dropped = await extractor.extract(
+      [{ startMs: 0, endMs: 1000, text }],
+      { mediaTimeMs: 1000 },
+    );
+    assert.equal(dropped.length, 0, text);
+  }
 });
 
 test("replay sends only checkable claims to pages and lists all claims with types", async () => {

@@ -1,4 +1,4 @@
-/** Shared top navigation for landing, recording, saved sessions, and My sessions. */
+/** Shared top navigation for landing, recording, saved sessions, and Sessions. */
 
 const STORAGE_PREFIX = "cntxt_session_bearer:";
 
@@ -33,7 +33,9 @@ function signedIn() {
 
 function currentId(root) {
   const path = location.pathname.replace(/\/index\.html$/, "/");
-  if (path.includes("/app/sessions.html") || path.includes("/app/session.html")) return "mine";
+  if (path.includes("/app/settings")) return "settings";
+  if (path.includes("/app/knowledge")) return "knowledge";
+  if (path.includes("/app/sessions.html") || path.includes("/app/session.html")) return "sessions";
   if (path.includes("/sessions/record")) return "record";
   if (path.includes("/1992-debate")) return "demo";
   if (path.includes("/help/faq") || path.includes("/faq")) return "questions";
@@ -44,11 +46,11 @@ function currentId(root) {
 
 function items(root, authed) {
   const list = [{ id: "sessions", href: `${root}sessions/`, label: "Sessions" }];
-  if (authed) {
-    list.push({ id: "mine", href: `${root}app/sessions.html`, label: "My sessions" });
+  // Signed-in work stays on Sessions and Record. Demo and Questions stay on the public pages.
+  if (!authed) {
+    list.push({ id: "demo", href: `${root}sessions/1992-debate/`, label: "Demo" });
+    list.push({ id: "questions", href: `${root}sessions/help/faq.html`, label: "Questions" });
   }
-  list.push({ id: "demo", href: `${root}sessions/1992-debate/`, label: "Demo" });
-  list.push({ id: "questions", href: `${root}sessions/help/faq.html`, label: "Questions" });
   return list;
 }
 
@@ -145,8 +147,10 @@ export function mountSharedNav() {
         el.remove();
       }
     });
-    // Keep Record on the record page so the current page stays marked.
-    if (header.querySelector(".cntxt-top__desktop, .cntxt-nav-mobile, .landing-nav-mobile, [data-cntxt-record]")) {
+    // The record page already has Record in the bottom tray. Other pages keep the header link that starts a session.
+    if (current === "record") {
+      end.querySelector("[data-cntxt-record]")?.remove();
+    } else if (header.querySelector(".cntxt-top__desktop, .cntxt-nav-mobile, .landing-nav-mobile, [data-cntxt-record]")) {
       ensureRecordCta(end, recordHref, current);
     }
   }

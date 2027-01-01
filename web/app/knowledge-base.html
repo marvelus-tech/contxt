@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNTXT | Knowledge base</title>
+  <meta name="description" content="Import a website or PDF into a private CNTXT knowledge base, review included pages, and refresh sources when the site changes.">
+  <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/app/knowledge-base.html">
+  <meta name="theme-color" content="#f6f4ef">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="cntxt-shell">
+  <a class="skip" href="#main">Skip to this knowledge base</a>
+  <header class="cntxt-top">
+    <div class="cntxt-top__inner">
+      <a class="cntxt-brand" href="../">
+        <img class="cntxt-brand__mark" src="../favicon.svg" alt="">
+        CNTXT
+      </a>
+      <nav class="cntxt-top__desktop" aria-label="Account">
+        <ul class="cntxt-top__nav">
+          <li><a class="cntxt-link" href="../sessions/">Sessions</a></li>
+          <li><a class="cntxt-link" href="../sessions/1992-debate/">Demo</a></li>
+          <li><a class="cntxt-link" href="../sessions/help/faq.html">Questions</a></li>
+        </ul>
+      </nav>
+      <div class="cntxt-top__end">
+        <a class="cntxt-link cntxt-link--cta" href="../sessions/record/" data-cntxt-record><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+        <div id="account-chip" class="account-chip" hidden aria-live="polite"></div>
+        <span data-hide-when-signed-in><a class="cntxt-link" href="index.html">Sign in</a></span>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="nav-panel">
+          <span class="sr-only">Open menu</span>
+          <span class="nav-toggle__bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+    <div class="cntxt-nav-panel" id="nav-panel" hidden>
+      <nav class="cntxt-nav-mobile" aria-label="Mobile menu">
+        <a href="../sessions/">Sessions</a>
+        <a href="../sessions/1992-debate/">Demo</a>
+        <a href="../sessions/help/faq.html">Questions</a>
+        <a class="cntxt-link--cta" href="../sessions/record/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle></svg><span>Record</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="cntxt-main app-main knowledge-main" id="main">
+    <p class="page-kicker">
+      <a class="back-link" href="settings.html#knowledge">Knowledge</a>
+      <span class="meta-chip meta-chip--lock">Private</span>
+    </p>
+    <div class="sessions-head">
+      <div>
+        <h1 id="kb-title">Knowledge base</h1>
+        <p id="kb-meta" class="muted">Loading</p>
+      </div>
+      <div class="app-actions">
+        <button type="button" class="btn-secondary" id="btn-rename">Rename</button>
+        <button type="button" class="btn-danger" id="btn-delete">Delete</button>
+      </div>
+    </div>
+
+    <div id="status" class="status-banner" role="status" hidden></div>
+
+    <section class="knowledge-import surface-card" aria-labelledby="website-heading">
+      <h2 id="website-heading">Import a website</h2>
+      <p class="muted">CNTXT collects public pages on the same site, reads the sitemap, and respects robots.txt.</p>
+      <div id="import-progress" class="knowledge-progress" hidden>
+        <p id="import-progress-label" class="knowledge-progress__label"></p>
+        <progress id="import-progress-bar" max="1" value="0"></progress>
+      </div>
+      <form id="website-form">
+        <label for="website-url">Web address</label>
+        <div class="knowledge-create__row">
+          <input id="website-url" name="url" type="url" inputmode="url" placeholder="https://example.com" required>
+          <button type="submit" class="btn-primary">Import website</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="knowledge-import surface-card" aria-labelledby="pdf-heading">
+      <h2 id="pdf-heading">Upload a PDF</h2>
+      <p class="muted">Text based PDFs work best. Scanned image files are stored with a clear error if no text can be read.</p>
+      <form id="pdf-form">
+        <label for="pdf-file">PDF file</label>
+        <div class="knowledge-drop" id="pdf-drop">
+          <input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required>
+          <p class="knowledge-drop__title">Drop a PDF here, or choose a file</p>
+          <p class="knowledge-drop__file" id="pdf-file-name">No file chosen</p>
+        </div>
+        <div class="knowledge-create__row knowledge-create__row--end">
+          <button type="submit" class="btn-primary">Upload PDF</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="knowledge-sources-block" aria-labelledby="sources-heading">
+      <h2 id="sources-heading" class="knowledge-sources-title">Sources</h2>
+      <div id="source-list" class="knowledge-sources"></div>
+    </section>
+  </main>
+
+  <footer class="cntxt-foot cntxt-foot--compact">
+    <div class="cntxt-foot__inner">
+      <div class="cntxt-foot__grid">
+        <nav class="cntxt-foot__group" aria-label="Product">
+          <p class="cntxt-foot__label" id="foot-product">Product</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-product">
+            <li><a href="../sessions/">Sessions</a></li>
+            <li><a href="../sessions/record/">Record</a></li>
+            <li><a href="../sessions/1992-debate/">Demo</a></li>
+          </ul>
+        </nav>
+        <nav class="cntxt-foot__group" aria-label="Help">
+          <p class="cntxt-foot__label" id="foot-help">Help</p>
+          <ul class="cntxt-foot__nav" aria-labelledby="foot-help">
+            <li><a href="../sessions/help/faq.html">Questions</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="cntxt-foot__legal">
+        <p class="cntxt-foot__copy">© <time data-cntxt-year></time> CNTXT. All rights reserved. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="../footer.js"></script>
+  <script type="module" src="knowledge-base.js"></script>
+  <script type="module">
+    const { mountAccountChip } = await import("../account-chip.js");
+    await mountAccountChip({
+      apiConfigPath: "./api-config.json",
+      signInPath: "index.html",
+      sessionsHref: "sessions.html",
+    });
+  </script>
+</body>
+</html>

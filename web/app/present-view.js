@@ -1,5 +1,13 @@
 import { apiFetch, loadApiConfig } from "./api-client.js";
 import { normalizeSavedSnapshot } from "./snapshot-normalize.js";
+import { enrichPagePresentation, enqueuePageEnrichment } from "./topic-presentation.js";
+import {
+  bindSlideInteractions,
+  renderSlideFrameHtml,
+  slidePartsForPage,
+  slideTitleForPage,
+} from "./slide-layouts.js";
+import { mountTranscriptPanel } from "./transcript-panel.js";
 
 function escapeHtml(text) {
   return String(text)
@@ -10,39 +18,22 @@ function escapeHtml(text) {
 }
 
 function pageHeadline(page) {
-  const fact = page.facts?.[0];
-  const fromSource = String(fact?.sourceTitle ?? "").trim();
-  if (fromSource) return fromSource;
-  const claim = String(page.currentClaim ?? "").trim();
-  if (claim) {
-    const sentence = claim.match(/^[^.!?]+[.!?]?/)?.[0]?.trim();
-    return sentence || claim;
-  }
-  return String(page.title ?? "Topic").trim() || "Topic";
+  return slideTitleForPage(page);
 }
 
 function renderDeck(pages) {
   return pages
-    .map((page, index) => {
-      const facts = (page.facts ?? [])
-        .slice(0, 5)
-        .map((fact) => {
-          const body = String(fact.text ?? "").trim();
-          const url = String(fact.sourceUrl ?? "").trim();
-          const link = /^https?:\/\//i.test(url)
-            ? ` <a href="${escapeHtml(url)}" rel="noopener noreferrer" target="_blank">Source</a>`
-            : "";
-          return `<li>${escapeHtml(body)}${link}</li>`;
-        })
-        .join("");
-      return `<section class="present-page" id="${escapeHtml(page.id)}">
-  <p class="eyebrow">Topic ${index + 1} of ${pages.length}</p>
-  <h1>${escapeHtml(pageHeadline(page))}</h1>
-  <p class="claim">${escapeHtml(page.currentClaim ?? "")}</p>
-  <h2 class="eyebrow">Cited facts</h2>
-  <ul>${facts || "<li>No cited facts on this topic.</li>"}</ul>
-</section>`;
-    })
+    .flatMap((page, index) =>
+      slidePartsForPage(page).map((part) => {
+        const frame = renderSlideFrameHtml(part.page, {
+          title: pageHeadline(page),
+          eyebrow: `Slide ${index + 1} of ${pages.length}`,
+          hook: String(page.currentClaim ?? "").trim(),
+          keyFact: part.page.facts?.[0]?.text ?? "",
+        });
+        return `<section class="present-page" id="${escapeHtml(part.id)}">${frame}</section>`;
+      }),
+    )
     .join("");
 }
 
@@ -63,6 +54,7 @@ async function loadSnapshot() {
     return {
       title: data.session?.title,
       pages: normalized.pages,
+      transcript: normalized.transcript ?? [],
       back: "share.html?t=" + encodeURIComponent(token),
     };
   }
@@ -76,6 +68,7 @@ async function loadSnapshot() {
   return {
     title: data.session?.title,
     pages: normalized.pages,
+    transcript: normalized.transcript ?? [],
     back: `session.html?id=${encodeURIComponent(sessionId)}`,
   };
 }
@@ -88,21 +81,64 @@ let current = 0;
 try {
   const loaded = await loadSnapshot();
   if (back) back.href = loaded.back;
-  document.title = `CNTXT | Present · ${loaded.title ?? "Session"}`;
-  const html = renderDeck(loaded.pages);
+  document.title = `CNTXT | Slideshow · ${loaded.title ?? "Session"}`;
   pages.push(...loaded.pages);
+  mountTranscriptPanel({
+    trigger: document.getElementById("btn-transcript"),
+    mode: "saved",
+    lines: loaded.transcript ?? [],
+  });
+  const html = renderDeck(loaded.pages);
   root.innerHTML = html || '<p class="muted present-page">No topics to present yet.</p>';
+  bindSlideInteractions(root);
+  for (const page of loaded.pages) {
+    if (!(page.facts?.length > 0)) continue;
+    enqueuePageEnrichment(page.id, async (signal) => {
+      page.presentation = await enrichPagePresentation(page, { signal });
+      const htmlNext = renderDeck(loaded.pages);
+      const keep = current;
+      root.innerHTML = htmlNext;
+      bindSlideInteractions(root);
+      current = keep;
+      document.querySelectorAll(".present-page")[current]?.scrollIntoView({ block: "start" });
+      if (page.presentation?.imageStatus === "retry") {
+        window.setTimeout(() => {
+          enqueuePageEnrichment(`${page.id}-retry`, async (retrySignal) => {
+            page.presentation = await enrichPagePresentation(page, { signal: retrySignal });
+            const again = renderDeck(loaded.pages);
+            const stay = current;
+            root.innerHTML = again;
+            bindSlideInteractions(root);
+            current = stay;
+            document.querySelectorAll(".present-page")[current]?.scrollIntoView({ block: "start" });
+          }).catch(() => {});
+        }, 1200);
+      }
+    }).catch(() => {});
+  }
 } catch (err) {
   const empty = err && typeof err === "object" && "empty" in err;
   document.querySelector(".present-nav")?.setAttribute("hidden", "");
   root.innerHTML = empty
-    ? `<section class="present-page"><h1>Nothing to present</h1><p class="muted">Open a saved session or a share link, then choose Present.</p><p><a href="sessions.html">Back to my sessions</a></p></section>`
+    ? `<section class="present-page"><h1>Nothing to play</h1><p class="muted">Open a saved session or a share link, then choose Play slideshow.</p><p><a href="../sessions/">Back to Sessions</a></p></section>`
     : `<p class="muted present-page">${escapeHtml(err instanceof Error ? err.message : "Load failed.")}</p>`;
+}
+
+function syncCurrentFromScroll() {
+  const sections = [...document.querySelectorAll(".present-page")];
+  if (!sections.length) return;
+  const marker = window.scrollY + Math.min(180, window.innerHeight * 0.28);
+  let best = 0;
+  sections.forEach((section, index) => {
+    if (section.offsetTop <= marker) best = index;
+  });
+  current = best;
 }
 
 function move(step) {
   const sections = [...document.querySelectorAll(".present-page")];
   if (!sections.length) return;
+  syncCurrentFromScroll();
   current = Math.max(0, Math.min(sections.length - 1, current + step));
   sections[current]?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

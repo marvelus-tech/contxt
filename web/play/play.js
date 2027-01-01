@@ -147,10 +147,16 @@ function selectPage(pageId, seekAudio, writeHash = true) {
   selectedId = pageId;
   const page = pageById.get(pageId);
   const facts = (page.facts ?? [])
-    .map(
-      (fact) =>
-        `<li>${escapeHtml(fact.text)} <a href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a></li>`,
-    )
+    .map((fact) => {
+      const knowledge =
+        fact.provider === "knowledge" ||
+        fact.private === true ||
+        /https?:\/\/knowledge\.cntxt\.app\b/i.test(String(fact.sourceUrl ?? ""));
+      const cite = knowledge
+        ? `<span class="source-chip">Your knowledge</span>`
+        : `<a href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">Source</a>`;
+      return `<li>${escapeHtml(fact.text)} ${cite}</li>`;
+    })
     .join("");
   const claims = (page.claims ?? [])
     .slice(0, 6)

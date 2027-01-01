@@ -13,10 +13,28 @@ test("extractDatapointsFromFacts ranks percent and money heroes", () => {
   assert.match(points[0]!.value, /73/);
   assert.equal(points[0]!.unit, "%");
   assert.match(points[1]!.value, /\$/);
+  assert.equal(points[1]!.value, "$4 trillion");
+});
+
+test("extractDatapointsFromFacts keeps readable currency for a $4 trillion debt", () => {
+  const points = extractDatapointsFromFacts([
+    { text: "Gross federal debt was about $4 trillion during 1992." },
+  ]);
+  assert.equal(points[0]?.value, "$4 trillion");
+  assert.doesNotMatch(points[0]?.value ?? "", /4000000000000/);
 });
 
 test("extractDatapointsFromFacts skips bare years", () => {
   const facts = [{ text: "The treaty was signed in 1992 after long talks." }];
+  const points = extractDatapointsFromFacts(facts);
+  assert.equal(points.length, 0);
+});
+
+test("extractDatapointsFromFacts skips dates and session boilerplate", () => {
+  const facts = [
+    { text: "This claim was spoken in the opening of the 11 Oct 1992 presidential debate in St. Louis." },
+    { text: "The debate was held on 11 October 1992 in St. Louis." },
+  ];
   const points = extractDatapointsFromFacts(facts);
   assert.equal(points.length, 0);
 });

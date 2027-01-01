@@ -91,7 +91,12 @@ function pipelineForUi(ui) {
       ? ui.authenticatedFetch
       : globalThis.fetch.bind(globalThis);
   const fetchImpl = bindFetch(inner);
-  return createMicrophonePipeline(fetchImpl, researchApiBase ? { researchApiBase } : {});
+  return createMicrophonePipeline(fetchImpl, {
+    ...(researchApiBase ? { researchApiBase } : {}),
+    ...(typeof ui.getKnowledgeBaseIds === "function"
+      ? { getKnowledgeBaseIds: ui.getKnowledgeBaseIds }
+      : {}),
+  });
 }
 
 export function bindMicrophone(ui) {

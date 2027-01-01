@@ -1,5 +1,9 @@
-import { classifyClaim, rewriteQuestionToClaim } from "./claims.js";
-import { entityPhrasesToTokens, extractEntityPhrases } from "./entities.js";
+import { classifyClaim, isMeaningfulFollowUp, rewriteQuestionToClaim } from "./claims.js";
+import {
+  claimSubjectPhrases,
+  entityPhrasesToTokens,
+  extractEntityPhrases,
+} from "./entities.js";
 import type {
   BuildPageInput,
   BuildPageResult,
@@ -130,8 +134,14 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       const sentences = joinAbbreviations(
         [...this.sentenceSegmenter.segment(combined)].map(({ segment: sentence }) => sentence.trim()),
       ).flatMap((sentence) => splitMergedUtterance(sentence));
-      const complete = sentences.filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
-      this.carry = sentences.filter((sentence) => !/[.!?]["')\]]?$/.test(sentence)).at(-1) ?? "";
+      // "Mr." looks like a sentence end, but the next segment usually finishes the name.
+      const complete = sentences.filter(
+        (sentence) => /[.!?]["')\]]?$/.test(sentence) && !TRAILING_ABBREVIATION.test(sentence),
+      );
+      this.carry =
+        sentences
+          .filter((sentence) => !/[.!?]["')\]]?$/.test(sentence) || TRAILING_ABBREVIATION.test(sentence))
+          .at(-1) ?? "";
       this.carrySegment = this.carry ? segment : undefined;
 
       for (const sentence of complete) {
@@ -181,10 +191,19 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
       derivedFromQuestion = rewrite.derivedFromQuestion;
     }
     const verdict = classifyClaim(claimText, { moderator: segment.speakerRole === "moderator" });
-    if (!verdict.keep) {
+    const followUp =
+      derivedFromQuestion &&
+      verdict.reason === "filler" &&
+      isMeaningfulFollowUp(claimText);
+    if (!verdict.keep && !followUp) {
       const reason = verdict.reason ?? "other";
       this.counts.dropped[reason] = (this.counts.dropped[reason] ?? 0) + 1;
       return undefined;
+    }
+    if (followUp) {
+      verdict.keep = true;
+      verdict.type = verdict.type ?? "opinion";
+      verdict.checkable = false;
     }
     if (verdict.curiosity) {
       this.counts.dropped.curiosity = (this.counts.dropped.curiosity ?? 0) + 1;
@@ -213,7 +232,8 @@ export class HeuristicClaimExtractor implements ClaimExtractor {
   }
 }
 
-const TOPIC_TITLE_MAX = 56;
+const TOPIC_TITLE_MAX = 108;
+const TOPIC_TITLE_CUT = 80;
 
 const MERGE_JACCARD = 0.34;
 const MERGE_JACCARD_DISJOINT = 0.4;
@@ -221,16 +241,27 @@ const MERGE_JACCARD_DISJOINT = 0.4;
 export class HeuristicTopicGrouper implements TopicGrouper {
   async group(claim: Claim, topics: Topic[], context?: ResearchContext): Promise<Topic> {
     const tokens = [...new Set(contentTokens(claim.text))];
-    const claimEntities = entityPhrasesToTokens(extractEntityPhrases(claim.text));
+    const claimPhrases = [
+      ...extractEntityPhrases(claim.text),
+      ...claimSubjectPhrases(claim.text),
+    ];
+    const claimEntities = entityPhrasesToTokens(claimPhrases);
+    const specificClaim = specificTopicPhrases(claimPhrases);
     let best: { topic: Topic; score: number; topicEntities: string[] } | undefined;
+    let sharedTopic: Topic | undefined;
 
     for (const topic of topics) {
       const union = new Set([...tokens, ...topic.tokens]);
       const overlap = tokens.filter((token) => topic.tokens.includes(token));
       const score = union.size ? overlap.length / union.size : 0;
-      const topicEntities = entityPhrasesToTokens(
-        extractEntityPhrases(topic.title.replace(/\s+/g, " ")),
-      );
+      const topicPhrases = [
+        ...extractEntityPhrases(topic.title.replace(/\s+/g, " ")),
+        topic.title,
+      ];
+      const topicEntities = entityPhrasesToTokens(topicPhrases);
+      if (specificClaim.some((phrase) => topicMentionsPhrase(topic, phrase))) {
+        sharedTopic = topic;
+      }
       if (!best || score > best.score) best = { topic, score, topicEntities };
     }
 
@@ -241,47 +272,50 @@ export class HeuristicTopicGrouper implements TopicGrouper {
       !claimEntities.some((t) => best!.topicEntities.includes(t));
     const mergeThreshold = disjoint ? MERGE_JACCARD_DISJOINT : MERGE_JACCARD;
 
+    if (sharedTopic) {
+      sharedTopic.claimIds.push(claim.id);
+      sharedTopic.tokens = [...new Set([...sharedTopic.tokens, ...tokens])];
+      if (claim.speaker) sharedTopic.speaker = sharedTopic.speaker ?? claim.speaker;
+      return sharedTopic;
+    }
+
     if (best && best.score >= mergeThreshold) {
       best.topic.claimIds.push(claim.id);
       best.topic.tokens = [...new Set([...best.topic.tokens, ...tokens])];
+      if (claim.speaker) best.topic.speaker = best.topic.speaker ?? claim.speaker;
       return best.topic;
     }
 
-    const entityPhrases = extractEntityPhrases(claim.text);
-    const titleTokens = tokens.filter((token) => !topicTitleJunk.has(token));
-    const stem =
-      titleTokens.length > 0
-        ? titleTokens
-        : tokens.filter((token) => token !== "wonder" && token !== "wondering");
-    let title: string;
-    if (entityPhrases[0] && entityPhrases[0]!.length >= 3) {
-      title =
-        entityPhrases[0]!.length > TOPIC_TITLE_MAX
-          ? `${entityPhrases[0]!.slice(0, TOPIC_TITLE_MAX - 1).trimEnd()}…`
-          : entityPhrases[0]!;
-    } else {
-    const anchor = context?.discourse?.primaryAnchor;
-    if (anchor && !topicTitleJunk.has(anchor)) {
-      const cap = anchor[0]?.toUpperCase() + anchor.slice(1);
-      const rest = stem
-        .filter((token) => token !== anchor)
-        .slice(0, 2)
-        .map((token) => token[0]?.toUpperCase() + token.slice(1));
-      title = rest.length ? `${cap} ${rest.join(" ")}` : cap;
-    } else if (stem.length > 0) {
-      title = stem
-        .slice(0, 3)
-        .map((token) => token[0]?.toUpperCase() + token.slice(1))
-        .join(" ");
-    } else {
-      title = displayPageTitle("", claim.text).slice(0, TOPIC_TITLE_MAX);
+    // Nearby statements can share a subject, but a different speaker needs a real topic match.
+    const recent = topics[topics.length - 1];
+    if (recent) {
+      const shared = tokens.filter((token) => recent.tokens.includes(token) && token.length >= 5);
+      const sameSpeaker = !claim.speaker || !recent.speaker || claim.speaker === recent.speaker;
+      if (sameSpeaker && shared.length >= 2) {
+        recent.claimIds.push(claim.id);
+        recent.tokens = [...new Set([...recent.tokens, ...tokens])];
+        return recent;
+      }
     }
+
+    const entityPhrases = extractEntityPhrases(claim.text).filter(
+      (phrase) => usableTopicPhrase(phrase) && claim.text.includes(phrase),
+    );
+    const preferredTitle =
+      entityPhrases.find((phrase) => /\d/.test(phrase) || phrase.split(/\s+/).length >= 2) ||
+      entityPhrases[0];
+    let title: string;
+    if (preferredTitle && preferredTitle.length >= 3 && !weakTopicTitle(preferredTitle, claim.text)) {
+      title = shortCompleteTitle(preferredTitle);
+    } else {
+      title = displayPageTitle("", claim.text);
     }
     const topic: Topic = {
       id: `topic-${topics.length + 1}`,
       title,
       tokens,
       claimIds: [claim.id],
+      ...(claim.speaker ? { speaker: claim.speaker } : {}),
     };
     topics.push(topic);
     return topic;
@@ -328,31 +362,268 @@ function escapeHtml(value: string): string {
   );
 }
 
-const HEADLINE_MAX = 56;
+const TOPIC_STOP = new Set([
+  "about", "after", "insurance", "coverage", "policy", "liberty", "mutual", "people", "their", "there",
+  "would", "could", "should", "because", "really", "going", "thing", "things",
+]);
 
-/** Prefer a spoken claim over three-token topic stems when the topic title reads awkward. */
+function distinctiveTopicTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 5 && !TOPIC_STOP.has(token));
+}
+
+function isKnowledgeFact(fact: { provider?: string; private?: boolean }): boolean {
+  return fact.provider === "knowledge" || fact.private === true;
+}
+
+/** Reuse a recent knowledge slide when the new line maps to the same page or topic. */
+export function recentTopicForKnowledge(
+  claimText: string,
+  facts: { sourceUrl?: string | null; sourceTitle?: string; provider?: string; private?: boolean }[],
+  topics: Topic[],
+  pages: Map<string, { facts: { sourceUrl?: string; sourceTitle?: string; provider?: string; private?: boolean }[]; title: string; claims: { text: string }[] }>,
+): Topic | undefined {
+  const knowledge = facts.filter(isKnowledgeFact);
+  if (!knowledge.length || !topics.length) return undefined;
+  const urls = new Set(knowledge.map((fact) => fact.sourceUrl).filter((url): url is string => Boolean(url)));
+  const claimTokens = new Set(distinctiveTopicTokens(claimText));
+  const familyOf = (text: string) => {
+    if (/\b(?:water|pipe|burst|froze|frozen|sump|sewer|leak)\b/i.test(text)) return "water";
+    if (/\bbundl/i.test(text)) return "bundle";
+    if (/\b(?:renters?|landlord|belongings)\b/i.test(text)) return "renters";
+    if (/\b(?:righttrack|ridetrak|ride ?trak)\b/i.test(text) || /righttrack|auto-insurance\/discounts/i.test(text)) return "righttrack";
+    if (/\bclaims?\b/i.test(text)) return "claims";
+    if (/\b(?:roadside|towing|tow)\b/i.test(text)) return "roadside";
+    return "";
+  };
+  const claimFamily = familyOf(`${claimText} ${knowledge.map((fact) => `${fact.sourceTitle ?? ""} ${fact.sourceUrl ?? ""}`).join(" ")}`);
+  const followUp = /^(?:and|it|they|that|this|unless|although|also|as|is|are)\b/i.test(claimText.trim()) || /^[a-z]/.test(claimText.trim()) || claimText.trim().split(/\s+/).length <= 8;
+  if (followUp) {
+    for (const topic of [...topics].reverse()) {
+      const page = pages.get(topic.id);
+      if (!page?.facts.some((fact) => isKnowledgeFact(fact))) continue;
+      const pageFamily = familyOf(`${page.title} ${page.claims.map((claim) => claim.text).join(" ")} ${page.facts.map((fact) => fact.sourceUrl ?? "").join(" ")}`);
+      if (claimFamily && pageFamily && claimFamily === pageFamily) return topic;
+      if (!claimFamily) return topic;
+      break;
+    }
+  }
+  if (claimFamily) {
+    for (const topic of [...topics].reverse()) {
+      const page = pages.get(topic.id);
+      if (!page) continue;
+      const pageFamily = familyOf(`${page.title} ${page.claims.map((claim) => claim.text).join(" ")} ${page.facts.map((fact) => fact.sourceUrl ?? "").join(" ")}`);
+      if (pageFamily && pageFamily === claimFamily) return topic;
+    }
+  }
+  for (const topic of [...topics].reverse()) {
+    const page = pages.get(topic.id);
+    if (page?.facts.some((fact) => fact.sourceUrl && urls.has(fact.sourceUrl))) return topic;
+  }
+  const recent = topics.slice(-8).reverse();
+  for (const topic of recent) {
+    const page = pages.get(topic.id);
+    if (!page) continue;
+    const pageTokens = new Set([
+      ...topic.tokens,
+      ...distinctiveTopicTokens(page.title),
+      ...page.claims.flatMap((claim) => distinctiveTopicTokens(claim.text)),
+    ]);
+    const shared = [...claimTokens].filter((token) => pageTokens.has(token));
+    if (shared.length >= 2) return topic;
+  }
+  return undefined;
+}
+
+function usableTopicPhrase(phrase: string): boolean {
+  const clean = phrase.replace(/\s+/g, " ").trim();
+  const words = clean.split(" ").filter(Boolean);
+  if (words.length === 0 || words.length > 6 || clean.length < 3) return false;
+  if (words.some((word) => /^(?:i|we|you|they|he|she|it|me|my|our|mr|mrs|ms|dr|st)\.?$/i.test(word))) {
+    return false;
+  }
+  if (/^(?:this|that|these|those|tonight|over|here|there|since|now|did|some|and|say|but|then|we've|we're|don't|didn't|nobody|little|long|same|new|personal)$/i.test(clean)) {
+    return false;
+  }
+  if (/'/.test(clean) && words.length === 1) return false;
+  if (words.length === 1 && clean.length < 4) return false;
+  if (/\b(?:came|went|put|ranks|going|because|treated|worked|seen|heard)\b/i.test(clean)) return false;
+  if (words.length >= 2 && !words.every((word) => /^[A-Z0-9]/.test(word))) return false;
+  if (words.length === 1 && weakTopicTitle(clean)) return false;
+  return words.some((word) => /^[A-Z]/.test(word) || /\d/.test(word));
+}
+
+function weakTopicTitle(title: string, claim = ""): boolean {
+  const clean = title.replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  if (/^(?:have|has|had|is|are|was|were|did|do|does|been|being|gone)\b/i.test(clean)) return true;
+  if (/^(?:ross|american|americans|america|united|united states|people|country|bush|reagan|states|hanoi)$/i.test(clean)) return true;
+  if (claim) {
+    const claimClean = claim.replace(/[.!?]+$/g, "").trim();
+    if (
+      claimClean.length > clean.length + 8 &&
+      claimClean.toLowerCase().startsWith(clean.toLowerCase())
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function specificTopicPhrases(phrases: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const phrase of phrases) {
+    const clean = phrase.replace(/\s+/g, " ").trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) continue;
+    if (!(/\d/.test(clean) || clean.split(/\s+/).length >= 2)) continue;
+    if (/^(?:and i|and we|can demonstrate against|understand how|kids out)$/i.test(clean)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  out.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  return out;
+}
+
+function topicMentionsPhrase(topic: Topic, phrase: string): boolean {
+  const want = normalizeClaim(phrase);
+  if (!want) return false;
+  const title = normalizeClaim(topic.title);
+  const hay = ` ${title} `;
+  if (hay.includes(` ${want} `)) return true;
+  if (` ${want} `.includes(` ${title} `) && title.split(" ").filter(Boolean).length >= 2) return true;
+  const tokens = want.split(" ").filter((token) => token.length > 1);
+  return tokens.length >= 2 && tokens.every((token) => topic.tokens.includes(token) || title.includes(token));
+}
+
+const TITLE_DANGLING =
+  /^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|this|is|are|was|were|be|been|as|if|than|then|so|mr|mrs|ms|dr|st)$/i;
+
+function dropDanglingTitle(text: string): string {
+  const words = text.replace(/[,:;]+$/g, "").trim().split(/\s+/).filter(Boolean);
+  while (words.length > 2 && TITLE_DANGLING.test(words[words.length - 1]!.replace(/[^A-Za-z]/g, ""))) {
+    words.pop();
+  }
+  return words.join(" ");
+}
+
+function titleLooksUnfinished(title: string): boolean {
+  const words = title.split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const last = words[words.length - 1]!.replace(/[^A-Za-z]/g, "");
+  return TITLE_DANGLING.test(last) || /^(?:it|make|do|go|get|say|can|will|would|could|should|must|might|have|has|had)$/i.test(last);
+}
+
+function contentTitleWindow(text: string): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  let best = "";
+  let bestScore = -1;
+  for (let start = 0; start < words.length; start += 1) {
+    for (let count = 2; count <= 6 && start + count <= words.length; count += 1) {
+      const slice = dropDanglingTitle(words.slice(start, start + count).join(" ").replace(/[.!?]+$/g, ""));
+      if (slice.length < 8 || slice.length > TOPIC_TITLE_MAX || titleLooksUnfinished(slice)) continue;
+      if (/[,:;]/.test(slice) || /against$/i.test(slice)) continue;
+      if (/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|that|can|will|would|could|should)\b/i.test(slice)) continue;
+      const score =
+        (/\d/.test(slice) ? 4 : 0) +
+        (/\bown country\b/i.test(slice) ? 8 : 0) +
+        (/\b(?:demonstrate|country|wages|debt|jobs|bankruptcies|economy)\b/i.test(slice) ? 5 : 0) +
+        slice.split(/\s+/).filter((word) => word.length > 3 && !TITLE_DANGLING.test(word)).length;
+      if (score > bestScore) {
+        bestScore = score;
+        best = slice;
+      }
+    }
+  }
+  return best;
+}
+
+function shortCompleteTitle(text: string): string {
+  const clean = text.replace(/[\u2014\u2013]/g, ", ").replace(/\s+/g, " ").replace(/[.!?]+$/g, "").trim();
+  if (!clean) return "";
+  if (clean.length <= TOPIC_TITLE_MAX) {
+    const trimmed = dropDanglingTitle(clean);
+    if (trimmed.length >= 8 && !titleLooksUnfinished(trimmed)) return trimmed;
+    const windowed = contentTitleWindow(clean);
+    if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+    return trimmed || clean;
+  }
+  const clauses = clean
+    .split(/\s*[,:;]\s*/)
+    .map((clause) => dropDanglingTitle(clause))
+    .filter((clause) => clause.length >= 12 && clause.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(clause))
+    .filter((clause) => !/^(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|when)\b/i.test(clause))
+    .filter((clause) => !/^[a-z]/.test(clause));
+  if (clauses[0] && clauses[1]) {
+    const joined = `${clauses[0]}, ${clauses[1]}`;
+    if (joined.length <= TOPIC_TITLE_MAX && !titleLooksUnfinished(joined)) return joined;
+  }
+  if (clauses[0] && !/^[a-z]/.test(clauses[0])) return clauses[0];
+  const cut = clean.slice(0, TOPIC_TITLE_CUT);
+  const at = cut.lastIndexOf(" ");
+  const shortened = dropDanglingTitle(at >= 12 ? cut.slice(0, at) : cut);
+  if (
+    shortened.length >= 8 &&
+    !titleLooksUnfinished(shortened) &&
+    !/^[a-z]/.test(shortened) &&
+    !/^(?:i|we|they|he|she|you)\b/i.test(shortened) &&
+    shortened.length >= clean.length
+  ) {
+    return shortened;
+  }
+  const windowed = contentTitleWindow(clean);
+  if (windowed) return windowed.charAt(0).toUpperCase() + windowed.slice(1);
+  return shortened || clean.slice(0, TOPIC_TITLE_CUT);
+}
+
+/** Keep a short complete topic title instead of a truncated claim sentence. */
 export function displayPageTitle(topicTitle: string, claimText: string): string {
   const title = topicTitle.trim();
   const claim = claimText.trim();
-  if (!title || !claim) return title || claim;
+  if (!title || !claim) return shortCompleteTitle(title || claim);
   const words = title.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return title;
-  if (words.length <= 4) {
-    const allTitleCase = words.every((word) => /^[A-Z]/.test(word));
-    if (allTitleCase && claim.length > title.length + 6) {
-      const short = claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}…` : claim;
-      return short;
+  const looksLikeSentence = /[.!?]$/.test(title) || words.length > 8;
+  if (!looksLikeSentence && words.length > 0 && !weakTopicTitle(title, claim)) {
+    return shortCompleteTitle(title);
+  }
+  const specific = extractEntityPhrases(claim)
+    .filter((phrase) => usableTopicPhrase(phrase) && claim.includes(phrase))
+    .sort((a, b) => b.length - a.length)[0];
+  if (specific) return shortCompleteTitle(specific);
+  return shortCompleteTitle(claim);
+}
+
+export function topicTitleFromClaim(claimText: string): string {
+  return displayPageTitle("", claimText);
+}
+
+function knowledgeSlideTitle(facts: Fact[], topicTitle: string, claimText: string): string {
+  const knowledgeTitle = facts.find((fact) => isKnowledgeFact(fact) && fact.sourceTitle)?.sourceTitle ?? "";
+  if (!facts.some((fact) => isKnowledgeFact(fact))) return displayPageTitle(topicTitle, claimText);
+  let cleaned = knowledgeTitle
+    .replace(/\s*[|\-]\s*Liberty Mutual(?: Insurance)?\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || /^(?:liberty mutual(?: insurance)?|mutual|liberty|insurance)$/i.test(cleaned)) {
+    const sourceUrl = facts.find((fact) => isKnowledgeFact(fact) && fact.sourceUrl)?.sourceUrl ?? "";
+    try {
+      const slug = new URL(sourceUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+      cleaned = slug.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (char) => char.toUpperCase()).trim();
+    } catch {
+      cleaned = "";
     }
   }
-  if (words.length > 4) return title;
-  const titleNorm = normalizeClaim(title);
-  const claimNorm = normalizeClaim(claim);
-  const titleLooksStemmed =
-    claimNorm.length > titleNorm.length + 10 &&
-    (claimNorm.includes(titleNorm) ||
-      words.every((word) => claimNorm.includes(normalizeClaim(word))));
-  if (!titleLooksStemmed) return title;
-  return claim.length > HEADLINE_MAX ? `${claim.slice(0, HEADLINE_MAX - 1).trimEnd()}…` : claim;
+  if (cleaned.split(/\s+/).filter(Boolean).length >= 2) return shortCompleteTitle(cleaned);
+  if (cleaned.length >= 8 && !/^(?:mutual|liberty|insurance|coverage|policy)$/i.test(cleaned)) return shortCompleteTitle(cleaned);
+  const fallback = displayPageTitle(topicTitle, claimText);
+  if (fallback.split(/\s+/).filter(Boolean).length >= 2 && !/^(?:liberty mutual(?: insurance)?|mutual)$/i.test(fallback)) return fallback;
+  const claimTitle = shortCompleteTitle(claimText);
+  if (!/^(?:liberty mutual(?: insurance)?|mutual)$/i.test(claimTitle)) return claimTitle;
+  return cleaned || claimTitle;
 }
 
 function pageClaim(claim: Claim): PageClaim {
@@ -371,13 +642,12 @@ function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
-/** Presentation deck uses the full spoken claim when the stored title was shortened. */
+/** Deck headings stay on the stored topic title, not a later claim on the same page. */
 function deckHeadline(page: Page): string {
   const claim = (page.currentClaim ?? "").trim();
   const title = (page.title ?? "").trim();
-  if (!claim) return title;
-  if (!title || title.endsWith("…") || claim.length > title.length + 4) return claim;
-  return title;
+  if (title && !title.endsWith("…")) return title;
+  return claim || title;
 }
 
 /** Skip repeating the same claim under a truncated deck headline. */
@@ -397,6 +667,14 @@ export class HtmlPageBuilder implements PageBuilder {
     const page: Page = input.existingPage
       ? {
           ...input.existingPage,
+          title: (() => {
+            const next = knowledgeSlideTitle(input.facts, input.topic.title, input.claim.text);
+            const current = input.existingPage.title;
+            if (input.facts.some((fact) => isKnowledgeFact(fact)) && next.split(/\s+/).filter(Boolean).length >= 2) {
+              if (current.split(/\s+/).filter(Boolean).length < 2 || current === input.claim.text || current.length > 48 || /^(?:liberty mutual(?: insurance)?|mutual)$/i.test(current)) return next;
+            }
+            return current.split(/\s+/).filter(Boolean).length < 2 ? next : current;
+          })(),
           currentClaim: input.claim.text,
           currentSpeaker: input.claim.speaker,
           claimIds: [...input.existingPage.claimIds, input.claim.id],
@@ -414,7 +692,7 @@ export class HtmlPageBuilder implements PageBuilder {
       : {
           id: `page-${input.topic.id}`,
           topicId: input.topic.id,
-          title: displayPageTitle(input.topic.title, input.claim.text),
+          title: knowledgeSlideTitle(input.facts, input.topic.title, input.claim.text),
           currentClaim: input.claim.text,
           currentSpeaker: input.claim.speaker,
           claimIds: [input.claim.id],

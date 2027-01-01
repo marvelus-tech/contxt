@@ -25,7 +25,7 @@ const fromHelp = join(root, "web/help");
 const helpPages = ["saving-sessions.html", "live-research.html", "faq.html"];
 const fromFaq = join(root, "web/faq");
 
-const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js"];
+const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js", "file-audio.js"];
 const recordAssets = [
   "index.html",
   "record.js",
@@ -45,6 +45,10 @@ const sharedAssets = [
   { src: join(fromLive, "snippet-text.js"), dest: "snippet-text.js" },
   { src: join(fromLive, "topic-presentation.js"), dest: "topic-presentation.js" },
   { src: join(fromLive, "fact-repair.js"), dest: "fact-repair.js" },
+  { src: join(fromLive, "slide-layouts.js"), dest: "slide-layouts.js" },
+  { src: join(fromLive, "slide-layouts.css"), dest: "slide-layouts.css" },
+  { src: join(fromLive, "transcript-panel.js"), dest: "transcript-panel.js" },
+  { src: join(fromLive, "transcript-panel.css"), dest: "transcript-panel.css" },
 ];
 const fontAssets = [
   "inter-latin-wght-normal.woff2",

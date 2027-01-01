@@ -2,9 +2,15 @@
 
 import {
   isMeaningfulFactText,
-  isSnippetFragment,
   pickBestCitationSentence,
 } from "./snippet-text.js";
+import {
+  bindSlideInteractions,
+  pageIdFromSlideId,
+  renderSlideFrameHtml,
+  slidePartsForPage,
+  slideTitleForPage,
+} from "./slide-layouts.js";
 
 const FEED_TYPES = new Set([
   "page-created",
@@ -28,13 +34,13 @@ const HOOK_MAX = 120;
 const HEADLINE_MAX = 56;
 
 const EMPTY_HERO =
-  '<p class="muted">Speak a checkable claim. Cited facts from Wikipedia land here as you talk.</p>';
+  '<p class="muted">Speak naturally. Cited context appears here as you talk.</p>';
 
 const EMPTY_HERO_LIVE_NO_FACTS =
-  '<p class="muted">No cited facts on this moment yet. Name a date, person, or number we can verify on Wikipedia.</p>';
+  '<p class="muted">No cited facts on this topic yet. Keep talking and relevant context will appear here.</p>';
 
 const EMPTY_HERO_SKIPPED =
-  '<p class="muted">We could not verify this from Wikipedia. Try a specific date, name, or number.</p>';
+  '<p class="muted">No relevant context for that line yet. Try a specific name, date, or detail.</p>';
 
 const EMPTY_HERO_WAITING =
   '<p class="muted insight-deck__empty">Finish the sentence (name, date, or number).</p>';
@@ -108,7 +114,7 @@ function deckEmptyHtml(status) {
       }`;
     }
     case "researching":
-      return '<p class="muted insight-deck__empty">Researching on Wikipedia…</p>';
+      return '<p class="muted insight-deck__empty">Researching…</p>';
     case "waitingSentence":
       return EMPTY_HERO_WAITING;
     case "skipped": {
@@ -142,24 +148,47 @@ function sourceDomain(url) {
     if (host === "wikimedia.org" || host.endsWith(".wikimedia.org")) return "Wikimedia Commons";
     if (host === "wikidata.org" || host.endsWith(".wikidata.org")) return "Wikidata";
     if (host === "fec.gov" || host.endsWith(".fec.gov")) return "Federal Election Commission";
+    if (host === "knowledge.cntxt.app") return "Your knowledge";
     return host;
   } catch {
     return "Source";
   }
 }
 
+function isPrivateKnowledgeCitation(fact) {
+  if (fact?.provider === "knowledge" || fact?.private === true) return true;
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  try {
+    return new URL(sourceUrl).hostname === "knowledge.cntxt.app";
+  } catch {
+    return false;
+  }
+}
+
+function factCitationLabel(fact) {
+  if (isPrivateKnowledgeCitation(fact)) return "Your knowledge";
+  const labeled = String(fact?.citationLabel ?? "").trim();
+  if (labeled) return labeled;
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  return sourceUrl ? sourceDomain(sourceUrl) : "";
+}
+
+function factCitationHref(fact) {
+  if (isPrivateKnowledgeCitation(fact)) return "";
+  const sourceUrl = String(fact?.sourceUrl ?? "").trim();
+  if (!/^https?:\/\//i.test(sourceUrl)) return "";
+  try {
+    if (new URL(sourceUrl).hostname === "knowledge.cntxt.app") return "";
+  } catch {
+    return "";
+  }
+  return sourceUrl;
+}
+
 function truncate(text, max) {
   const t = String(text ?? "").trim();
   if (t.length <= max) return t;
   return `${t.slice(0, max - 1).trimEnd()}…`;
-}
-
-function firstSentence(text, max = HOOK_MAX) {
-  const t = cleanSpokenQuote(text);
-  if (!t) return "";
-  let sentence = pickBestCitationSentence(t);
-  if (isSnippetFragment(sentence)) sentence = t;
-  return sentence.length > max ? truncate(sentence, max) : sentence;
 }
 
 function factDisplayText(fact) {
@@ -171,20 +200,21 @@ function factDisplayText(fact) {
     sentence = pickBestCitationSentence(raw);
   }
   if (!isMeaningfulFactText(sentence, hint)) return "";
-  return sentence.length > 280 ? truncate(sentence, 280) : sentence;
-}
-
-function citationLabel(fact, { preferSourceTitle = true } = {}) {
-  const title = String(fact?.sourceTitle ?? "").trim();
-  if (title && preferSourceTitle) return truncate(title, HEADLINE_MAX);
-  const sentence = firstSentence(fact?.text ?? "", HEADLINE_MAX);
-  if (sentence && !isSnippetFragment(sentence)) return sentence;
-  if (title) return truncate(title, HEADLINE_MAX);
-  return "Cited fact";
+  const cleaned = sentence
+    .replace(/[\u2014\u2013]/g, ", ")
+    .replace(/\b(?:accept(?: all)? cookies|we use cookies|skip to (?:main )?content)\b/gi, " ")
+    .replace(/\b(?:download our (?:mobile )?app|view all coverages|begin your free online quote|start your bundled quote today to see how much you could save|get a quote|check your claim status|track your home claim)\b[^.!?]*[.!?]?/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 3);
+  const passage = sentences.join(" ");
+  return passage.length > 420 ? truncate(passage, 420) : passage;
 }
 
 function formatClock(ms) {
-  const total = Math.max(0, Math.floor(Number(ms) / 1000));
+  const value = Number(ms);
+  if (!Number.isFinite(value)) return "";
+  const total = Math.max(0, Math.floor(value / 1000));
   const minutes = Math.floor(total / 60);
   const seconds = String(total % 60).padStart(2, "0");
   return `${minutes}:${seconds}`;
@@ -224,11 +254,8 @@ function primaryClaimText(page) {
 
 function insightHeadline(page, liveMode = false, presentationMode = false) {
   if (!page) return "Moment";
-  const fact = page.facts?.[0];
-  if (fact && presentationMode) {
-    return citationLabel(fact, { preferSourceTitle: true });
-  }
-  if (fact) return citationLabel(fact);
+  // Match the slide title so a rejected citation cannot rename the topic.
+  if (presentationMode || (page.facts?.length ?? 0) > 0) return slideTitleForPage(page);
   const claim = primaryClaimText(page);
   if (liveMode && claim) {
     const quote = truncate(claim, HEADLINE_MAX - 2);
@@ -251,8 +278,9 @@ function isPlaceholderSpeaker(speaker) {
 
 function formatSpeaker(speaker, liveMode) {
   const raw = String(speaker ?? "").trim();
-  if (!raw) return liveMode ? "" : "Unknown speaker";
+  if (!raw) return "";
   if (liveMode && isPlaceholderSpeaker(speaker)) return "You";
+  if (/^unknown speaker$/i.test(raw) || isPlaceholderSpeaker(speaker)) return "";
   return raw;
 }
 
@@ -316,6 +344,8 @@ export function createInsightWorkspace(refs, options = {}) {
   let timeline = [];
   let pageById = new Map();
   let pageOrder = [];
+  let topicOrder = [];
+  const slideById = new Map();
   const createdAt = new Map();
   let feedEvents = [];
   let filter = "all";
@@ -354,11 +384,9 @@ export function createInsightWorkspace(refs, options = {}) {
     const rail = document.getElementById("record-rail");
     if (!rail) return;
     rail.classList.toggle("is-moments", open);
-    const transcriptTab = document.getElementById("btn-rail-transcript");
-    transcriptTab?.classList.toggle("is-on", !open);
-    transcriptTab?.setAttribute("aria-selected", open ? "false" : "true");
-    btnTimeline?.classList.toggle("is-on", open);
-    btnTimeline?.setAttribute("aria-selected", open ? "true" : "false");
+    document.body.classList.toggle("topics-open", open);
+    btnTimeline?.classList.toggle("is-on", true);
+    btnTimeline?.setAttribute("aria-selected", "true");
   }
 
   function setMomentsOpen(open) {
@@ -370,10 +398,8 @@ export function createInsightWorkspace(refs, options = {}) {
     syncLiveRail(open);
     if (live) {
       if (momentsPanel) momentsPanel.hidden = !open;
-    } else if (window.matchMedia("(max-width: 820px)").matches) {
-      if (momentsPanel) momentsPanel.hidden = !open;
     } else if (momentsPanel) {
-      momentsPanel.hidden = false;
+      momentsPanel.hidden = !open;
     }
     try {
       sessionStorage.setItem(SHEET_KEY, open ? "1" : "0");
@@ -426,7 +452,7 @@ export function createInsightWorkspace(refs, options = {}) {
       }
       return truncate(label, HEADLINE_MAX);
     }
-    return truncate(event.detail || "Moment", HEADLINE_MAX);
+    return truncate(event.detail || "Topic", HEADLINE_MAX);
   }
 
   function renderFeed() {
@@ -434,10 +460,31 @@ export function createInsightWorkspace(refs, options = {}) {
     const q = searchEl?.value.trim().toLowerCase() ?? "";
     feedEl.replaceChildren();
     feedNodes.length = 0;
+    const seenTopics = new Set();
+    const headlineCounts = new Map();
+    for (const topic of pages) {
+      const headline = insightHeadline(topic, live);
+      headlineCounts.set(headline, (headlineCounts.get(headline) ?? 0) + 1);
+    }
+    const pageHeadlines = pages.map((topic) => insightHeadline(topic, live).toLowerCase());
     for (const event of feedEvents) {
       if (!eventMatchesFilter(event)) continue;
-      const page = event.refId ? pageById.get(event.refId) : null;
-      const hay = `${feedRowLabel(event, page)} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
+      const ownerId = event.refId && pageById.has(event.refId)
+        ? event.refId
+        : pages.find((topic) => (topic.claimIds ?? []).includes(event.refId))?.id;
+      const page = ownerId ? pageById.get(ownerId) : null;
+      // A skipped claim that later became a topic should not list that topic twice.
+      if (!page && FEED_SKIP_TYPES.has(event.type)) {
+        const claim = String(event.claim ?? "").toLowerCase();
+        const covered = pageHeadlines.some((headline) => headline.length > 3 && claim.includes(headline));
+        if (covered) continue;
+      }
+      // One topic can create and update several times. Show it once.
+      if (page?.id) {
+        if (seenTopics.has(page.id)) continue;
+        seenTopics.add(page.id);
+      }
+      const hay = `${feedRowLabel(event, page)} ${page?.currentClaim ?? ""} ${page?.currentSpeaker ?? event.speaker ?? ""}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
 
       const li = document.createElement("li");
@@ -455,18 +502,27 @@ export function createInsightWorkspace(refs, options = {}) {
       const factLine = fact
         ? `<p class="row-fact">${escapeHtml(factDisplayText(fact))}</p>`
         : "";
-      const sourceLine =
-        fact?.sourceUrl && live
-          ? `<a class="row-source" href="${escapeHtml(fact.sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-              sourceDomain(fact.sourceUrl),
+      const citationHref = fact ? factCitationHref(fact) : "";
+      const citationText = fact ? factCitationLabel(fact) : "";
+      const sourceLine = citationText
+        ? citationHref && live
+          ? `<a class="row-source" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+              citationText,
             )}</a>`
-          : "";
-      const label = feedRowLabel(event, page);
+          : `<span class="row-source">${escapeHtml(citationText)}</span>`
+        : "";
+      const headline = feedRowLabel(event, page);
+      const claim = String(page?.currentClaim ?? "").trim();
+      const label =
+        page && (headlineCounts.get(headline) ?? 0) > 1 && claim && claim !== headline
+          ? `${headline}: ${claim}`
+          : headline;
+      const claimAlreadyShown = label !== headline;
       li.innerHTML = `<time>${formatClock(event.mediaMs ?? 0)}</time>${
         badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""
       }${speaker ? `<span class="row-speaker">${escapeHtml(speaker)}</span>` : ""}<span class="row-label">${escapeHtml(
         label,
-      )}</span>${claimLine}${factLine}${sourceLine}`;
+      )}</span>${claimAlreadyShown ? "" : claimLine}${factLine}${sourceLine}`;
       const key = feedEventKey(event);
       if (!seenFeedKeys.has(key)) {
         seenFeedKeys.add(key);
@@ -489,14 +545,42 @@ export function createInsightWorkspace(refs, options = {}) {
       feedEl.appendChild(li);
       feedNodes.push(li);
     }
+    // Saved snapshots can store topics without a timeline. Still list those topics.
+    if (!live && feedNodes.length === 0) {
+      for (const page of pages) {
+        const headline = insightHeadline(page, live);
+        const claim = String(page.currentClaim ?? "").trim();
+        const repeats = pages.filter((topic) => insightHeadline(topic, live) === headline).length > 1;
+        const label = repeats && claim && claim !== headline ? `${headline}: ${claim}` : headline;
+        const hay = `${label} ${page.currentClaim ?? ""}`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+        const li = document.createElement("li");
+        li.className = "moments-row";
+        li.dataset.refId = page.id;
+        li.innerHTML = `<span class="row-label">${escapeHtml(label)}</span>`;
+        li.tabIndex = 0;
+        li.addEventListener("click", () => selectPage(page.id, false));
+        li.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectPage(page.id, false);
+          }
+        });
+        feedEl.appendChild(li);
+        feedNodes.push(li);
+      }
+    }
   }
 
   function factCardMarkup(fact, i, animateAttrs) {
-    const sourceUrl = String(fact.sourceUrl ?? "").trim();
-    const sourceLink = /^https?:\/\//i.test(sourceUrl)
-      ? `<a class="fact-card__source source-chip" href="${escapeHtml(sourceUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-          sourceDomain(sourceUrl),
-        )}</a>`
+    const citationHref = factCitationHref(fact);
+    const citationText = factCitationLabel(fact);
+    const sourceLink = citationText
+      ? citationHref
+        ? `<a class="fact-card__source source-chip" href="${escapeHtml(citationHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+            `Source: ${citationText}`,
+          )}</a>`
+        : `<span class="fact-card__source source-chip">${escapeHtml(`Source: ${citationText}`)}</span>`
       : "";
     return `<li class="fact-card"${animateAttrs}>
         <div class="fact-card__head">
@@ -521,7 +605,7 @@ export function createInsightWorkspace(refs, options = {}) {
     if (live) {
       return skipped ? skippedHeroCopy(page) : EMPTY_HERO_LIVE_NO_FACTS;
     }
-    return `<p class="muted">No cited facts on this moment yet.</p>`;
+    return `<p class="muted">No cited facts on this topic yet.</p>`;
   }
 
   function primarySourceFact(page) {
@@ -570,74 +654,38 @@ export function createInsightWorkspace(refs, options = {}) {
     return `<div class="topic-slide__visual topic-slide__visual--placeholder topic-slide__visual--loading" aria-hidden="true"></div>`;
   }
 
-  function buildPresentationSlideHtml(page, prevFactCount = 0) {
-    const presentation = page?.presentation ?? {};
-    const factsList = page?.facts ?? [];
+  function slideHelpers(page) {
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const eyebrow = speakerLabel
-      ? `${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}`
-      : formatClock(page.createdAtMs);
-    const title = insightHeadline(page, live, true);
-    const heroes = presentation.datapoints ?? [];
-    const primaryIdx = heroes[0]?.factIndex ?? 0;
-    const primaryFact = factsList[primaryIdx] ?? factsList[0];
-    const insightText = primaryFact ? factDisplayText(primaryFact) : "";
-    const titleNorm = normalizeForCompare(title);
-    const insightNorm = normalizeForCompare(insightText);
-    const showInsight =
-      insightText &&
-      insightNorm !== titleNorm &&
-      !(titleNorm && insightNorm.startsWith(titleNorm.replace(/…$/u, "").trimEnd()));
-    const factsFallback =
-      !showInsight && factsList.length
-        ? `<div class="topic-slide__facts-visible">${slideFactsHtml(page, page.id, prevFactCount)}</div>`
-        : "";
-    const insightBlock = showInsight
-      ? `<p class="topic-slide__insight">${escapeHtml(insightText)}</p>`
-      : "";
-    const source = primarySourceFact(page);
-    const sourceHref = String(source?.sourceUrl ?? "").trim();
-    const sourceBlock = /^https?:\/\//i.test(sourceHref)
-      ? `<a class="topic-slide__source source-chip" href="${escapeHtml(sourceHref)}" rel="noopener noreferrer" target="_blank">${escapeHtml(sourceDomain(sourceHref))}</a>`
-      : "";
-    const legacyFacts =
-      showInsight || factsFallback
-        ? `<div class="topic-slide__legacy-facts sr-only" aria-label="All citations">${slideFactsHtml(page, page.id, prevFactCount)}</div>`
-        : "";
-    const visual = visualBlockHtml(page, presentation);
-    return `
-    ${visual ? `<div class="topic-slide__visual-wrap">${visual}</div>` : ""}
-    <div class="topic-slide__body">
-      <div class="topic-slide__heading">
-        <p class="topic-slide__eyebrow">${eyebrow}</p>
-        <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
-      </div>
-      ${showHeroStats ? heroStatHtml(heroes[0], false) : ""}
-      ${showHeroStats ? heroStatHtml(heroes[1], true) : ""}
-      ${insightBlock}
-      ${factsFallback}
-      ${supportingLinesHtml(page, presentation, primaryIdx)}
-      ${sourceBlock}
-    </div>
-    ${legacyFacts}
-  `;
+    const clock = formatClock(page.createdAtMs);
+    const eyebrow = [speakerLabel, clock].filter(Boolean).join(" · ");
+    const factsList = page?.facts ?? [];
+    const primaryFact = factsList[0];
+    return {
+      title: insightHeadline(page, live, true),
+      eyebrow,
+      hook: spokenHook(page),
+      keyFact: primaryFact ? factDisplayText(primaryFact) : "",
+      imageLoading: page?.presentation?.imageStatus === "loading",
+    };
+  }
+
+  function buildPresentationSlideHtml(page) {
+    return renderSlideFrameHtml(page, slideHelpers(page));
   }
 
   function buildSlideFrameHtml(page, prevFactCount = 0) {
     const pageId = page?.id;
     if (presentationEnabled && (page?.facts?.length ?? 0) > 0) {
-      return buildPresentationSlideHtml(page, prevFactCount);
+      return buildPresentationSlideHtml(page);
     }
     const factsBlock = slideFactsHtml(page, pageId, prevFactCount);
     const hook = spokenHook(page);
     const hookBlock = hook ? `<p class="spoken-hook">"${escapeHtml(hook)}"</p>` : "";
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const speakerLine = speakerLabel
-      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
-      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+    const speakerLine = [speakerLabel, formatClock(page.createdAtMs)].filter(Boolean).join(" · ");
     const title = insightHeadline(page, live);
     return `
-    ${speakerLine}
+    ${speakerLine ? `<p class="speaker">${escapeHtml(speakerLine)}</p>` : ""}
     <h3 class="topic-slide__title">${escapeHtml(title)}</h3>
     ${factsBlock}
     ${hookBlock}
@@ -674,9 +722,21 @@ export function createInsightWorkspace(refs, options = {}) {
 
     if (sessionMeta) {
       if (recordPhase === "stopped") {
-        sessionMeta.textContent = "Session complete · save your insights or record again";
+        sessionMeta.textContent = "Session complete. Save your slides or record again.";
       } else if (recordPhase === "paused") {
         sessionMeta.textContent = "Recording paused. Tap Resume to continue.";
+      } else if (recordPhase === "requesting-permission") {
+        sessionMeta.textContent = "Allow the microphone to start recording";
+      } else if (recordPhase === "connecting") {
+        sessionMeta.textContent = "Connecting…";
+      } else if (recordPhase === "reconnecting") {
+        sessionMeta.textContent = "Reconnecting…";
+      } else if (recordPhase === "stopping") {
+        sessionMeta.textContent = "Stopping…";
+      } else if (recordPhase === "saving") {
+        sessionMeta.textContent = "Saving to your account…";
+      } else if (["denied", "no-device", "insecure", "token-missing", "token-error", "error"].includes(recordPhase)) {
+        sessionMeta.textContent = "Recording stopped. Tap Record to try again.";
       } else if (!sessionIsLive) {
         sessionMeta.textContent = "Tap Record when you are ready to speak";
       } else {
@@ -685,22 +745,22 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "Hearing you…";
             break;
           case "researching":
-            sessionMeta.textContent = "Researching on Wikipedia…";
+            sessionMeta.textContent = "Researching…";
             break;
           case "waitingSentence":
-            sessionMeta.textContent = "Finish a checkable sentence";
+            sessionMeta.textContent = "Finish the sentence";
             break;
           case "skipped":
-            sessionMeta.textContent = "Last claim skipped · open Moments for why";
+            sessionMeta.textContent = "Last claim skipped. Open Topics to see why.";
             break;
           case "noMatch":
-            sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
+            sessionMeta.textContent = "No on-topic match for the last claim";
             break;
           case "insight":
-            sessionMeta.textContent = "";
+            sessionMeta.textContent = "Recording";
             break;
           default:
-            sessionMeta.textContent = "Insights appear as you speak";
+            sessionMeta.textContent = "Slides appear as you speak";
         }
       }
       sessionMeta.hidden = !sessionMeta.textContent;
@@ -708,31 +768,31 @@ export function createInsightWorkspace(refs, options = {}) {
 
     const researchTrigger = document.getElementById("session-research-trigger");
     if (researchNote) {
-      let body = "Wikipedia · 0 lookups";
+      let body = "Lookups · 0";
       if (!sessionIsLive) {
-        body = "Wikipedia · 0 lookups";
+        body = "Lookups · 0";
       } else if (status.state === "skipped") {
-        body = "Last claim skipped · open Moments for why";
+        body = "Last claim skipped. Open Topics to see why.";
       } else if (status.state === "noMatch") {
-        body = "No on-topic Wikipedia match for the last claim";
+        body = "No on-topic match for the last claim";
       } else {
-        body = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+        body = `Lookups · ${lookups}`;
       }
       researchNote.textContent = body;
       if (researchTrigger) {
         const short =
           lookups > 0
-            ? `Session details, ${lookups} Wikipedia lookup${lookups === 1 ? "" : "s"}`
-            : "Session details, Wikipedia on standby";
+            ? `Session details, ${lookups} lookup${lookups === 1 ? "" : "s"}`
+            : "Session details, lookups on standby";
         researchTrigger.setAttribute("aria-label", short);
       }
     }
 
     if (momentsPeek) {
       if (insightCount > 0 || skippedCount > 0) {
-        momentsPeek.textContent = `${insightCount} insight${insightCount === 1 ? "" : "s"} · ${skippedCount} skipped`;
+        momentsPeek.textContent = `${insightCount} topic${insightCount === 1 ? "" : "s"} · ${skippedCount} skipped`;
       } else if (sessionIsLive) {
-        momentsPeek.textContent = "Moments list insights and skips as you talk";
+        momentsPeek.textContent = "Topics appear here as you talk";
       } else {
         momentsPeek.textContent = "";
       }
@@ -755,41 +815,77 @@ export function createInsightWorkspace(refs, options = {}) {
     refreshLiveChrome();
   }
 
+  function rebuildSlideIndex() {
+    topicOrder = pages.map((page) => page.id);
+    pageOrder = [];
+    slideById.clear();
+    for (const page of pages) {
+      const parts = slidePartsForPage(page);
+      for (const part of parts) {
+        pageOrder.push(part.id);
+        slideById.set(part.id, part);
+      }
+    }
+  }
+
   function upsertSlide(page, { isNew = false } = {}) {
     if (!detailEl || !page?.id) return;
     clearDeckEmpty();
-    const pageId = page.id;
-    const prevFactCount = factCountsByPage.get(pageId) ?? 0;
-    const factsList = page.facts ?? [];
-    factCountsByPage.set(pageId, factsList.length);
-    let slide = detailEl.querySelector(`.topic-slide[data-page-id="${CSS.escape(pageId)}"]`);
-    if (!slide) {
-      slide = document.createElement("article");
-      slide.className = "topic-slide";
-      slide.dataset.pageId = pageId;
-      detailEl.appendChild(slide);
-      isNew = true;
-    }
-    const skipped = live && Boolean(skippedClaimEventForPage(page));
-    slide.classList.toggle("insight-hero--skipped", skipped);
-    const frame = document.createElement("div");
-    const usePresent =
-      presentationEnabled && (factsList.length ?? 0) > 0;
-    frame.className = usePresent
-      ? "topic-slide__frame topic-slide__frame--present"
-      : "topic-slide__frame";
-    frame.innerHTML = buildSlideFrameHtml(page, isNew ? 0 : prevFactCount);
-    if (usePresent && !frame.querySelector(".topic-slide__visual")) {
-      frame.classList.add("topic-slide__frame--no-image");
-    }
-    slide.replaceChildren(frame);
-    if (isNew) {
-      slide.dataset.animate = "enter";
-      markEnterAnimation(slide);
-    }
-    if (live) {
-      for (const card of slide.querySelectorAll(".fact-card[data-animate='enter']")) {
-        markEnterAnimation(card);
+    const topicId = pageIdFromSlideId(page.id);
+    const sourcePage = pageById.get(topicId) ?? page;
+    const parts = slidePartsForPage(sourcePage);
+    const prevFactCount = factCountsByPage.get(topicId) ?? 0;
+    factCountsByPage.set(topicId, sourcePage.facts?.length ?? 0);
+    for (const part of parts) {
+      const slideId = part.id;
+      let slide = detailEl.querySelector(`.topic-slide[data-page-id="${CSS.escape(slideId)}"]`);
+      if (!slide) {
+        slide = document.createElement("article");
+        slide.className = "topic-slide";
+        slide.dataset.pageId = slideId;
+        slide.dataset.topicId = topicId;
+        detailEl.appendChild(slide);
+        isNew = true;
+      }
+      const skipped = live && Boolean(skippedClaimEventForPage(sourcePage));
+      slide.classList.toggle("insight-hero--skipped", skipped);
+      const frameHost = document.createElement("div");
+      frameHost.innerHTML = buildSlideFrameHtml(part.page, isNew ? 0 : prevFactCount);
+      const frame = frameHost.firstElementChild;
+      if (frame && !frame.querySelector(".slide-media, .topic-slide__visual, .slide-gallery")) {
+        frame.classList.add("topic-slide__frame--no-image");
+      }
+      slide.replaceChildren(frame ?? frameHost);
+      bindSlideInteractions(slide, {
+        onBrokenImage(url) {
+          const current = pageById.get(topicId);
+          if (!current) return;
+          const broken = new Set(current.presentation?.brokenImages ?? []);
+          broken.add(url);
+          current.presentation = { ...(current.presentation ?? {}), brokenImages: [...broken] };
+          pageById.set(topicId, current);
+          upsertSlide(current, { isNew: false });
+          if (pageIdFromSlideId(selectedId) === topicId) syncDeckClasses();
+        },
+        onImageMeasured(url, width, height) {
+          const current = pageById.get(topicId);
+          if (!current || !url || !width || !height) return;
+          const images = (current.presentation?.images ?? []).map((image) => {
+            const src = image.url ?? image.heroImageUrl ?? "";
+            if (src !== url || (image.width === width && image.height === height)) return image;
+            return { ...image, width, height };
+          });
+          const changed = images.some((image, index) => image !== (current.presentation?.images ?? [])[index]);
+          if (!changed) return;
+          current.presentation = { ...(current.presentation ?? {}), images };
+          pageById.set(topicId, current);
+          upsertSlide(current, { isNew: false });
+          if (pageIdFromSlideId(selectedId) === topicId) syncDeckClasses();
+        },
+      });
+      if (isNew) {
+        slide.dataset.animate = "enter";
+        markEnterAnimation(slide);
       }
     }
   }
@@ -805,7 +901,7 @@ export function createInsightWorkspace(refs, options = {}) {
       slide.classList.toggle("is-prior", idx >= 0 && slideIdx < idx);
       slide.classList.remove("is-building");
       if (id === selectedId) {
-        const page = pageById.get(id);
+        const page = pageById.get(pageIdFromSlideId(id));
         const hasFacts = (page?.facts?.length ?? 0) > 0;
         const skipped = Boolean(skippedClaimEventForPage(page));
         const imageLoading =
@@ -818,12 +914,16 @@ export function createInsightWorkspace(refs, options = {}) {
     }
     const active = detailEl.querySelector(".topic-slide.is-active");
     if (active) {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      active.scrollIntoView({
-        inline: "center",
-        block: "nearest",
-        behavior: reduced ? "auto" : "smooth",
-      });
+      const rect = active.getBoundingClientRect();
+      const offscreen = rect.bottom < 0 || rect.top > window.innerHeight;
+      if (offscreen) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        active.scrollIntoView({
+          inline: "nearest",
+          block: "nearest",
+          behavior: reduced ? "auto" : "smooth",
+        });
+      }
     }
   }
 
@@ -857,7 +957,7 @@ export function createInsightWorkspace(refs, options = {}) {
         ? skipped
           ? skippedHeroCopy(page)
           : EMPTY_HERO_LIVE_NO_FACTS
-        : `<p class="muted">No cited facts on this moment yet.</p>`;
+        : `<p class="muted">No cited facts on this topic yet.</p>`;
 
     const claims = (page.claims ?? [])
       .slice(0, 12)
@@ -881,15 +981,13 @@ export function createInsightWorkspace(refs, options = {}) {
 
     const presentBlock = live
       ? ""
-      : `<a class="btn-primary present-link" href="deck.html#${encodeURIComponent(page.id)}">Present this topic</a>`;
+      : "";
 
     const speakerLabel = formatSpeaker(page.currentSpeaker, live);
-    const speakerLine = speakerLabel
-      ? `<p class="speaker">${escapeHtml(speakerLabel)} · ${formatClock(page.createdAtMs)}</p>`
-      : `<p class="speaker">${formatClock(page.createdAtMs)}</p>`;
+    const speakerLine = [speakerLabel, formatClock(page.createdAtMs)].filter(Boolean).join(" · ");
 
     detailEl.innerHTML = `
-    ${speakerLine}
+    ${speakerLine ? `<p class="speaker">${escapeHtml(speakerLine)}</p>` : ""}
     <h3 class="sr-only">${escapeHtml(insightHeadline(page, live))}</h3>
     ${factsBlock}
     ${hookBlock}
@@ -915,17 +1013,28 @@ export function createInsightWorkspace(refs, options = {}) {
       if (btnNext) btnNext.disabled = true;
       return;
     }
-    if (carouselCount) carouselCount.textContent = `Insight ${idx + 1} of ${pageOrder.length}`;
+    const slide = slideById.get(selectedId);
+    const topicIdx = topicOrder.indexOf(pageIdFromSlideId(selectedId));
+    const topicCount = topicOrder.length || pageOrder.length;
+    if (carouselCount) {
+      carouselCount.textContent =
+        slide?.continuation
+          ? `Slide ${Math.max(topicIdx, 0) + 1} of ${topicCount}, continued`
+          : `Slide ${Math.max(topicIdx, 0) + 1} of ${topicCount}`;
+    }
     if (btnPrev) btnPrev.disabled = idx <= 0;
     if (btnNext) btnNext.disabled = idx >= pageOrder.length - 1;
-    const page = pageById.get(selectedId);
-    const at = formatClock(page?.createdAtMs ?? 0);
-    if (momentsPeek) momentsPeek.textContent = `${pageOrder.length} moments · now at ${at}`;
+    const page = pageById.get(pageIdFromSlideId(selectedId));
+    const count = `${topicOrder.length} topic${topicOrder.length === 1 ? "" : "s"}`;
+    if (momentsPeek) momentsPeek.textContent = count;
   }
 
   function selectPage(pageId, writeHash = true) {
-    if (!pageId || !pageById.has(pageId)) return;
-    selectedId = pageId;
+    const topicId = pageIdFromSlideId(pageId);
+    const slideId = slideById.has(pageId) ? pageId : topicId;
+    if (!slideId || !pageById.has(topicId)) return;
+    selectedId = slideId;
+    pageId = topicId;
     const page = pageById.get(pageId);
     if (live || presentationEnabled) {
       if (!live) detailEl.replaceChildren();
@@ -935,7 +1044,7 @@ export function createInsightWorkspace(refs, options = {}) {
       renderInsightHero(page);
     }
     for (const node of feedNodes) {
-      node.classList.toggle("hot", node.dataset.refId === pageId);
+      node.classList.toggle("hot", pageIdFromSlideId(node.dataset.refId) === pageId);
     }
     if (writeHash) history.replaceState(null, "", `#${pageId}`);
     updateCarouselChrome();
@@ -961,7 +1070,7 @@ export function createInsightWorkspace(refs, options = {}) {
     } catch {
       stored = false;
     }
-    setMomentsOpen(desktop || stored);
+    setMomentsOpen(stored);
     syncBrowseAffordance();
   }
 
@@ -982,7 +1091,7 @@ export function createInsightWorkspace(refs, options = {}) {
     pages = nextPages;
     timeline = nextTimeline;
     pageById = new Map(pages.map((page) => [page.id, page]));
-    pageOrder = pages.map((p) => p.id);
+    rebuildSlideIndex();
     feedEvents = timeline.filter((event) => FEED_TYPES.has(event.type));
     createdAt.clear();
     for (const event of timeline) {
@@ -1008,7 +1117,7 @@ export function createInsightWorkspace(refs, options = {}) {
         upsertSlide(page, { isNew });
       }
     }
-    if (newest?.refId) {
+    if (live && newest?.refId) {
       selectPage(newest.refId, false);
     } else if (pages.length === 0) {
       selectedId = null;
@@ -1016,7 +1125,13 @@ export function createInsightWorkspace(refs, options = {}) {
       else renderInsightHero(null);
       updateCarouselChrome();
     } else if (!live) {
-      selectPage(pageOrder[0] ?? pages[0]?.id, false);
+      const linked = decodeURIComponent(location.hash.replace(/^#/, ""));
+      const linkedId = pageIdFromSlideId(linked);
+      const openId =
+        linked && (slideById.has(linked) || pageById.has(linkedId))
+          ? linked
+          : (topicOrder[0] ?? pages[0]?.id);
+      selectPage(openId, false);
       updateCarouselChrome();
     } else if (live) {
       syncDeckClasses();
@@ -1041,9 +1156,10 @@ export function createInsightWorkspace(refs, options = {}) {
       };
     }
     const prevFactCount = factCountsByPage.get(pageId) ?? (page.facts?.length ?? 0);
+    rebuildSlideIndex();
     upsertSlide(page, { isNew: false });
     factCountsByPage.set(pageId, page.facts?.length ?? prevFactCount);
-    if (pageId === selectedId) syncDeckClasses();
+    if (pageIdFromSlideId(selectedId) === pageId) syncDeckClasses();
   }
 
   if (searchEl) searchEl.addEventListener("input", () => renderFeed());
@@ -1068,11 +1184,7 @@ export function createInsightWorkspace(refs, options = {}) {
 
   window.matchMedia("(max-width: 820px)").addEventListener("change", () => {
     if (!ready) return;
-    if (window.matchMedia("(max-width: 820px)").matches && !momentsOpen && momentsPanel) {
-      momentsPanel.hidden = true;
-    } else if (momentsPanel && window.matchMedia("(min-width: 821px)").matches) {
-      momentsPanel.hidden = false;
-    }
+    if (momentsPanel) momentsPanel.hidden = !momentsOpen;
   });
 
   document.addEventListener("keydown", (event) => {

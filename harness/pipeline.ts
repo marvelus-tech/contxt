@@ -2,7 +2,7 @@ import { ClaimIndex } from "../pipeline/claims.js";
 import { SessionDiscourseBuffer } from "../pipeline/discourse.js";
 import { buildIntentQuery } from "../pipeline/research.js";
 import type { ResearcherHandle } from "../pipeline/researchers.js";
-import { isCitedFact } from "../pipeline/stages.js";
+import { isCitedFact, recentTopicForKnowledge } from "../pipeline/stages.js";
 import type { ResearchContext } from "../pipeline/types.js";
 import type {
   Claim,
@@ -164,26 +164,44 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       ...(claim.speaker ? { speaker: claim.speaker } : {}),
     });
     if (isRepeat) duplicatesMerged += 1;
+    const researchContext: ResearchContext = {
+      discourse: discourseBuffer.snapshot(claim.endMs),
+    };
+    // Opinions and short follow-ups stay off the topic list unless private knowledge answers them.
+    // Public demo facts would otherwise turn filler lines into slides and regroup the saved debate.
+    let knowledgeFacts: Fact[] | undefined;
     if (claim.checkable === false) {
-      record(
-        claim.endMs,
-        "claimExtractor",
-        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
-        claim.type ?? "not checkable",
-        merged.id,
-        undefined,
-        claim,
+      const pendingTopic: Topic = {
+        id: "pending",
+        title: claim.text,
+        tokens: [],
+        claimIds: [claim.id],
+      };
+      const proposedFacts = await timed("researcher", () =>
+        config.researcher.research(claim, pendingTopic, researchContext),
       );
-      return;
+      factsProposed += proposedFacts.length;
+      const cited = proposedFacts.filter(isCitedFact);
+      factsDroppedForNoSource += proposedFacts.length - cited.length;
+      knowledgeFacts = cited.filter((fact) => fact.provider === "knowledge" || fact.private);
+      if (!knowledgeFacts.length) {
+        record(
+          claim.endMs,
+          "claimExtractor",
+          isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+          claim.type ?? "not checkable",
+          merged.id,
+          undefined,
+          claim,
+        );
+        return;
+      }
     }
     const priorTopicId = topicByMergedClaim.get(merged.id);
     const priorTopic = priorTopicId
       ? topics.find((candidate) => candidate.id === priorTopicId)
       : undefined;
-    const researchContext: ResearchContext = {
-      discourse: discourseBuffer.snapshot(claim.endMs),
-    };
-    const topic =
+    let topic =
       priorTopic ??
       (await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext)));
     if (priorTopic) priorTopic.claimIds.push(claim.id);
@@ -191,7 +209,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     record(claim.endMs, "topicGrouper", "topic-grouped", topic.title, topic.id, undefined, claim);
 
     const existingPage = pages.get(topic.id);
-    let facts: Fact[] = [];
+    let facts: Fact[] = knowledgeFacts ?? [];
     if (priorTopic) {
       record(
         claim.endMs,
@@ -202,7 +220,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
         undefined,
         claim,
       );
-    } else {
+    } else if (!knowledgeFacts) {
       const proposedFacts = await timed("researcher", () =>
         config.researcher.research(claim, topic, researchContext),
       );
@@ -214,7 +232,28 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     const skipPageWithoutCitations =
       config.researchHandle.id.startsWith("web:") ||
       config.researchHandle.id === "hybrid-live";
-    if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
+    if (claim.checkable === false && facts.length === 0) {
+      record(
+        claim.endMs,
+        "claimExtractor",
+        isRepeat ? "repeat-not-checkable" : "claim-not-checkable",
+        claim.type ?? "not checkable",
+        merged.id,
+        undefined,
+        claim,
+      );
+      return;
+    }
+    const matchedTopic = recentTopicForKnowledge(claim.text, facts, topics, pages);
+    if (matchedTopic && matchedTopic.id !== topic.id) {
+      if (!pages.has(topic.id) && topics[topics.length - 1]?.id === topic.id) topics.pop();
+      topic.claimIds = topic.claimIds.filter((id) => id !== claim.id);
+      matchedTopic.claimIds.push(claim.id);
+      topic = matchedTopic;
+      topicByMergedClaim.set(merged.id, topic.id);
+    }
+    const pageForTopic = pages.get(topic.id);
+    if (!pageForTopic && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
         researchSkippedEmptyQuery += 1;
@@ -242,11 +281,11 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     }
 
     const built = await timed("pageBuilder", () =>
-      config.pageBuilder.build({ claim, topic, facts, existingPage }),
+      config.pageBuilder.build({ claim, topic, facts, existingPage: pageForTopic }),
     );
     pages.set(topic.id, built.page);
-    const action = existingPage ? "updated" : "created";
-    if (existingPage) pagesUpdated += 1;
+    const action = pageForTopic ? "updated" : "created";
+    if (pageForTopic) pagesUpdated += 1;
     else pagesCreated += 1;
     const seconds = (globalThis.performance.now() - claimReceived) / 1_000;
     claimToPageSeconds.push({

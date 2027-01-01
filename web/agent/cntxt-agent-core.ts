@@ -86,6 +86,7 @@ export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promis
 export interface CntxtAgentOptions {
   siteBaseUrl: string;
   fetchImpl?: FetchLike;
+  getApiContext?: () => Promise<{ apiBase: string; token: string | null }>;
 }
 
 /** Infer github.io cntxt root from a canonical link or pathname. */
@@ -132,6 +133,27 @@ export function createCntxtAgent(options: CntxtAgentOptions) {
   const siteBaseUrl = options.siteBaseUrl.endsWith("/")
     ? options.siteBaseUrl
     : `${options.siteBaseUrl}/`;
+
+  async function apiCall(path: string, init: RequestInit = {}): Promise<unknown> {
+    if (!options.getApiContext) {
+      throw new Error("Account API is not available in this agent context.");
+    }
+    const ctx = await options.getApiContext();
+    if (!ctx.apiBase) throw new Error("Account API is not configured on this site.");
+    if (!ctx.token) throw new Error("Sign in required.");
+    const headers = new Headers(init.headers);
+    headers.set("authorization", `Bearer ${ctx.token}`);
+    if (init.body && !headers.has("content-type") && !(init.body instanceof FormData)) {
+      headers.set("content-type", "application/json");
+    }
+    const response = await fetchImpl(`${ctx.apiBase.replace(/\/$/, "")}${path}`, {
+      ...init,
+      headers,
+    });
+    const body = (await response.json()) as { error?: string };
+    if (!response.ok) throw new Error(body?.error ?? `API ${response.status}`);
+    return body;
+  }
 
   async function listPublicSessions(): Promise<PublicSessionEntry[]> {
     const url = joinBase(siteBaseUrl, "sessions/sessions.json");
@@ -240,6 +262,46 @@ export function createCntxtAgent(options: CntxtAgentOptions) {
         if (!resolved) return { ok: false, key, url: null };
         return { ok: true, key: resolved.key, url: resolved.url, label: resolved.label };
       }
+      case "cntxt_list_knowledge_bases":
+        return apiCall("/api/knowledge-bases");
+      case "cntxt_create_knowledge_base":
+        return apiCall("/api/knowledge-bases", {
+          method: "POST",
+          body: JSON.stringify({ name: String(input.name ?? "") }),
+        });
+      case "cntxt_import_website": {
+        const id = String(input.knowledgeBaseId ?? input.id ?? "");
+        const created = (await apiCall(`/api/knowledge-bases/${encodeURIComponent(id)}/sources/website`, {
+          method: "POST",
+          body: JSON.stringify({ url: String(input.url ?? "") }),
+        })) as { source?: { id?: string } };
+        const sourceId = created.source?.id;
+        if (!sourceId) return created;
+        let last: unknown = created;
+        for (let i = 0; i < 4000; i += 1) {
+          last = await apiCall(
+            `/api/knowledge-bases/${encodeURIComponent(id)}/sources/${encodeURIComponent(sourceId)}/crawl-step`,
+            { method: "POST", body: "{}" },
+          );
+          if ((last as { done?: boolean }).done) break;
+        }
+        return last;
+      }
+      case "cntxt_start_file_session": {
+        const start = (globalThis as { __cntxtStartFileSession?: (url: string) => Promise<unknown> }).__cntxtStartFileSession;
+        if (typeof start !== "function") {
+          return { ok: false, error: "Open the record page to play an audio file." };
+        }
+        return start(String(input.audioUrl ?? input.url ?? ""));
+      }
+      case "cntxt_retrieve_knowledge":
+        return apiCall("/api/knowledge/retrieve", {
+          method: "POST",
+          body: JSON.stringify({
+            text: String(input.text ?? ""),
+            knowledgeBaseIds: Array.isArray(input.knowledgeBaseIds) ? input.knowledgeBaseIds : [],
+          }),
+        });
       default:
         throw new Error(`unknown tool: ${name}`);
     }
@@ -301,6 +363,65 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
         key: { type: "string", description: "Route key from cntxt_describe publicRoutes." },
       },
       required: ["key"],
+      additionalProperties: false,
+    },
+    readOnly: true,
+  },
+  {
+    name: "cntxt_list_knowledge_bases",
+    description: "List the signed-in user's private knowledge bases.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    readOnly: true,
+  },
+  {
+    name: "cntxt_create_knowledge_base",
+    description: "Create a named private knowledge base for the signed-in user.",
+    inputSchema: {
+      type: "object",
+      properties: { name: { type: "string", description: "Knowledge base name." } },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+  },
+  {
+    name: "cntxt_import_website",
+    description:
+      "Import a website into a knowledge base by crawling same-site pages, then return included links and counts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        knowledgeBaseId: { type: "string" },
+        url: { type: "string", description: "Public http or https website address." },
+      },
+      required: ["knowledgeBaseId", "url"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+  },
+  {
+    name: "cntxt_start_file_session",
+    description: "Start a record session by playing an audio file URL through the same live transcription path as the microphone.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        audioUrl: { type: "string", description: "http or https URL of an mp3, wav, m4a, or opus file." },
+      },
+      required: ["audioUrl"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+  },
+  {
+    name: "cntxt_retrieve_knowledge",
+    description: "Retrieve cited passages from selected private knowledge bases for a spoken topic.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        knowledgeBaseIds: { type: "array", items: { type: "string" } },
+      },
+      required: ["text", "knowledgeBaseIds"],
       additionalProperties: false,
     },
     readOnly: true,

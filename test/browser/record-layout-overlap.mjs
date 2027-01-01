@@ -10,8 +10,10 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright";
 
 const root = resolve(import.meta.dirname, "../..");
+const API = "https://contxt-api.marvelus.workers.dev";
 
 const VIEWPORTS = [
+  { name: "narrow", width: 320, height: 700 },
   { name: "small", width: 360, height: 740 },
   { name: "mobile", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
@@ -50,10 +52,8 @@ async function prepPublishedTree() {
 
 async function setPhase(page, phase) {
   await page.evaluate((next) => {
-    const dock = document.querySelector(".record-dock");
-    const layout = document.querySelector(".record-layout");
-    dock?.classList.remove("is-capturing", "is-live", "is-paused", "is-post-session", "is-metering");
-    layout?.classList.remove("is-capturing", "is-post-session");
+    const mapped = next === "empty" ? "idle" : next;
+    window.dispatchEvent(new CustomEvent("cntxt-record-phase", { detail: mapped }));
     const actions = document.getElementById("session-actions");
     if (next === "empty") {
       document.getElementById("record-coach")?.removeAttribute("hidden");
@@ -62,15 +62,10 @@ async function setPhase(page, phase) {
     }
     document.getElementById("record-coach")?.setAttribute("hidden", "");
     if (next === "stopped") {
-      dock?.classList.add("is-post-session");
-      layout?.classList.add("is-post-session");
       if (actions) actions.hidden = false;
       return;
     }
-    dock?.classList.add("is-capturing", "is-metering");
-    layout?.classList.add("is-capturing");
-    if (next === "paused") dock?.classList.add("is-paused");
-    else dock?.classList.add("is-live");
+    document.querySelector(".record-dock")?.classList.add("is-metering");
     if (actions) actions.hidden = true;
   }, phase);
 }
@@ -87,16 +82,16 @@ async function injectLiveCards(page) {
         .map(
           (n) => `
         <article class="topic-slide${n === 4 ? " is-active" : ""}" data-page-id="demo-${n}">
-          <div class="topic-slide__frame topic-slide__frame--present">
-            <div class="topic-slide__visual-wrap">
-              <div class="topic-slide__visual">
+          <div class="topic-slide__frame topic-slide__frame--present slide-layout slide-layout--image-split" data-layout="image-split">
+            <div class="slide-layout__media">
+              <figure class="slide-media is-portrait">
                 <img class="topic-slide__img" alt="Portrait" width="320" height="400"
                   src="data:image/svg+xml,${encodeURIComponent(
                     `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='400'><rect width='320' height='400' fill='#c5b8a5'/><circle cx='160' cy='130' r='70' fill='#8d6b4f'/><rect x='70' y='220' width='180' height='160' fill='#3d4a63'/></svg>`,
                   )}">
-              </div>
+              </figure>
             </div>
-            <div class="topic-slide__body">
+            <div class="topic-slide__body slide-layout__body">
               <div class="topic-slide__heading">
                 <p class="topic-slide__eyebrow">You · 0:27</p>
                 <h3 class="topic-slide__title">George H. W. Bush vomiting incident</h3>
@@ -185,6 +180,90 @@ async function scrollClear(page, selector, label) {
   }
 }
 
+async function assertMeterClearOfTimer(page, label) {
+  const result = await page.evaluate(() => {
+    const timer = document.querySelector(".record-timer");
+    const spectrum = document.querySelector(".record-spectrum");
+    if (!timer || !spectrum) return { missing: true };
+    const timerBox = timer.getBoundingClientRect();
+    const spectrumBox = spectrum.getBoundingClientRect();
+    const segs = [...document.querySelectorAll(".record-spectrum__seg")]
+      .map((seg) => seg.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    const painted = segs.reduce(
+      (acc, box) => ({
+        top: Math.min(acc.top, box.top),
+        bottom: Math.max(acc.bottom, box.bottom),
+        left: Math.min(acc.left, box.left),
+        right: Math.max(acc.right, box.right),
+      }),
+      { top: Infinity, bottom: -Infinity, left: Infinity, right: -Infinity },
+    );
+    const hit = document.elementFromPoint(
+      Math.round(timerBox.left + Math.min(24, timerBox.width / 2)),
+      Math.round(timerBox.top + timerBox.height / 2),
+    );
+    return {
+      missing: false,
+      mobile: window.innerWidth <= 820,
+      timerBottom: timerBox.bottom,
+      spectrumTop: spectrumBox.top,
+      spectrumWidth: spectrumBox.width,
+      viewport: window.innerWidth,
+      paintedTop: painted.top,
+      paintedBottom: painted.bottom,
+      paintedLeft: painted.left,
+      timerRight: timerBox.right,
+      hitTimer: Boolean(hit && (timer === hit || timer.contains(hit))),
+      hitClass: hit?.className ?? "",
+    };
+  });
+  assert.ok(!result.missing, `${label}: timer or meter missing`);
+  assert.ok(result.hitTimer, `${label}: timer is covered by ${result.hitClass}`);
+  if (result.mobile) {
+    assert.ok(
+      result.paintedTop >= result.timerBottom - 1,
+      `${label}: meter segments paint over the timer (seg.top=${result.paintedTop}, timer.bottom=${result.timerBottom})`,
+    );
+    assert.ok(
+      result.spectrumTop >= result.timerBottom - 1,
+      `${label}: meter is not below the timer`,
+    );
+    assert.ok(
+      result.spectrumWidth <= Math.min(180, result.viewport * 0.55),
+      `${label}: meter is too wide (${result.spectrumWidth}px)`,
+    );
+  } else {
+    assert.ok(
+      result.paintedLeft >= result.timerRight - 1,
+      `${label}: meter segments overlap the timer`,
+    );
+  }
+}
+
+async function assertHeaderState(page, phase, label) {
+  const result = await page.evaluate(() => {
+    const cta = document.querySelector(".cntxt-top__end [data-cntxt-record]");
+    const chip = document.getElementById("live-chip");
+    const title = document.getElementById("session-title")?.textContent?.trim() ?? "";
+    const meta = document.getElementById("session-meta");
+    const phaseText = document.getElementById("record-timer-phase");
+    return {
+      headerCta: Boolean(cta),
+      liveChip: Boolean(chip && !chip.hidden && getComputedStyle(chip).display !== "none"),
+      title,
+      metaVisible: Boolean(meta && getComputedStyle(meta).display !== "none"),
+      phaseText: phaseText && !phaseText.hidden ? phaseText.textContent?.trim() ?? "" : "",
+    };
+  });
+  assert.equal(result.headerCta, false, `${label}: record page still shows a header recording control`);
+  assert.equal(result.liveChip, false, `${label}: Live label is still visible`);
+  assert.equal(result.title, "Session", `${label}: heading is ${result.title}`);
+  assert.equal(result.metaVisible, false, `${label}: session status is still shown above the tray`);
+  if (phase === "paused") assert.equal(result.phaseText, "Paused", `${label}: paused status`);
+  if (phase === "reconnecting") assert.equal(result.phaseText, "Reconnecting…", `${label}: reconnecting status`);
+}
+
 async function assertControlReachable(page, selector, label) {
   const hit = await page.evaluate((sel) => {
     const el = document.querySelector(sel);
@@ -247,12 +326,84 @@ async function assertScrollportSeparated(page, label) {
   assert.ok(result.dockPad >= 12, `${label}: recording bar bottom padding is ${result.dockPad}px`);
 }
 
+async function injectTallSlide(page) {
+  await page.evaluate(() => {
+    const deck = document.getElementById("topic-detail");
+    if (!deck) return;
+    deck.innerHTML = `
+      <article class="topic-slide is-active" data-page-id="washu-tall">
+        <div class="topic-slide__frame topic-slide__frame--present slide-layout slide-layout--image-split" data-layout="image-split">
+          <div class="slide-layout__media">
+            <div class="slide-gallery" data-gallery>
+              <div class="slide-gallery__mosaic" data-count="1">
+                <figure class="slide-media slide-media--hero">
+                  <img class="topic-slide__img" alt="Campus" width="960" height="640"
+                    src="data:image/svg+xml,${encodeURIComponent(
+                      `<svg xmlns='http://www.w3.org/2000/svg' width='960' height='640'><rect width='960' height='640' fill='#8eb4d4'/><rect x='180' y='220' width='600' height='280' fill='#d9d3c7'/></svg>`,
+                    )}">
+                </figure>
+              </div>
+              <button type="button" class="slide-gallery__open">View 8 images</button>
+            </div>
+          </div>
+          <div class="topic-slide__body slide-layout__body">
+            <div class="topic-slide__heading">
+              <p class="topic-slide__eyebrow">You · 0:35</p>
+              <h3 class="topic-slide__title">Washington University in St. Louis</h3>
+            </div>
+            <p class="topic-slide__insight">Washington University in St. Louis is a private research university in the St. Louis metropolitan area, Missouri, United States.</p>
+            <ul class="topic-slide__support" aria-label="Supporting context">
+              <li>The university publishes campus visit information for guests and lists upcoming events on its website.</li>
+              <li>Its Danforth Campus sits beside Forest Park in St. Louis.</li>
+            </ul>
+            <p class="spoken-hook">"The debate is taking place before an audience in the athletic complex."</p>
+            <p class="slide-sources" aria-label="Sources"><span class="slide-sources__label">Sources:</span> <a class="topic-slide__source source-chip" href="https://en.wikipedia.org/wiki/Washington_University_in_St._Louis">Wikipedia</a>, <a class="topic-slide__source source-chip" href="https://wustl.edu/visit">Company website</a></p>
+          </div>
+        </div>
+      </article>`;
+  });
+}
+
+async function assertTallSlideClearsDock(page, label) {
+  await injectTallSlide(page);
+  await page.evaluate(() => {
+    const body = document.querySelector(".record-body");
+    if (body) body.scrollTop = 0;
+  });
+  for (const sel of [".spoken-hook", ".slide-sources", ".slide-gallery__open", ".topic-slide__title"]) {
+    await scrollClear(page, sel, `${label} tall`);
+  }
+  await page.evaluate(() => {
+    const body = document.querySelector(".record-body");
+    if (body) body.scrollTop = body.scrollHeight;
+  });
+  const end = await page.evaluate(() => {
+    const dock = document.querySelector(".record-dock").getBoundingClientRect();
+    const sources = document.querySelector(".slide-sources").getBoundingClientRect();
+    const quote = document.querySelector(".spoken-hook").getBoundingClientRect();
+    return {
+      quoteBottom: quote.bottom,
+      sourcesBottom: sources.bottom,
+      dockTop: dock.top,
+    };
+  });
+  assert.ok(
+    end.sourcesBottom <= end.dockTop - 4,
+    `${label}: tall slide Sources stay under the recording bar after scrolling (sources.bottom=${end.sourcesBottom}, dock.top=${end.dockTop})`,
+  );
+  assert.ok(
+    end.quoteBottom <= end.dockTop - 4,
+    `${label}: tall slide quote stays under the recording bar after scrolling (quote.bottom=${end.quoteBottom}, dock.top=${end.dockTop})`,
+  );
+}
+
 async function checkState(page, viewport, phase) {
   const label = `${viewport}-${phase}`;
   await setPhase(page, phase);
   if (phase !== "empty") await injectLiveCards(page);
 
   const snap = await measure(page);
+  await assertHeaderState(page, phase, label);
   await assertScrollportSeparated(page, label);
   if (phase === "stopped") {
     assert.ok(snap.dock, `${label}: save bar missing after stop`);
@@ -265,9 +416,9 @@ async function checkState(page, viewport, phase) {
   if (phase === "empty") {
     await scrollClear(page, "#record-coach", label);
     await scrollClear(page, ".insight-deck__empty", label);
-    await scrollClear(page, "#record-transcript-heading", label);
-    await scrollClear(page, "#transcript-empty", label);
     await assertControlReachable(page, "#btn-mic", label);
+    await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
+    await assertControlReachable(page, "#btn-transcript", label);
     return;
   }
 
@@ -278,12 +429,18 @@ async function checkState(page, viewport, phase) {
     ".topic-slide.is-active .topic-slide__img",
   ];
   for (const sel of cardBits) await scrollClear(page, sel, label);
-  await scrollClear(page, "#record-transcript-heading", label);
-  await scrollClear(page, "#transcript li:last-child", label);
+  await assertTallSlideClearsDock(page, label);
+  await page.locator("#btn-transcript").scrollIntoViewIfNeeded();
+  await assertControlReachable(page, "#btn-transcript", label);
 
-  if (phase === "live" || phase === "paused") {
+  if (phase === "live" || phase === "paused" || phase === "reconnecting") {
+    await assertMeterClearOfTimer(page, label);
     await assertControlReachable(page, "#btn-record-pause", label);
     await assertControlReachable(page, "#btn-record-stop", label);
+    if (page.viewportSize().width < 860) {
+      await assertControlReachable(page, "#nav-toggle", label);
+    }
+    await assertControlReachable(page, "#btn-transcript", label);
   }
   if (phase === "stopped") {
     await scrollClear(page, "#session-actions", label);
@@ -305,9 +462,24 @@ async function main() {
   try {
     for (const viewport of VIEWPORTS) {
       const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+      await context.route(`${API}/**`, async (route) => {
+        if (route.request().url().includes("/api/me")) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ authenticated: true, user: { email: "review@example.com" } }),
+          });
+          return;
+        }
+        await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      });
+      await context.addInitScript((api) => {
+        localStorage.setItem(`cntxt_session_bearer:${api}`, "test-token");
+      }, API);
       const page = await context.newPage();
-      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 });
-      for (const phase of ["empty", "live", "paused", "stopped"]) {
+      await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
+      await page.waitForSelector("#account-chip:not([hidden])", { timeout: 10_000 });
+      for (const phase of ["empty", "live", "paused", "reconnecting", "stopped"]) {
         await checkState(page, viewport.name, phase);
       }
       await context.close();

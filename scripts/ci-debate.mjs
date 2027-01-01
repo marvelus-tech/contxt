@@ -30,6 +30,11 @@ const result = await runReplay({
 });
 
 const { scorecard } = result;
+if ((scorecard.pagesCreated ?? 0) !== 52) {
+  throw new Error(
+    `ci:debate expected the published 52 demo slides, got pagesCreated=${scorecard.pagesCreated}`,
+  );
+}
 if ((scorecard.factsProposed ?? 0) < 1) {
   throw new Error(
     `ci:debate expected cited facts from offline demo researcher, got factsProposed=${scorecard.factsProposed}`,

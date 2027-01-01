@@ -7,10 +7,15 @@ const APP_FILES = [
   "web/app/index.html",
   "web/app/sessions.html",
   "web/app/session.html",
+  "web/app/knowledge.html",
+  "web/app/knowledge-base.html",
+  "web/app/settings.html",
   "web/app/privacy.html",
   "web/app/terms.html",
   "web/app/sign-in.js",
   "web/app/sessions.js",
+  "web/app/knowledge.js",
+  "web/app/knowledge-base.js",
   "web/app/session-view.js",
   "web/app/api-client.js",
   "web/app/api-session.js",
@@ -47,7 +52,7 @@ test("app routes reference api-config and insight workspace", async () => {
   assert.match(sessionsJs, /Intl\.DateTimeFormat/);
   assert.doesNotMatch(sessionsJs, /publish-request/);
   assert.doesNotMatch(sessionsJs, /Request public listing/);
-  assert.match(sessionsJs, /index\.html\?return=/);
+  assert.match(sessionsJs, /\.\.\/app\/\?return=/);
 });
 
 test("sign-in honors return and next query params", async () => {
@@ -91,6 +96,7 @@ test("gated surfaces preserve query string in return path", async () => {
   assert.match(session, /mountAccountChip/);
   const hub = await readApp("web/sessions/index.html");
   assert.match(hub, /location\.pathname\}\$\{location\.search\}/);
+  assert.match(hub, /ensureSignedIn/);
 });
 
 test("account chip signs out via API", async () => {
@@ -120,12 +126,12 @@ test("sessions hub drops public manifest listing", async () => {
   assert.match(hub, /auth-gate\.js/);
 });
 
-test("sessions hub hides sign-in chrome when account chip mounts", async () => {
+test("sessions hub is the signed-in session list", async () => {
   const hub = await readApp("web/sessions/index.html");
-  assert.match(hub, /data-hide-when-signed-in/);
-  assert.match(hub, /data-show-when-signed-in/);
-  assert.match(hub, /My sessions<\/a> to browse or manage/);
-  assert.doesNotMatch(hub, /after sign-in/);
+  assert.match(hub, /id="session-list"/);
+  assert.match(hub, /id="btn-export"/);
+  assert.match(hub, /1992-debate/);
+  assert.doesNotMatch(hub, /My sessions/);
   const chip = await readApp("web/account-chip.js");
   assert.match(chip, /data-hide-when-signed-in/);
   assert.match(chip, /data-show-when-signed-in/);
@@ -145,14 +151,8 @@ test("record auth paths target cntxt app from sessions/record", async () => {
   assert.doesNotMatch(recordJs, /signInPath: "\.\.\/app\/index\.html"/);
 });
 
-test("sessions hub footer sign-in hides when signed in", async () => {
-  const hub = await readApp("web/sessions/index.html");
-  assert.match(hub, /data-hide-when-signed-in><a href="\.\.\/app\/">Sign in<\/a>/);
-});
-
-test("my sessions header uses account chip and hides Sign in when signed in", async () => {
+test("old my sessions URL redirects to Sessions", async () => {
   const html = await readApp("web/app/sessions.html");
-  assert.match(html, /id="account-chip"/);
-  assert.match(html, /data-hide-when-signed-in><a class="cntxt-link" href="index\.html">Sign in<\/a>/);
-  assert.match(html, /mountAccountChip/);
+  assert.match(html, /url=\.\.\/sessions\//);
+  assert.match(html, /location\.replace/);
 });

@@ -685,11 +685,14 @@ details:focus-visible {
   padding-inline: var(--cntxt-gutter);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 1.15rem;
+  text-align: center;
 }
 .cntxt-foot__brand {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.45rem;
   max-width: 22rem;
 }
@@ -713,6 +716,11 @@ details:focus-visible {
 }
 .cntxt-foot--brand .cntxt-foot__grid {
   grid-template-columns: minmax(12rem, 1.4fr) repeat(3, minmax(8rem, 1fr));
+  justify-items: center;
+  text-align: center;
+}
+.cntxt-foot--brand .cntxt-foot__nav {
+  align-items: center;
 }
 .cntxt-foot__label {
   margin: 0 0 0.45rem;
@@ -732,7 +740,7 @@ details:focus-visible {
   padding: 0;
 }
 .cntxt-foot__nav a {
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 500;
   text-decoration: none;
   color: var(--muted);
@@ -741,8 +749,10 @@ details:focus-visible {
   color: var(--accent);
 }
 .cntxt-foot__legal {
+  width: 100%;
   padding-top: 0.95rem;
   border-top: 1px solid var(--line);
+  text-align: center;
 }
 .cntxt-foot__copy {
   margin: 0;
@@ -757,7 +767,7 @@ details:focus-visible {
   color: var(--accent);
 }
 .cntxt-foot__note {
-  margin: 0.35rem 0 0;
+  margin: 0.35rem auto 0;
   font-size: 0.82rem;
   color: var(--muted);
   max-width: 40rem;
@@ -765,6 +775,7 @@ details:focus-visible {
 .cntxt-foot--compact .cntxt-foot__grid {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.35rem 1.15rem;
   align-items: center;
 }
@@ -778,10 +789,25 @@ details:focus-visible {
 .cntxt-foot--compact .cntxt-foot__nav {
   flex-direction: row;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.35rem 1.15rem;
 }
 .cntxt-foot--compact .cntxt-foot__legal {
   padding-top: 0.75rem;
+}
+
+.btn-slideshow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.btn-slideshow svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+.insight-stage__head .transcript-launch {
+  position: static;
 }
 
 body.is-recording-live .cntxt-foot,
@@ -823,6 +849,7 @@ body.deck-shell .cntxt-foot {
 input[type="text"],
 input[type="email"],
 input[type="search"],
+input[type="url"],
 textarea {
   font: inherit;
   color: var(--ink);

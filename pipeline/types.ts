@@ -50,6 +50,7 @@ export interface Topic {
   title: string;
   tokens: string[];
   claimIds: string[];
+  speaker?: string;
 }
 
 export interface Fact {
@@ -58,8 +59,13 @@ export interface Fact {
   sourceTitle?: string;
   publisher?: string;
   rating?: string;
-  provider?: "tavily" | "google-fact-check" | string;
+  provider?: "tavily" | "google-fact-check" | "knowledge" | string;
   publishedDate?: string;
+  citationLabel?: string;
+  pageNumber?: number;
+  knowledgeBaseId?: string;
+  sourceKind?: "website" | "pdf";
+  private?: boolean;
 }
 
 export interface Datapoint {

@@ -93,6 +93,18 @@ export function classifyClaim(text: string, context: { moderator?: boolean } = {
   return { keep: true, type, checkable };
 }
 
+const FOLLOW_UP_STOP = new Set(
+  "a an and are as at be but by did do does for from had has have happened how i if in is it its kids maybe me mine my no of ok okay on or so that the their them then there they this to too was we well were what when where which who why will with yes you your about".split(
+    " ",
+  ),
+);
+
+/** A short rewritten question is worth keeping when it still names a subject. */
+export function isMeaningfulFollowUp(claimText: string): boolean {
+  const tokens = claimText.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+  return tokens.some((token) => token.length > 2 && !FOLLOW_UP_STOP.has(token));
+}
+
 export interface QuestionRewriteResult {
   text: string;
   derivedFromQuestion: boolean;
@@ -134,8 +146,12 @@ export function rewriteQuestionToClaim(
       ? `${subj} ${rest.replace(/\?$/, "")}.`
       : `${subj} ${rest}.`;
   }
-  const canCould = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  const canCould = !declarative && body.match(
+    /^(?:can|could)\s+(.+?)\s+((?:bring|lower|reduce|save|cover|help|make|get|cause|drop|raise|change|affect)\b.*)$/iu,
+  );
   if (canCould) declarative = `${canCould[1]!} can ${canCould[2]!}.`;
+  const canCouldFallback = !declarative && body.match(/^(?:can|could)\s+(.+?)\s+(.+?)$/iu);
+  if (canCouldFallback) declarative = `${canCouldFallback[1]!} can ${canCouldFallback[2]!}.`;
   const thereBe = /^((?:is|are)\s+there\b)/i.test(body);
   const copula = !declarative && !thereBe && body.match(/^(is|are|was|were)\s+(.+?)\s+(.+?)$/iu);
   if (copula) {

@@ -43,6 +43,21 @@ export function extractEntityPhrases(text: string): string[] {
     add(word);
   }
 
+  // Keep numbered names together so "Apollo 11" does not collapse to "Apollo".
+  const numberWord = [...WRITTEN_NUMBER_WORDS].join("|");
+  const numbered = new RegExp(
+    `\\b(${CAP_TOKEN}(?:\\s+${CAP_TOKEN})*)\\s+(\\d{1,3}|${numberWord})\\b`,
+    "gu",
+  );
+  for (const match of text.matchAll(numbered)) {
+    const name = match[1]!;
+    const rawNumber = match[2]!;
+    if (/^(?:1\d{3}|20\d{2})$/.test(rawNumber)) continue;
+    const digits = writtenNumberToDigits(rawNumber);
+    add(`${name} ${digits ?? rawNumber}`);
+    if (digits && digits !== rawNumber) add(`${name} ${rawNumber}`);
+  }
+
   out.sort((a, b) => b.length - a.length || a.localeCompare(b));
   return out;
 }
@@ -238,9 +253,23 @@ function isPlausibleSubjectPhrase(phrase: string): boolean {
 const SUBJECT_VERB =
   /\b(?:is|are|was|were|am|been|being|has|have|had|does|do|did|won|win|wins|became|become|becomes|contains|contain|contained|released|releases|release|played|plays|play|painted|paints|paint|flows|flow|flowed|ran|run|runs|dissolved|dissolves|dissolve|used|uses|known|made|make|makes|served|serve|serves|founded|wrote|write|writes|built|build|builds|created|create|creates|invented|discovered|led|leads|ruled|died|lived|lives|moved|joined|started|began|ended|signed|passed|elected|named|called|located|lies|stands|covers|includes|belongs|orbits|converted|convert|converts)\b/i;
 
+function writtenNumberToDigits(raw: string): string | undefined {
+  const key = raw.toLowerCase();
+  const small: Record<string, number> = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+    eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+    fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+    nineteen: 19, twenty: 20,
+  };
+  if (key in small) return String(small[key]);
+  if (/^\d{1,4}$/.test(raw)) return raw;
+  return undefined;
+}
+
 function stripClaimLead(claimText: string): string {
   return claimText
-    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s*/i, "")
+    .replace(/^\s*(?:i|we)\s+wonder(?:ing)?\s+(?:if|whether|about)?\s*/i, "")
+    .replace(/^\s*(?:if|whether)\s+/i, "")
     .replace(/[.?!]["')\]]?\s*$/u, "")
     .trim();
 }
@@ -268,6 +297,11 @@ export function grammaticalSubjectPhrase(claimText: string): string | undefined 
     .trim();
   if (!nounPhrase) return claimSubjectPhrases(claimText)[0];
   if (nounPhrase.split(/\s+/).length > 8) return claimSubjectPhrases(claimText)[0] ?? nounPhrase;
+  // "which is taking place ... Washington University" is not about the word "which".
+  if (/^(?:which|who|whom|whose|what)$/i.test(nounPhrase)) {
+    const named = claimSubjectPhrases(claimText)[0];
+    if (named) return named;
+  }
   return nounPhrase;
 }
 
@@ -278,6 +312,7 @@ export function subjectLookupPhrases(claimText: string): string[] {
   const add = (raw: string | undefined) => {
     const phrase = (raw ?? "").replace(/\s+/g, " ").trim();
     if (phrase.length < 2) return;
+    if (/^(?:which|who|whom|whose|what)$/i.test(phrase)) return;
     const key = phrase.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
@@ -289,6 +324,11 @@ export function subjectLookupPhrases(claimText: string): string[] {
     }
   };
   const subject = grammaticalSubjectPhrase(claimText);
+  const entities = extractEntityPhrases(stripClaimLead(claimText));
+  // Numbered names such as "Apollo 11" beat a shorter homonym such as "Apollo".
+  for (const phrase of entities) {
+    if (/\b\d{1,3}\b/.test(phrase)) add(phrase);
+  }
   add(subject);
   if (subject) {
     const words = subject.split(/\s+/).filter(Boolean);
@@ -296,7 +336,7 @@ export function subjectLookupPhrases(claimText: string): string[] {
   }
   // Capitalized names/places help with questions rewritten into claims.
   // Skip lowercase n-grams such as "popular programming language".
-  for (const phrase of extractEntityPhrases(stripClaimLead(claimText))) add(phrase);
+  for (const phrase of entities) add(phrase);
   return out;
 }
 
