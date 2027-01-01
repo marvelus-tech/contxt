@@ -8,7 +8,7 @@ import {
   selectKnowledgeCandidates,
 } from "../pipeline/api/knowledge-retrieve.js";
 import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
-import { cleanKnowledgeTitle } from "../pipeline/api/knowledge-html.js";
+import { cleanKnowledgeBody, cleanKnowledgeTitle, extractReadableText } from "../pipeline/api/knowledge-html.js";
 import { recentTopicForKnowledge } from "../pipeline/stages.js";
 
 test("jazz query does not cite unrelated reef portal pages", () => {
@@ -614,6 +614,24 @@ test("spoken burst pipe matches frozen pipe knowledge and cleans the page title"
   assert.equal(facts[0]?.sourceTitle, "Water backup coverage");
   assert.doesNotMatch(facts[0]?.text ?? "", /cookies/i);
   assert.equal(cleanKnowledgeTitle("Mutual", "https://www.libertymutual.com/claims/roadside-assistance"), "Roadside Assistance");
+});
+
+test("knowledge cleanup keeps sign in, log in, and menu inside real sentences", () => {
+  const sentence =
+    "You can sign in to manage a policy, log in after a claim, and open the menu to change coverage.";
+  const cleaned = cleanKnowledgeBody(`Sign in\nLog in\nMenu\n${sentence}`);
+  assert.match(cleaned, /sign in to manage a policy/i);
+  assert.match(cleaned, /log in after a claim/i);
+  assert.match(cleaned, /open the menu to change coverage/i);
+  assert.doesNotMatch(cleaned, /^(?:sign in|log in|menu)\b/i);
+
+  const extracted = extractReadableText(
+    `<html><body><main><p>Sign in</p><p>Menu</p><p>${sentence}</p></main></body></html>`,
+  );
+  assert.match(extracted, /sign in to manage a policy/i);
+  assert.match(extracted, /log in after a claim/i);
+  assert.match(extracted, /open the menu to change coverage/i);
+  assert.doesNotMatch(extracted, /^Sign in\b/);
 });
 
 test("knowledge snippets drop app and quote boilerplate", () => {

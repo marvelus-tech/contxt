@@ -95,6 +95,10 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordHtml, /Play an audio file/);
   assert.match(recordHtml, /id="audio-file"/);
   assert.match(recordCss, /--record-dock-h/);
+  assert.match(recordCss, /\.record-dock\s*\{[^}]*border-top:\s*1px solid var\(--line\)/);
+  assert.match(recordCss, /\.record-dock\s*\{[^}]*box-shadow:\s*0 -10px 30px -18px/);
+  assert.match(recordJs, /stopPending = false/);
+  assert.match(recordJs, /failedPhases\.has\(notice\.phase\)/);
   assert.match(recordHtml, /href="\.\.\/">Sessions/);
   assert.doesNotMatch(recordHtml, /app\/sessions\.html/);
 

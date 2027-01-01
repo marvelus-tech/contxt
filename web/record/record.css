@@ -1228,6 +1228,9 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
   margin: 0.45rem 0 0;
   width: 100%;
   padding: 0.15rem 0 calc(0.9rem + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.18);
 }
 
 @media (max-width: 420px) {
@@ -1235,9 +1238,6 @@ body.record-live .record-layout .insight-stage__head--live .browse-btn:not([hidd
     padding-top: 0;
     padding-bottom: calc(0.8rem + env(safe-area-inset-bottom, 0px));
   }
-  background: #fff;
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -10px 30px -18px rgba(27, 26, 23, 0.18);
 }
 
 .record-dock--instrument {

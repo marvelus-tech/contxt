@@ -875,7 +875,11 @@ const fileControl = bindAudioFile({
     }
     if (notice.phase === "live") startTimer();
     if (notice.phase === "paused") pauseTimer();
-    if (notice.phase === "stopped" || notice.phase === "idle") {
+    // File stop and natural end must clear the shared Stop latch. The mic
+    // callback is the only other place that resets it.
+    if (notice.phase === "stopped" || notice.phase === "idle" || failedPhases.has(notice.phase)) {
+      stopPending = false;
+      setStopTransport(false);
       pauseTimer();
       btnMic.disabled = false;
     }
@@ -936,6 +940,17 @@ btnRecordStop?.addEventListener("click", () => {
   setStopTransport(true);
   workspace.updateLiveContext({ recordPhase: "stopping", isLive: false });
   setTimerPhaseText("stopping");
+  // File stop can finish before this listener runs. Clear the latch if nothing
+  // is still capturing, including after the file ends on its own.
+  queueMicrotask(() => {
+    if (!stopPending) return;
+    if (fileControl.isActive()) return;
+    if (lastMicPhase === "live" || lastMicPhase === "paused" || lastMicPhase === "connecting" || lastMicPhase === "reconnecting" || lastMicPhase === "stopping") {
+      return;
+    }
+    stopPending = false;
+    setStopTransport(false);
+  });
 });
 
 btnRecordAgain?.addEventListener("click", () => {

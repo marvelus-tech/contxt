@@ -27,6 +27,20 @@ export function stripTags(html: string): string {
   return decodeBasicEntities(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
+/** Keep block breaks so a later pass can drop standalone nav lines. */
+function stripTagsKeepLines(html: string): string {
+  return decodeBasicEntities(
+    html
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(?:p|div|li|h[1-6]|tr|section|article|header|footer)>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
 export function extractTitle(html: string): string {
   const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const titleText = match ? stripTags(match[1] ?? "").slice(0, 180) : "";
@@ -58,11 +72,28 @@ export function cleanKnowledgeTitle(title: string, pageUrl = ""): string {
   return clean.slice(0, 120);
 }
 
+const NAV_PHRASE = "(?:skip to (?:main )?content|sign in|log in|menu|search this site)";
+const NAV_LINE = new RegExp(`^(?:${NAV_PHRASE}(?:[\\s|/·•,.-]+|$))+$`, "i");
+const LEADING_NAV_RUN = new RegExp(`^(?:${NAV_PHRASE}\\s+){2,}`, "i");
+
+/** True for a short line that is only navigation or sign-in chrome. */
+function isShortNavLine(line: string): boolean {
+  const clean = line.replace(/\s+/g, " ").trim().replace(/[.:;!?]+$/g, "");
+  if (!clean) return false;
+  if (clean.split(/\s+/).length > 8) return false;
+  return NAV_LINE.test(clean);
+}
+
 export function cleanKnowledgeBody(text: string): string {
-  return String(text ?? "")
+  const kept = String(text ?? "")
+    .split(/\r?\n|(?<=[.!?])\s+/)
+    .map((line) => line.replace(LEADING_NAV_RUN, "").trim())
+    .filter((line) => line && !isShortNavLine(line));
+  return kept
+    .join(" ")
     .replace(/[\u2014\u2013]/g, ", ")
     .replace(/\b(?:accept(?: all)? cookies|cookie (?:policy|settings|preferences)|we use cookies|manage cookies|privacy preference center)\b[\s\S]{0,180}?(?:\.|$)/gi, " ")
-    .replace(/\b(?:skip to (?:main )?content|sign in|log in|menu|search this site)\b/gi, " ")
+    .replace(/\b(?:skip to (?:main )?content|search this site)\b/gi, " ")
     .replace(/\b(?:download our (?:mobile )?app|view all coverages|begin your free online quote|start your bundled quote today to see how much you could save|get a quote|check your claim status|track your home claim)\b[^.!?]*[.!?]?/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -230,11 +261,11 @@ export function extractReadableText(html: string): string {
   );
   region = stripChromeBlocks(region);
   region = region
-    .replace(/<\/h[1-6]>/gi, ". ")
-    .replace(/<\/p>/gi, ". ")
-    .replace(/<br\s*\/?>/gi, ". ")
-    .replace(/<\/li>/gi, ". ");
-  return cleanKnowledgeBody(stripTags(region).replace(/\s+([,.;:!?])/g, "$1")).slice(0, 40_000);
+    .replace(/<\/h[1-6]>/gi, ".\n")
+    .replace(/<\/p>/gi, ".\n")
+    .replace(/<br\s*\/?>/gi, ".\n")
+    .replace(/<\/li>/gi, ".\n");
+  return cleanKnowledgeBody(stripTagsKeepLines(region).replace(/[^\S\n]+([,.;:!?])/g, "$1")).slice(0, 40_000);
 }
 
 export function extractLinks(html: string, baseUrl: string): string[] {
