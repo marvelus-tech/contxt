@@ -90,6 +90,11 @@ test("record page has unique SEO, no em dashes, and flat deploy imports", async 
   assert.match(recordCss, /\.record-layout\.is-post-session/);
   assert.match(recordJs, /is-post-session/);
   assert.match(recordHtml, /record-coach/);
+  assert.match(recordHtml, /Start talking\. Relevant context appears here\./);
+  assert.doesNotMatch(recordHtml, /Wikipedia can check/);
+  assert.match(recordHtml, /Play an audio file/);
+  assert.match(recordHtml, /id="audio-file"/);
+  assert.match(recordCss, /--record-dock-h/);
   assert.match(recordHtml, /href="\.\.\/">Sessions/);
   assert.doesNotMatch(recordHtml, /app\/sessions\.html/);
 

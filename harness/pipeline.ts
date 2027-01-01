@@ -2,7 +2,7 @@ import { ClaimIndex } from "../pipeline/claims.js";
 import { SessionDiscourseBuffer } from "../pipeline/discourse.js";
 import { buildIntentQuery } from "../pipeline/research.js";
 import type { ResearcherHandle } from "../pipeline/researchers.js";
-import { isCitedFact } from "../pipeline/stages.js";
+import { isCitedFact, recentTopicForKnowledge } from "../pipeline/stages.js";
 import type { ResearchContext } from "../pipeline/types.js";
 import type {
   Claim,
@@ -201,7 +201,7 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     const priorTopic = priorTopicId
       ? topics.find((candidate) => candidate.id === priorTopicId)
       : undefined;
-    const topic =
+    let topic =
       priorTopic ??
       (await timed("topicGrouper", () => config.grouper.group(claim, topics, researchContext)));
     if (priorTopic) priorTopic.claimIds.push(claim.id);
@@ -244,7 +244,16 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
       );
       return;
     }
-    if (!existingPage && facts.length === 0 && skipPageWithoutCitations) {
+    const matchedTopic = recentTopicForKnowledge(claim.text, facts, topics, pages);
+    if (matchedTopic && matchedTopic.id !== topic.id) {
+      if (!pages.has(topic.id) && topics[topics.length - 1]?.id === topic.id) topics.pop();
+      topic.claimIds = topic.claimIds.filter((id) => id !== claim.id);
+      matchedTopic.claimIds.push(claim.id);
+      topic = matchedTopic;
+      topicByMergedClaim.set(merged.id, topic.id);
+    }
+    const pageForTopic = pages.get(topic.id);
+    if (!pageForTopic && facts.length === 0 && skipPageWithoutCitations) {
       const query = buildIntentQuery(claim, topic, researchContext);
       if (query === null) {
         researchSkippedEmptyQuery += 1;
@@ -272,11 +281,11 @@ export function createPipelineSession(config: PipelineSessionConfig): PipelineSe
     }
 
     const built = await timed("pageBuilder", () =>
-      config.pageBuilder.build({ claim, topic, facts, existingPage }),
+      config.pageBuilder.build({ claim, topic, facts, existingPage: pageForTopic }),
     );
     pages.set(topic.id, built.page);
-    const action = existingPage ? "updated" : "created";
-    if (existingPage) pagesUpdated += 1;
+    const action = pageForTopic ? "updated" : "created";
+    if (pageForTopic) pagesUpdated += 1;
     else pagesCreated += 1;
     const seconds = (globalThis.performance.now() - claimReceived) / 1_000;
     claimToPageSeconds.push({

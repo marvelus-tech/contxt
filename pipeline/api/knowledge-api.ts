@@ -6,12 +6,12 @@ import {
   runCrawlBatch,
   type CrawlState,
 } from "./knowledge-crawl.js";
+import { cleanKnowledgeBody, cleanKnowledgeTitle } from "./knowledge-html.js";
 import { KNOWLEDGE_LIMITS } from "./knowledge-limits.js";
 import { extractPdfText, validateClientPdfPages } from "./knowledge-pdf.js";
 import {
   chunkText,
   contentTokens,
-  mergeKnowledgeAndPublicFacts,
   pdfTopicTitle,
   retrieveKnowledgeFacts,
   selectKnowledgeCandidates,
@@ -300,10 +300,11 @@ async function storePageChunks(
     const existing = await chunkCount(env, sourceId, generation);
     const budget = fairPageBudget(existing, included);
     if (budget <= 0) break;
-    const pieces = chunkText(page.text, KNOWLEDGE_LIMITS.chunkChars, budget).map((text) => ({
+    const cleanTitle = cleanKnowledgeTitle(page.title, page.url) || page.title;
+    const pieces = chunkText(cleanKnowledgeBody(page.text), KNOWLEDGE_LIMITS.chunkChars, budget).map((text) => ({
       text,
       url: page.url,
-      title: page.title,
+      title: cleanTitle,
     }));
     await insertChunks(env, userId, baseId, sourceId, generation, pieces, budget);
     included += 1;
@@ -370,27 +371,41 @@ export async function researchWithKnowledge(
   context = "",
 ): Promise<Fact[]> {
   const followUp =
-    contentTokens(text).length < 4 || /^(?:that|this|it|they|those|these)\b/i.test(text.trim());
+    Boolean(context) &&
+    (contentTokens(text).length < 5 ||
+      /\?\s*$/.test(text.trim()) ||
+      /^[a-z]/.test(text.trim()) ||
+      /^(?:that|this|it|they|those|these|what|how|and|does|do|is|are|was|were|unless|although|as)\b/i.test(text.trim()));
   let knowledge: Fact[] = [];
   try {
-    if (followUp && context) {
+    knowledge = await retrieveUserKnowledge(env, user.id, text.trim(), knowledgeBaseIds);
+    if (!knowledge.length && followUp) {
       knowledge = await retrieveUserKnowledge(
         env,
         user.id,
         `${text} ${context}`.trim(),
         knowledgeBaseIds,
-        text.trim(),
+        `${text} ${context}`.trim(),
       );
-    }
-    if (!knowledge.length) {
-      knowledge = await retrieveUserKnowledge(env, user.id, text.trim(), knowledgeBaseIds);
     }
   } catch (err) {
     console.error(JSON.stringify({ message: "knowledge retrieve error", err: String(err) }));
   }
   const publicFacts = await publicResearch();
-  if (!knowledge.length) return publicFacts;
-  return mergeKnowledgeAndPublicFacts(knowledge, publicFacts);
+  const distinctive = contentTokens(text).filter((token) => token.length >= 5);
+  const relatedPublic = publicFacts.filter((fact) => {
+    const hay = new Set(contentTokens(`${fact.text} ${fact.sourceTitle ?? ""} ${fact.sourceUrl ?? ""}`));
+    const shared = distinctive.filter((token) => hay.has(token)).length;
+    if (knowledgeBaseIds.length) {
+      const titleHay = new Set(contentTokens(`${fact.sourceTitle ?? ""} ${fact.sourceUrl ?? ""}`));
+      const titleHit = distinctive.some((token) => titleHay.has(token));
+      return titleHit && shared >= Math.min(2, distinctive.length || 2);
+    }
+    return contentTokens(text).some((token) => hay.has(token));
+  });
+  if (!knowledge.length) return knowledgeBaseIds.length ? relatedPublic : publicFacts;
+  // A knowledge hit already answers the line. A loosely overlapping web page should not share the slide.
+  return knowledge.slice(0, 3);
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -705,9 +720,9 @@ export async function handleKnowledgeApi(
       .bind(id, base.id, user.id, filename, filename, r2Key, extracted.pageCount, extracted.pages.length)
       .run();
     const chunkRows = extracted.pages.flatMap((page) =>
-      chunkText(page.text, KNOWLEDGE_LIMITS.chunkChars, 12).map((text) => ({
+      chunkText(cleanKnowledgeBody(page.text), KNOWLEDGE_LIMITS.chunkChars, 12).map((text) => ({
         text,
-        title: pdfTopicTitle(page.text, page.pageNumber),
+        title: cleanKnowledgeTitle(pdfTopicTitle(page.text, page.pageNumber)) || pdfTopicTitle(page.text, page.pageNumber),
         pageNumber: page.pageNumber,
       })),
     );

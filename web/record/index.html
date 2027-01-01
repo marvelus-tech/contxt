@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CNTXT | Session</title>
-  <meta name="description" content="Record a live CNTXT session. Finished sentences become cited topic slides with Wikipedia facts while you speak.">
+  <meta name="description" content="Record a live CNTXT session. Finished sentences become cited topic slides from your sources while you speak.">
   <link rel="canonical" href="https://marvelus-tech.github.io/cntxt/sessions/record/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://marvelus-tech.github.io/cntxt/sessions/record/">
   <meta property="og:title" content="CNTXT | Session">
-  <meta property="og:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
+  <meta property="og:description" content="Speak naturally and see cited topic slides appear from your sources while you talk.">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="CNTXT | Session">
-  <meta name="twitter:description" content="Speak naturally and see cited Wikipedia facts appear as topic slides while you talk.">
+  <meta name="twitter:description" content="Talk through a topic and see cited slides appear from your sources as you speak.">
   <meta name="theme-color" content="#f6f4ef">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="icon" href="../../favicon.ico" sizes="32x32">
@@ -58,8 +58,8 @@
   <main class="cntxt-main session-layout record-layout">
     <aside class="record-coach" id="record-coach" hidden aria-labelledby="record-coach-heading">
       <div class="record-coach__inner">
-        <h2 id="record-coach-heading" class="record-coach__title">Try a fact Wikipedia can check</h2>
-        <p class="record-coach__body">Say something Wikipedia can verify, with a name, date, or number. Example: "In 1992 the federal budget deficit was over $300 billion."</p>
+        <h2 id="record-coach-heading" class="record-coach__title">Start talking</h2>
+        <p class="record-coach__body">Start talking. Relevant context appears here.</p>
         <button type="button" class="btn-tonal record-coach__dismiss" id="btn-dismiss-coach">Got it</button>
       </div>
     </aside>
@@ -67,7 +67,9 @@
     <div class="session-head session-head--slim page-head">
       <h1 id="session-title" class="page-title">Session</h1>
       <p class="session-meta" id="session-meta" hidden>Tap Record when you are ready to speak</p>
-      <p class="session-research-info__body sr-only" id="research-note" aria-hidden="true">Wikipedia · 0 lookups</p>
+      <button type="button" id="btn-play-audio" class="record-file-btn">Play an audio file</button>
+      <input id="audio-file" type="file" accept="audio/mpeg,audio/wav,audio/mp4,audio/ogg,audio/opus,.mp3,.wav,.m4a,.opus" hidden>
+      <p class="session-research-info__body sr-only" id="research-note" aria-hidden="true">Lookups · 0</p>
       <details class="record-knowledge" id="record-knowledge">
         <summary>Knowledge for this session</summary>
         <p class="muted" id="record-knowledge-help">Your knowledge bases are on for this session. Untick any you want to leave out. Public research still runs.</p>

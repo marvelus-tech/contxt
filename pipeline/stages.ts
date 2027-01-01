@@ -362,6 +362,82 @@ function escapeHtml(value: string): string {
   );
 }
 
+const TOPIC_STOP = new Set([
+  "about", "after", "insurance", "coverage", "policy", "liberty", "mutual", "people", "their", "there",
+  "would", "could", "should", "because", "really", "going", "thing", "things",
+]);
+
+function distinctiveTopicTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 5 && !TOPIC_STOP.has(token));
+}
+
+function isKnowledgeFact(fact: { provider?: string; private?: boolean }): boolean {
+  return fact.provider === "knowledge" || fact.private === true;
+}
+
+/** Reuse a recent knowledge slide when the new line maps to the same page or topic. */
+export function recentTopicForKnowledge(
+  claimText: string,
+  facts: { sourceUrl?: string | null; sourceTitle?: string; provider?: string; private?: boolean }[],
+  topics: Topic[],
+  pages: Map<string, { facts: { sourceUrl?: string; sourceTitle?: string; provider?: string; private?: boolean }[]; title: string; claims: { text: string }[] }>,
+): Topic | undefined {
+  const knowledge = facts.filter(isKnowledgeFact);
+  if (!knowledge.length || !topics.length) return undefined;
+  const urls = new Set(knowledge.map((fact) => fact.sourceUrl).filter((url): url is string => Boolean(url)));
+  const claimTokens = new Set(distinctiveTopicTokens(claimText));
+  const familyOf = (text: string) => {
+    if (/\b(?:water|pipe|burst|froze|frozen|sump|sewer|leak)\b/i.test(text)) return "water";
+    if (/\bbundl/i.test(text)) return "bundle";
+    if (/\b(?:renters?|landlord|belongings)\b/i.test(text)) return "renters";
+    if (/\b(?:righttrack|ridetrak|ride ?trak)\b/i.test(text) || /righttrack|auto-insurance\/discounts/i.test(text)) return "righttrack";
+    if (/\bclaims?\b/i.test(text)) return "claims";
+    if (/\b(?:roadside|towing|tow)\b/i.test(text)) return "roadside";
+    return "";
+  };
+  const claimFamily = familyOf(`${claimText} ${knowledge.map((fact) => `${fact.sourceTitle ?? ""} ${fact.sourceUrl ?? ""}`).join(" ")}`);
+  const followUp = /^(?:and|it|they|that|this|unless|although|also|as|is|are)\b/i.test(claimText.trim()) || /^[a-z]/.test(claimText.trim()) || claimText.trim().split(/\s+/).length <= 8;
+  if (followUp) {
+    for (const topic of [...topics].reverse()) {
+      const page = pages.get(topic.id);
+      if (!page?.facts.some((fact) => isKnowledgeFact(fact))) continue;
+      const pageFamily = familyOf(`${page.title} ${page.claims.map((claim) => claim.text).join(" ")} ${page.facts.map((fact) => fact.sourceUrl ?? "").join(" ")}`);
+      if (claimFamily && pageFamily && claimFamily === pageFamily) return topic;
+      if (!claimFamily) return topic;
+      break;
+    }
+  }
+  if (claimFamily) {
+    for (const topic of [...topics].reverse()) {
+      const page = pages.get(topic.id);
+      if (!page) continue;
+      const pageFamily = familyOf(`${page.title} ${page.claims.map((claim) => claim.text).join(" ")} ${page.facts.map((fact) => fact.sourceUrl ?? "").join(" ")}`);
+      if (pageFamily && pageFamily === claimFamily) return topic;
+    }
+  }
+  for (const topic of [...topics].reverse()) {
+    const page = pages.get(topic.id);
+    if (page?.facts.some((fact) => fact.sourceUrl && urls.has(fact.sourceUrl))) return topic;
+  }
+  const recent = topics.slice(-8).reverse();
+  for (const topic of recent) {
+    const page = pages.get(topic.id);
+    if (!page) continue;
+    const pageTokens = new Set([
+      ...topic.tokens,
+      ...distinctiveTopicTokens(page.title),
+      ...page.claims.flatMap((claim) => distinctiveTopicTokens(claim.text)),
+    ]);
+    const shared = [...claimTokens].filter((token) => pageTokens.has(token));
+    if (shared.length >= 2) return topic;
+  }
+  return undefined;
+}
+
 function usableTopicPhrase(phrase: string): boolean {
   const clean = phrase.replace(/\s+/g, " ").trim();
   const words = clean.split(" ").filter(Boolean);
@@ -525,6 +601,31 @@ export function topicTitleFromClaim(claimText: string): string {
   return displayPageTitle("", claimText);
 }
 
+function knowledgeSlideTitle(facts: Fact[], topicTitle: string, claimText: string): string {
+  const knowledgeTitle = facts.find((fact) => isKnowledgeFact(fact) && fact.sourceTitle)?.sourceTitle ?? "";
+  if (!facts.some((fact) => isKnowledgeFact(fact))) return displayPageTitle(topicTitle, claimText);
+  let cleaned = knowledgeTitle
+    .replace(/\s*[|\-]\s*Liberty Mutual(?: Insurance)?\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || /^(?:liberty mutual(?: insurance)?|mutual|liberty|insurance)$/i.test(cleaned)) {
+    const sourceUrl = facts.find((fact) => isKnowledgeFact(fact) && fact.sourceUrl)?.sourceUrl ?? "";
+    try {
+      const slug = new URL(sourceUrl).pathname.split("/").filter(Boolean).pop() ?? "";
+      cleaned = slug.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (char) => char.toUpperCase()).trim();
+    } catch {
+      cleaned = "";
+    }
+  }
+  if (cleaned.split(/\s+/).filter(Boolean).length >= 2) return shortCompleteTitle(cleaned);
+  if (cleaned.length >= 8 && !/^(?:mutual|liberty|insurance|coverage|policy)$/i.test(cleaned)) return shortCompleteTitle(cleaned);
+  const fallback = displayPageTitle(topicTitle, claimText);
+  if (fallback.split(/\s+/).filter(Boolean).length >= 2 && !/^(?:liberty mutual(?: insurance)?|mutual)$/i.test(fallback)) return fallback;
+  const claimTitle = shortCompleteTitle(claimText);
+  if (!/^(?:liberty mutual(?: insurance)?|mutual)$/i.test(claimTitle)) return claimTitle;
+  return cleaned || claimTitle;
+}
+
 function pageClaim(claim: Claim): PageClaim {
   return {
     id: claim.id,
@@ -566,6 +667,14 @@ export class HtmlPageBuilder implements PageBuilder {
     const page: Page = input.existingPage
       ? {
           ...input.existingPage,
+          title: (() => {
+            const next = knowledgeSlideTitle(input.facts, input.topic.title, input.claim.text);
+            const current = input.existingPage.title;
+            if (input.facts.some((fact) => isKnowledgeFact(fact)) && next.split(/\s+/).filter(Boolean).length >= 2) {
+              if (current.split(/\s+/).filter(Boolean).length < 2 || current === input.claim.text || current.length > 48 || /^(?:liberty mutual(?: insurance)?|mutual)$/i.test(current)) return next;
+            }
+            return current.split(/\s+/).filter(Boolean).length < 2 ? next : current;
+          })(),
           currentClaim: input.claim.text,
           currentSpeaker: input.claim.speaker,
           claimIds: [...input.existingPage.claimIds, input.claim.id],
@@ -583,7 +692,7 @@ export class HtmlPageBuilder implements PageBuilder {
       : {
           id: `page-${input.topic.id}`,
           topicId: input.topic.id,
-          title: displayPageTitle(input.topic.title, input.claim.text),
+          title: knowledgeSlideTitle(input.facts, input.topic.title, input.claim.text),
           currentClaim: input.claim.text,
           currentSpeaker: input.claim.speaker,
           claimIds: [input.claim.id],

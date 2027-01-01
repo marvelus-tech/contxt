@@ -1,5 +1,5 @@
 import type { Fact } from "../types.js";
-import { isCommunityOrUtilityUrl, stripMarkup } from "./knowledge-html.js";
+import { cleanKnowledgeBody, cleanKnowledgeTitle, isCommunityOrUtilityUrl, stripMarkup } from "./knowledge-html.js";
 import { KNOWLEDGE_LIMITS, KNOWLEDGE_PDF_CITATION_HOST } from "./knowledge-limits.js";
 
 export interface KnowledgeChunkRow {
@@ -44,11 +44,23 @@ export function contentTokens(text: string): string[] {
 }
 
 export function cleanKnowledgeSnippet(text: string): string {
-  return stripMarkup(text)
-    .replace(/\[\s*citation needed\s*\]/gi, " ")
-    .replace(/\?\./g, "?")
-    .replace(/\s+/g, " ")
-    .trim();
+  return cleanKnowledgeBody(
+    stripMarkup(text)
+      .replace(/\[\s*citation needed\s*\]/gi, " ")
+      .replace(/\?\./g, "?")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+}
+
+function focusCovered(tokens: string[], present: (token: string) => boolean): boolean {
+  const distinctive = tokens.filter((token) => !weakQueryToken(token));
+  if (!distinctive.length) return true;
+  const hits = distinctive.filter((token) => present(token)).length;
+  // Spoken lines include extra words such as "overnight" or "morning".
+  // Require most of the distinctive words, not every one.
+  if (distinctive.length <= 2) return hits >= 1;
+  return hits >= 2 && hits >= Math.ceil(distinctive.length * 0.5);
 }
 
 function looksLikeProse(sentence: string): boolean {
@@ -149,6 +161,19 @@ const SYNONYMS: Record<string, string[]> = {
   auto: ["car", "vehicle"],
   drive: ["driving"],
   driving: ["drive"],
+  ridetrak: ["righttrack"],
+  righttrack: ["ridetrak"],
+  file: ["filing", "filed"],
+  filing: ["file", "filed"],
+  filed: ["file", "filing"],
+  froz: ["frozen", "freeze", "freezing", "froze"],
+  froze: ["frozen", "freeze", "freezing"],
+  frozen: ["froze", "freeze", "freezing"],
+  freeze: ["froze", "frozen", "freezing"],
+  freezing: ["froze", "frozen", "freeze", "winter", "cold"],
+  burst: ["pipe", "leak"],
+  pipe: ["burst", "plumbing"],
+  start: ["jump", "battery", "roadside"],
   safe: ["safely"],
   safely: ["safe"],
   price: ["rate", "cost", "premium"],
@@ -165,6 +190,34 @@ function stemToken(token: string): string {
   return stem;
 }
 
+function topicBias(query: string, chunk: KnowledgeChunkRow): number {
+  const hay = `${chunk.url ?? ""} ${chunk.title ?? ""}`;
+  if (/\b(?:pipe|burst|froze|frozen|sump|sewer)\b/i.test(query) && /water-backup|frozen-pipe|burst-pipe/i.test(hay)) return 3;
+  if (/\b(?:start|freezing|roadside|tow)\b/i.test(query) && /roadside/i.test(hay)) return 3;
+  if (/\bbundl/i.test(query) && /bundl/i.test(hay)) return 3;
+  if (/\b(?:renters?|landlord|belongings)\b/i.test(query) && !/\bbundl/i.test(query) && /renters/i.test(hay)) return 3;
+  if (/\bclaims?\b/i.test(query) && /claims-center|\/claims\b/i.test(hay)) {
+    if (!/\b(?:business|commercial)\b/i.test(query) && /small-business|business-insurance/i.test(hay)) return 0;
+    if (!/\b(?:auto|car)\b/i.test(query) && /auto-insurance-claims|car-insurance-claim/i.test(hay)) return 1;
+    return /claims-center/i.test(hay) ? 4 : 3;
+  }
+  if (/\b(?:cold|winter|snap)\b/i.test(query) && /winter-weather/i.test(hay)) return 3;
+  if (/\bfuel\b/i.test(query) && /roadside/i.test(hay)) return 3;
+  if (/\b(?:save|saving|safely|righttrack|ridetrak)\b/i.test(query) && /discount|righttrack/i.test(hay)) return 3;
+  return 0;
+}
+
+function missesNamedTopic(query: string, chunk: KnowledgeChunkRow): boolean {
+  const hay = `${chunk.url ?? ""} ${chunk.title ?? ""} ${chunk.text}`;
+  if (/\b(?:renters?|landlord)\b/i.test(query) && !/\bbundl/i.test(query) && !/\brenters?\b/i.test(hay)) return true;
+  if (/\bsump\b/i.test(query) && !/\b(?:sump|water backup)\b/i.test(hay)) return true;
+  if (/\bbundl/i.test(query) && !/\bbundl/i.test(hay)) return true;
+  if (/\bclaims?\b/i.test(query) && !/\b(?:business|commercial)\b/i.test(query) && /small-business|business-insurance/i.test(hay)) return true;
+  if (/\bclaims?\b/i.test(query) && !/\bclaim/i.test(`${chunk.title ?? ""} ${chunk.url ?? ""}`)) return true;
+  if (/\bfuel\b/i.test(query) && /\b(?:roadside|tow|battery|start)\b/i.test(query) && !/roadside|fuel/i.test(hay)) return true;
+  return false;
+}
+
 function homeBias(query: string, chunk: KnowledgeChunkRow): number {
   if (!/\b(home|house|homeowners)\b/i.test(query) || /\brenters?\b/i.test(query)) return 0;
   const hay = `${chunk.url ?? ""} ${chunk.title ?? ""}`;
@@ -174,7 +227,15 @@ function homeBias(query: string, chunk: KnowledgeChunkRow): number {
 }
 
 function weakQueryToken(token: string): boolean {
-  return new Set(["over", "year", "years", "dollar", "dollars", "says", "said", "just", "long", "take", "takes", "too", "apply", "applies"].map(stemToken)).has(token);
+  return new Set([
+    "over", "year", "years", "dollar", "dollars", "says", "said", "just", "long", "take", "takes", "too", "apply", "applies",
+    "had", "lot", "call", "called", "because", "overnight", "morning", "someone", "really", "actually",
+    "good", "shape", "kept", "give", "given", "example", "examples", "something", "happen", "happens", "customer", "customers",
+  ].flatMap((word) => [word, stemToken(word)])).has(token) || new Set([
+    "over", "year", "years", "dollar", "dollars", "says", "said", "just", "long", "take", "takes", "too", "apply", "applies",
+    "had", "lot", "call", "called", "because", "overnight", "morning", "someone", "really", "actually",
+    "good", "shape", "kept", "give", "given", "example", "examples", "something", "happen", "happens", "customer", "customers",
+  ].flatMap((word) => [word, stemToken(word)])).has(stemToken(token));
 }
 
 function tokenMatches(token: string, hay: Set<string>): boolean {
@@ -251,7 +312,10 @@ function scoreChunk(
   for (const token of queryTokens) {
     if (tokenMatches(token, titleTokens)) titleHits += 1;
   }
-  return { score: Math.min(1.4, coverage + titleHits * 0.08), hits };
+  let score = coverage + titleHits * 0.08;
+  if (/\b(?:start|battery|tow|stranded)\b/i.test(query) && /roadside/i.test(hayText)) score += 0.45;
+  if (/\b(?:pipe|burst|froze|frozen|freezing)\b/i.test(query) && /\b(?:pipe|burst|frozen|water backup|water damage)\b/i.test(hayText)) score += 0.3;
+  return { score: Math.min(1.4, score), hits };
 }
 
 function meaningfulMatch(queryTokens: string[], hits: number, score: number): boolean {
@@ -337,8 +401,23 @@ function bestSentence(text: string, queryTokens: string[], query: string, weight
     const answer = raw.slice(bestIndex + 1).find((sentence) => looksLikeAnswer(sentence));
     if (answer) best = answer;
   }
-  if (!looksLikeAnswer(best)) return "";
-  return best.replace(/\.{2,}/g, ".").slice(0, 320);
+    if (!looksLikeAnswer(best)) return "";
+  const passage = [best];
+  for (let i = bestIndex + 1; i < raw.length && passage.length < 3; i += 1) {
+    const next = raw[i]!;
+    if (!looksLikeAnswer(next) || next.length > 220) break;
+    if (/\b(?:up or down|go up or down|goes up or down)\b/i.test(next)) break;
+    const nextHay = hayTokens(next);
+    if (!queryTokens.some((token) => tokenMatches(token, nextHay))) break;
+    const joined = `${passage.join(" ")} ${next}`;
+    if (joined.length > 420) break;
+    passage.push(next);
+  }
+  return passage
+    .join(" ")
+    .replace(/\s+(?:File a claim|Track a claim|Get a quote|Start a quote)\s*$/i, "")
+    .replace(/\.{2,}/g, ".")
+    .slice(0, 420);
 }
 
 export function pdfCitationUrl(sourceId: string, pageNumber: number | null): string {
@@ -405,6 +484,7 @@ export function retrieveKnowledgeFacts(
       if (chunk.url && isCommunityOrUtilityUrl(chunk.url, chunk.title ?? "")) return false;
       if (chunk.title && isCommunityOrUtilityUrl(chunk.url || "https://knowledge.cntxt.app/", chunk.title)) return false;
       if (/\(disambiguation\)/i.test(chunk.title ?? "") || /\bmay refer to\b/i.test(chunk.text.slice(0, 180))) return false;
+      if (missesNamedTopic(query, chunk)) return false;
       return true;
     })
     .map((chunk) => ({ chunk, ...scoreChunk(queryTokens, chunk, query, weights) }))
@@ -423,7 +503,7 @@ export function retrieveKnowledgeFacts(
       const answerScore = answer ? sentenceScore(answer, queryTokens, query, weights) : 0;
       return { ...row, answerScore };
     })
-    .sort((a, b) => homeBias(query, b.chunk) - homeBias(query, a.chunk) || b.answerScore - a.answerScore || b.score - a.score);
+    .sort((a, b) => topicBias(query, b.chunk) - topicBias(query, a.chunk) || b.answerScore - a.answerScore || homeBias(query, b.chunk) - homeBias(query, a.chunk) || b.score - a.score);
   const facts: Fact[] = [];
   const seen = new Set<string>();
   for (const row of ranked) {
@@ -451,13 +531,18 @@ export function retrieveKnowledgeFacts(
       const distinctive = [...(focusTokens.length ? focusTokens : queryTokens)].filter((token) => !weakQueryToken(token));
       const sentenceOrTitle = new Set([...sentenceHay, ...hayTokens(`${chunk.title ?? ""} ${chunk.url ?? ""}`)]);
       const matched = distinctive.filter((token) => tokenMatches(token, sentenceOrTitle)).length;
-      if (distinctive.length && matched < Math.min(2, distinctive.length) && !distinctive.some((token) => tokenMatches(token, sentenceHay))) {
+      const need = distinctive.length >= 4 ? 2 : Math.min(2, distinctive.length);
+      if (distinctive.length && matched < need) {
+        continue;
+      }
+      const specific = distinctive.filter((token) => !GENERIC_SUPPORT.has(token) && !GENERIC_SUPPORT.has(stemToken(token)));
+      if (specific.length && !specific.some((token) => tokenMatches(token, sentenceOrTitle))) {
         continue;
       }
     } else if (sentenceScore(text, queryTokens, query) < 3 && !queryTokens.some((token) => tokenMatches(token, sentenceHay))) {
       continue;
     }
-    const title = String(chunk.title ?? "").trim();
+    const title = cleanKnowledgeTitle(String(chunk.title ?? ""), chunk.url ?? "") || String(chunk.title ?? "").trim();
     if (title && text.toLowerCase().startsWith(title.toLowerCase())) {
       const rest = text.slice(title.length).replace(/^[\s.:;-]+/, "").trim();
       if (rest.split(/\s+/).length >= 6) text = rest;
@@ -479,7 +564,16 @@ export function retrieveKnowledgeFacts(
     });
     if (facts.length >= maxFacts) break;
   }
-  return facts;
+  if (facts.length < 2) return facts;
+  const queryHay = hayTokens(query);
+  const leadHay = hayTokens(`${facts[0]?.sourceTitle ?? ""} ${facts[0]?.sourceUrl ?? ""} ${facts[0]?.text ?? ""}`);
+  return facts.filter((fact, index) => {
+    if (index === 0) return true;
+    const extra = [...hayTokens(`${fact.sourceTitle ?? ""} ${fact.sourceUrl ?? ""}`)].filter(
+      (token) => token.length > 3 && !queryHay.has(token) && !leadHay.has(token) && !weakQueryToken(token),
+    );
+    return extra.length === 0;
+  });
 }
 
 const CANDIDATE_KEEP = 60;

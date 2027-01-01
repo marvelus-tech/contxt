@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc && node scripts/bundle-mic.mjs && node scripts/bundle-agent.mjs",
     "mic:serve": "npm run build && node dist/harness/mic-server.js",
-    "test": "npm run build && node --test dist/test/*.test.js && node --test test/slide-layouts.test.mjs && node test/browser-fetch-playwright.mjs && node test/browser/record-layout-overlap.mjs && node test/browser/record-chrome.mjs && node test/browser/record-moments-panel.mjs && node test/browser/grid-footer.mjs && node test/browser/knowledge-settings.mjs",
+    "test": "npm run build && node --test dist/test/*.test.js && node --test test/slide-layouts.test.mjs && node test/browser-fetch-playwright.mjs && node test/browser/record-layout-overlap.mjs && node test/browser/record-chrome.mjs && node test/browser/record-moments-panel.mjs && node test/browser/grid-footer.mjs && node test/browser/knowledge-settings.mjs && node test/browser/record-audio-file.mjs",
     "test:browser-auth": "npm run build && npx playwright install chromium && node --test dist/test/browser/cross-site-auth.test.js dist/test/browser/published-record-research.test.js",
     "replay": "npm run build && node dist/harness/cli.js",
     "ci:replay": "npm run replay -- --fixture samples/demo.json --speed 1000",

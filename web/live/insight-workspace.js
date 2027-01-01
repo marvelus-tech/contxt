@@ -37,10 +37,10 @@ const EMPTY_HERO =
   '<p class="muted">Speak naturally. Cited context appears here as you talk.</p>';
 
 const EMPTY_HERO_LIVE_NO_FACTS =
-  '<p class="muted">No cited facts on this topic yet. Name a date, person, or number we can verify on Wikipedia.</p>';
+  '<p class="muted">No cited facts on this topic yet. Keep talking and relevant context will appear here.</p>';
 
 const EMPTY_HERO_SKIPPED =
-  '<p class="muted">We could not verify this from Wikipedia. Try a specific date, name, or number.</p>';
+  '<p class="muted">No relevant context for that line yet. Try a specific name, date, or detail.</p>';
 
 const EMPTY_HERO_WAITING =
   '<p class="muted insight-deck__empty">Finish the sentence (name, date, or number).</p>';
@@ -114,7 +114,7 @@ function deckEmptyHtml(status) {
       }`;
     }
     case "researching":
-      return '<p class="muted insight-deck__empty">Researching on Wikipedia…</p>';
+      return '<p class="muted insight-deck__empty">Researching…</p>';
     case "waitingSentence":
       return EMPTY_HERO_WAITING;
     case "skipped": {
@@ -200,7 +200,15 @@ function factDisplayText(fact) {
     sentence = pickBestCitationSentence(raw);
   }
   if (!isMeaningfulFactText(sentence, hint)) return "";
-  return sentence.length > 280 ? truncate(sentence, 280) : sentence;
+  const cleaned = sentence
+    .replace(/[\u2014\u2013]/g, ", ")
+    .replace(/\b(?:accept(?: all)? cookies|we use cookies|skip to (?:main )?content)\b/gi, " ")
+    .replace(/\b(?:download our (?:mobile )?app|view all coverages|begin your free online quote|start your bundled quote today to see how much you could save|get a quote|check your claim status|track your home claim)\b[^.!?]*[.!?]?/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 3);
+  const passage = sentences.join(" ");
+  return passage.length > 420 ? truncate(passage, 420) : passage;
 }
 
 function formatClock(ms) {
@@ -737,7 +745,7 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "Hearing you…";
             break;
           case "researching":
-            sessionMeta.textContent = "Researching on Wikipedia…";
+            sessionMeta.textContent = "Researching…";
             break;
           case "waitingSentence":
             sessionMeta.textContent = "Finish the sentence";
@@ -746,7 +754,7 @@ export function createInsightWorkspace(refs, options = {}) {
             sessionMeta.textContent = "Last claim skipped. Open Topics to see why.";
             break;
           case "noMatch":
-            sessionMeta.textContent = "No on-topic Wikipedia match for the last claim";
+            sessionMeta.textContent = "No on-topic match for the last claim";
             break;
           case "insight":
             sessionMeta.textContent = "Recording";
@@ -760,22 +768,22 @@ export function createInsightWorkspace(refs, options = {}) {
 
     const researchTrigger = document.getElementById("session-research-trigger");
     if (researchNote) {
-      let body = "Wikipedia · 0 lookups";
+      let body = "Lookups · 0";
       if (!sessionIsLive) {
-        body = "Wikipedia · 0 lookups";
+        body = "Lookups · 0";
       } else if (status.state === "skipped") {
         body = "Last claim skipped. Open Topics to see why.";
       } else if (status.state === "noMatch") {
-        body = "No on-topic Wikipedia match for the last claim";
+        body = "No on-topic match for the last claim";
       } else {
-        body = `Wikipedia · ${lookups} lookup${lookups === 1 ? "" : "s"}`;
+        body = `Lookups · ${lookups}`;
       }
       researchNote.textContent = body;
       if (researchTrigger) {
         const short =
           lookups > 0
-            ? `Session details, ${lookups} Wikipedia lookup${lookups === 1 ? "" : "s"}`
-            : "Session details, Wikipedia on standby";
+            ? `Session details, ${lookups} lookup${lookups === 1 ? "" : "s"}`
+            : "Session details, lookups on standby";
         researchTrigger.setAttribute("aria-label", short);
       }
     }

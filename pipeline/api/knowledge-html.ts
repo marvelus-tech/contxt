@@ -29,7 +29,43 @@ export function stripTags(html: string): string {
 
 export function extractTitle(html: string): string {
   const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return match ? stripTags(match[1] ?? "").slice(0, 180) : "";
+  const titleText = match ? stripTags(match[1] ?? "").slice(0, 180) : "";
+  if (titleText) return titleText;
+  const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  return heading ? stripTags(heading[1] ?? "").slice(0, 180) : "";
+}
+
+const SITE_SUFFIX =
+  /\s*[|\-]\s*(?:liberty mutual(?: insurance)?|wikipedia|home|official site)\s*$/i;
+
+/** Drop site-name suffixes and reject a leftover single word such as "Mutual". */
+export function cleanKnowledgeTitle(title: string, pageUrl = ""): string {
+  let clean = String(title ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return titleFromUrlPath(pageUrl);
+  for (let i = 0; i < 3; i += 1) clean = clean.replace(SITE_SUFFIX, "").trim();
+  const parts = clean.split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const kept = parts.filter((part) => !/^(?:liberty mutual(?: insurance)?|get an? .+ quote|insurance)$/i.test(part));
+    clean = (kept[0] && kept[0].split(/\s+/).length >= 2 ? kept[0] : kept.join(" ")) || parts[0] || clean;
+  }
+  clean = clean.replace(/\s+/g, " ").trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || /^(?:mutual|liberty|liberty mutual(?: insurance)?|insurance|home)$/i.test(clean)) {
+    const fromUrl = titleFromUrlPath(pageUrl);
+    if (fromUrl && fromUrl !== "Home" && fromUrl.split(/\s+/).length >= 2) return fromUrl;
+    return words.length >= 2 ? clean : "";
+  }
+  return clean.slice(0, 120);
+}
+
+export function cleanKnowledgeBody(text: string): string {
+  return String(text ?? "")
+    .replace(/[\u2014\u2013]/g, ", ")
+    .replace(/\b(?:accept(?: all)? cookies|cookie (?:policy|settings|preferences)|we use cookies|manage cookies|privacy preference center)\b[\s\S]{0,180}?(?:\.|$)/gi, " ")
+    .replace(/\b(?:skip to (?:main )?content|sign in|log in|menu|search this site)\b/gi, " ")
+    .replace(/\b(?:download our (?:mobile )?app|view all coverages|begin your free online quote|start your bundled quote today to see how much you could save|get a quote|check your claim status|track your home claim)\b[^.!?]*[.!?]?/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function titleFromUrlPath(pageUrl: string): string {
@@ -101,6 +137,8 @@ export function distinctPageTitle(
   const sharedSiteTitle = Boolean(siteTitle && htmlTitle === siteTitle);
   const htmlHasPath = htmlTitle.toLowerCase().includes(pathTitle.toLowerCase());
   const candidate = !htmlTitle || sharedSiteTitle || !htmlHasPath ? shortHeading || pathTitle : htmlTitle;
+  const cleaned = cleanKnowledgeTitle(candidate, pageUrl);
+  if (cleaned && !weakPageTitle(cleaned)) return cleaned;
   if (weakPageTitle(candidate)) {
     const urlTitle = readableUrlTitle(pageUrl);
     if (urlTitle && urlTitle !== "Home") return urlTitle;
@@ -186,13 +224,17 @@ export function extractReadableText(html: string): string {
     .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ")
     .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
     .replace(/<(nav|footer|header|aside|form)\b[\s\S]*?<\/\1>/gi, " ");
+  region = region.replace(
+    /<[^>]+\b(?:id|class)\s*=\s*["'][^"']*(?:cookie|consent|newsletter|social-share)[^"']*["'][^>]*>[\s\S]*?<\/[^>]+>/gi,
+    " ",
+  );
   region = stripChromeBlocks(region);
   region = region
     .replace(/<\/h[1-6]>/gi, ". ")
     .replace(/<\/p>/gi, ". ")
     .replace(/<br\s*\/?>/gi, ". ")
     .replace(/<\/li>/gi, ". ");
-  return stripTags(region).replace(/\s+([,.;:!?])/g, "$1").slice(0, 40_000);
+  return cleanKnowledgeBody(stripTags(region).replace(/\s+([,.;:!?])/g, "$1")).slice(0, 40_000);
 }
 
 export function extractLinks(html: string, baseUrl: string): string[] {

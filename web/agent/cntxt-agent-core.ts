@@ -287,6 +287,13 @@ export function createCntxtAgent(options: CntxtAgentOptions) {
         }
         return last;
       }
+      case "cntxt_start_file_session": {
+        const start = (globalThis as { __cntxtStartFileSession?: (url: string) => Promise<unknown> }).__cntxtStartFileSession;
+        if (typeof start !== "function") {
+          return { ok: false, error: "Open the record page to play an audio file." };
+        }
+        return start(String(input.audioUrl ?? input.url ?? ""));
+      }
       case "cntxt_retrieve_knowledge":
         return apiCall("/api/knowledge/retrieve", {
           method: "POST",
@@ -388,6 +395,19 @@ export const AGENT_TOOL_DEFINITIONS: AgentToolDefinition[] = [
         url: { type: "string", description: "Public http or https website address." },
       },
       required: ["knowledgeBaseId", "url"],
+      additionalProperties: false,
+    },
+    readOnly: false,
+  },
+  {
+    name: "cntxt_start_file_session",
+    description: "Start a record session by playing an audio file URL through the same live transcription path as the microphone.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        audioUrl: { type: "string", description: "http or https URL of an mp3, wav, m4a, or opus file." },
+      },
+      required: ["audioUrl"],
       additionalProperties: false,
     },
     readOnly: false,

@@ -8,6 +8,8 @@ import {
   selectKnowledgeCandidates,
 } from "../pipeline/api/knowledge-retrieve.js";
 import { researchWithKnowledge } from "../pipeline/api/knowledge-api.js";
+import { cleanKnowledgeTitle } from "../pipeline/api/knowledge-html.js";
+import { recentTopicForKnowledge } from "../pipeline/stages.js";
 
 test("jazz query does not cite unrelated reef portal pages", () => {
   const facts = retrieveKnowledgeFacts("Tell me about the history of jazz music in New Orleans", [
@@ -580,5 +582,163 @@ test("researchWithKnowledge does not send knowledge text into public research", 
   );
   assert.equal(publicQuery, "public-only");
   assert.equal(facts[0]?.provider, "knowledge");
-  assert.ok(facts.some((fact) => /wikipedia/.test(fact.sourceUrl ?? "")));
+  assert.equal(facts.some((fact) => /wikipedia/.test(fact.sourceUrl ?? "")), false);
+});
+
+test("spoken burst pipe matches frozen pipe knowledge and cleans the page title", async () => {
+  const chunks = Array.from({ length: 14 }, (_, i) => ({
+    id: `c${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Liberty Mutual car insurance in another state can include a discount for a safe driver.",
+    url: `https://www.libertymutual.com/vehicle/auto-insurance/state/s${i}`,
+    title: `State ${i} car insurance | Liberty Mutual`,
+    page_number: null,
+    source_kind: "website",
+  }));
+  chunks.push({
+    id: "water",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Accept cookies. Homeowners insurance often covers sudden water damage from a frozen pipe that bursts overnight. We use cookies to improve the site.",
+    url: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup",
+    title: "Water backup coverage | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  });
+  const query = "We've had a lot of homeowners call because a pipe froze and burst overnight.";
+  const selected = await selectKnowledgeCandidates(query, query, async (offset, limit) => chunks.slice(offset, offset + limit), chunks.length);
+  assert.equal(selected.missingFocusToken, false);
+  const facts = retrieveKnowledgeFacts(query, selected.chunks, undefined, query, selected);
+  assert.ok(facts.some((fact) => /water-backup/.test(fact.sourceUrl ?? "")));
+  assert.equal(facts[0]?.sourceTitle, "Water backup coverage");
+  assert.doesNotMatch(facts[0]?.text ?? "", /cookies/i);
+  assert.equal(cleanKnowledgeTitle("Mutual", "https://www.libertymutual.com/claims/roadside-assistance"), "Roadside Assistance");
+});
+
+test("knowledge snippets drop app and quote boilerplate", () => {
+  const facts = retrieveKnowledgeFacts("How does a customer file a home insurance claim?", [
+    {
+      id: "claims",
+      source_id: "src_lm",
+      knowledge_base_id: "kb1",
+      text: "You can file a home insurance claim online in about ten minutes. Download our app to file and manage your claim faster. Check your claim status after you log in.",
+      url: "https://www.libertymutual.com/claims",
+      title: "Home Insurance Claims | Liberty Mutual",
+      page_number: null,
+      source_kind: "website",
+    },
+  ]);
+  assert.match(facts[0]?.text ?? "", /file a home insurance claim online/i);
+  assert.doesNotMatch(facts[0]?.text ?? "", /download our app|check your claim status/i);
+});
+
+test("a renters line does not open a car insurance page", async () => {
+  const chunks = Array.from({ length: 14 }, (_, i) => ({
+    id: `c${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Although car insurance covers a lot of things, it is best not to assume it covers every situation.",
+    url: `https://www.libertymutual.com/vehicle/auto-insurance/state/s${i}`,
+    title: `Scenarios When Car Insurance May Not Cover You | Liberty Mutual`,
+    page_number: null,
+    source_kind: "website",
+  }));
+  chunks.push({
+    id: "renters",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Younger customers rent apartments. A landlord policy does not cover those belongings. Renters insurance protects clothes, furniture, and electronics from fire and theft.",
+    url: "https://www.libertymutual.com/property/renters-insurance",
+    title: "Renters Insurance Quotes and Coverage | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  });
+  const query = "Younger customers rent, and they assume their landlord policy covers their belongings.";
+  const selected = await selectKnowledgeCandidates(query, query, async (offset, limit) => chunks.slice(offset, offset + limit), chunks.length);
+  const facts = retrieveKnowledgeFacts(query, selected.chunks, undefined, query, selected);
+  assert.equal(facts[0]?.sourceUrl, "https://www.libertymutual.com/property/renters-insurance");
+  assert.match(facts[0]?.sourceTitle ?? "", /Renters Insurance/);
+});
+
+test("a split sentence does not open a life insurance slide", async () => {
+  const chunks = Array.from({ length: 14 }, (_, i) => ({
+    id: `c${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "A good way to get low-cost life insurance for your home and budget is to compare quotes.",
+    url: `https://www.libertymutual.com/insurance-resources/life/cheap-life-insurance-${i}`,
+    title: "Cheap life insurance | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  }));
+  chunks.push({
+    id: "water",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "A frozen pipe bursting is one of the examples of sudden water damage, as long as the home has been kept in good shape.",
+    url: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup",
+    title: "Water Backup Coverage | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  });
+  const query = "is one of the examples they give as long as the home has been kept in good shape.";
+  const selected = await selectKnowledgeCandidates(query, query, async (offset, limit) => chunks.slice(offset, offset + limit), chunks.length);
+  const facts = retrieveKnowledgeFacts(query, selected.chunks, undefined, query, selected);
+  assert.equal(facts.some((fact) => /life-insurance/.test(fact.sourceUrl ?? "")), false);
+});
+
+test("a home claim question prefers the claims center over small business claims", async () => {
+  const chunks = Array.from({ length: 14 }, (_, i) => ({
+    id: `c${i}`,
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "Start a small business claim online with a few details of what happened.",
+    url: `https://www.libertymutual.com/small-business/claims-${i}`,
+    title: "Small Business Claims | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  }));
+  chunks.push({
+    id: "claims",
+    source_id: "src_lm",
+    knowledge_base_id: "kb1",
+    text: "A customer can file a claim online, and filing a claim typically takes ten minutes or less.",
+    url: "https://www.libertymutual.com/claims-center",
+    title: "Claims Center | Liberty Mutual",
+    page_number: null,
+    source_kind: "website",
+  });
+  const query = "When something does happen, how does a customer file a claim?";
+  const selected = await selectKnowledgeCandidates(query, query, async (offset, limit) => chunks.slice(offset, offset + limit), chunks.length);
+  const facts = retrieveKnowledgeFacts(query, selected.chunks, undefined, query, selected);
+  assert.equal(facts[0]?.sourceUrl, "https://www.libertymutual.com/claims-center");
+});
+
+test("a later line on the same knowledge page stays on that slide", () => {
+  const topics = [{ id: "topic-1", title: "Water backup coverage", tokens: ["water", "backup", "pipe"], claimIds: ["c1"] }];
+  const pages = new Map([
+    ["topic-1", {
+      title: "Water backup coverage",
+      claims: [{ text: "A pipe froze and burst overnight." }],
+      facts: [{ sourceUrl: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup" }],
+    }],
+  ]);
+  const matched = recentTopicForKnowledge(
+    "Does homeowners insurance cover that water damage?",
+    [{ sourceUrl: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup", provider: "knowledge" }],
+    topics,
+    pages,
+  );
+  assert.equal(matched?.id, "topic-1");
+  const later = recentTopicForKnowledge(
+    "The optional water backup coverage applies.",
+    [{ sourceUrl: "https://www.libertymutual.com/property/homeowners-insurance/coverage/water-backup", provider: "knowledge" }],
+    [
+      topics[0],
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `topic-extra-${i}`, title: `Other ${i}`, tokens: [], claimIds: [] })),
+    ],
+    pages,
+  );
+  assert.equal(later?.id, "topic-1");
 });

@@ -25,7 +25,7 @@ const fromHelp = join(root, "web/help");
 const helpPages = ["saving-sessions.html", "live-research.html", "faq.html"];
 const fromFaq = join(root, "web/faq");
 
-const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js"];
+const micAssets = ["mic-engine.js", "mic-worklet.js", "mic.js", "file-audio.js"];
 const recordAssets = [
   "index.html",
   "record.js",

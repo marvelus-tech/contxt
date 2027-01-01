@@ -117,7 +117,8 @@ test("registerCntxtWebMcpTools uses modelContext.registerTool when present", asy
 
   const { surfaces } = registerCntxtWebMcpTools(async (name) => name);
   assert.ok(surfaces.includes("modelContext.registerTool"));
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 9);
+  assert.ok(calls.includes("cntxt_start_file_session"));
   assert.ok(calls.includes("cntxt_describe"));
 
   (globalThis as { document: unknown }).document = originalDocument;

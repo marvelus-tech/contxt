@@ -2,6 +2,7 @@ import { mountAccountChip } from "../account-chip.js";
 import { ensureSignedIn } from "../auth-gate.js";
 import { apiFetch, createAuthenticatedFetch, loadApiConfig } from "./api-client.js";
 import { bindMicrophone } from "./mic.js";
+import { bindAudioFile } from "./file-audio.js";
 
 const recordReturn = `${location.pathname}${location.search}`;
 await ensureSignedIn({
@@ -78,6 +79,8 @@ const btnRecordAgain = document.getElementById("btn-record-again");
 const btnDownload = document.getElementById("btn-download-snapshot");
 const micLabel = document.getElementById("mic-label");
 const btnMic = document.getElementById("btn-mic");
+const btnPlayAudio = document.getElementById("btn-play-audio");
+const audioFileInput = document.getElementById("audio-file");
 const micUnavailable = btnMic?.disabled === true;
 const btnRecordStop = document.getElementById("btn-record-stop");
 const btnRecordPause = document.getElementById("btn-record-pause");
@@ -162,7 +165,7 @@ function renderSessionOutcome(snapshot) {
   const rows = [
     ["Cited topics", String(withFacts.length)],
     ["Topics", String(pages.length)],
-    ["Wikipedia lookups", String(lookups)],
+    ["Lookups", String(lookups)],
     ["Skipped claims", String(skipped)],
   ];
   for (const [label, value] of rows) {
@@ -684,7 +687,30 @@ async function mountKnowledgePicker() {
 
 void mountKnowledgePicker();
 
+function reserveDockSpace() {
+  const dock = document.querySelector(".record-dock");
+  const shell = document.querySelector(".record-shell");
+  if (!dock || !shell) return;
+  const height = Math.ceil(dock.getBoundingClientRect().height);
+  if (height > 0) shell.style.setProperty("--record-dock-h", `${height}px`);
+}
+
+reserveDockSpace();
+window.addEventListener("resize", reserveDockSpace);
+
+const micUi = {
+  researchApiBase: recordApiConfig.apiBaseUrl,
+  authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
+  getKnowledgeBaseIds: readActiveKnowledgeIds,
+  button: btnMic,
+  stopButton: btnRecordStop,
+  pauseButton: btnRecordPause,
+  label: micLabel,
+  manageLabel: false,
+};
+
 const micControl = bindMicrophone({
+  ...micUi,
   researchApiBase: recordApiConfig.apiBaseUrl,
   authenticatedFetch: createAuthenticatedFetch(recordApiConfig.apiBaseUrl),
   getKnowledgeBaseIds: readActiveKnowledgeIds,
@@ -837,6 +863,64 @@ const micControl = bindMicrophone({
     });
   },
 });
+
+const fileControl = bindAudioFile({
+  ...micUi,
+  button: btnPlayAudio,
+  fileInput: audioFileInput,
+  onPhase(notice) {
+    if (notice.phase === "connecting") {
+      btnMic.disabled = true;
+      resetTimer();
+    }
+    if (notice.phase === "live") startTimer();
+    if (notice.phase === "paused") pauseTimer();
+    if (notice.phase === "stopped" || notice.phase === "idle") {
+      pauseTimer();
+      btnMic.disabled = false;
+    }
+    updateMicChrome(notice.phase === "connecting" ? "connecting" : notice.phase);
+    statusEl.textContent = notice.phase === "live" ? "Playing the audio file." : notice.message;
+    if (notice.phase === "stopped") {
+      sessionActions.hidden = false;
+      renderSessionOutcome(workspace.getLastSnapshot());
+      workspace.updateLiveContext({ partialText: "", isLive: false, recordPhase: "stopped" });
+    }
+    if (notice.phase === "live" || notice.phase === "paused" || notice.phase === "connecting") {
+      sessionActions.hidden = true;
+      workspace.updateLiveContext({ isLive: notice.phase === "live" });
+    }
+    lastMicPhase = notice.phase;
+    reserveDockSpace();
+  },
+  onPartial(text) {
+    partialEl.textContent = text || "Waiting for speech.";
+    if (text) {
+      setSpeechTeaser(text);
+      setHeardNow(text);
+    }
+  },
+  onFinal(text) {
+    appendTranscriptLine(text);
+    heardLive.textContent = text;
+  },
+  onLevel(rms) {
+    const level = Math.max(0, Math.min(100, Math.round(Math.sqrt(Math.max(0, rms)) * 280)));
+    updateSpectrum(level);
+  },
+  onSnapshot(snapshot) {
+    workspace.applySnapshot(snapshot, liveWorkspaceContext());
+    void repairSnapshotCitationFacts(snapshot).finally(() => {
+      schedulePresentationEnrichment(snapshot);
+    });
+  },
+});
+
+window.__cntxtStartFileSession = async (audioUrl) => {
+  if (!audioUrl) return { ok: false, error: "audioUrl is required." };
+  await fileControl.startFromUrl(audioUrl);
+  return { ok: true };
+};
 
 paintTimer();
 setIdleTransportLabel("idle");

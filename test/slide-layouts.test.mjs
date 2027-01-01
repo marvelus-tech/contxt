@@ -141,6 +141,37 @@ test("broken images are omitted and continuation slides split long topics", () =
   assert.doesNotMatch(continuedHtml, /example.com\/1.jpg/);
 });
 
+test("a knowledge question title stays on the slide instead of the spoken sentence", () => {
+  assert.equal(
+    slideTitleForPage({
+      title: "Do landlords require renters insurance",
+      currentClaim: "A lot of younger customers rent, and they assume their landlord's policy covers their belongings.",
+      claims: [{ text: "A lot of younger customers rent, and they assume their landlord's policy covers their belongings." }],
+      facts: [{
+        text: "Landlords are allowed to set renters insurance as a condition of the lease.",
+        sourceTitle: "Do landlords require renters insurance?",
+        provider: "knowledge",
+      }],
+    }),
+    "Do landlords require renters insurance",
+  );
+});
+
+test("knowledge slide titles drop the site suffix and never stay a single word", () => {
+  assert.equal(
+    slideTitleForPage({
+      title: "Mutual",
+      currentClaim: "Roadside assistance covers towing.",
+      facts: [{
+        text: "Roadside assistance can cover towing when the car will not start.",
+        sourceTitle: "24 Hour Roadside Assistance | Liberty Mutual",
+        provider: "knowledge",
+      }],
+    }),
+    "24 Hour Roadside Assistance",
+  );
+});
+
 test("slide titles ignore a bare source site name", () => {
   assert.equal(
     slideTitleForPage({

@@ -272,19 +272,54 @@ function weakSlideTitle(title, claim = "") {
   return false;
 }
 
+function cleanSlideSourceTitle(title) {
+  let clean = String(title ?? "").replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 3; i += 1) {
+    clean = clean.replace(/\s*[|\-]\s*(?:Liberty Mutual(?: Insurance)?|Wikipedia)\s*$/i, "").trim();
+  }
+  const parts = clean.split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1) clean = parts.find((part) => part.split(/\s+/).length >= 2) || parts[0];
+  return clean.replace(/[.!?]+$/g, "").trim();
+}
+
+function knowledgePageTitle(page) {
+  const fact = (page?.facts ?? []).find(
+    (item) => (item?.provider === "knowledge" || item?.private === true) && item?.sourceTitle,
+  );
+  const clean = cleanSlideSourceTitle(fact?.sourceTitle ?? "");
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || /^(?:liberty mutual(?: insurance)?|mutual|liberty|insurance)$/i.test(clean)) return "";
+  return clean;
+}
+
 function usableSlideTitle(title, claim = "") {
-  const clean = String(title ?? "").trim();
+  const clean = cleanSlideSourceTitle(title);
   if (!clean || clean.includes("…") || /[.!?]$/.test(clean)) return false;
   if (clean.length > 108 || titleLooksUnfinished(clean) || weakSlideTitle(clean, claim)) return false;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length < 2 && clean.length < 8) return false;
+  if (/^(?:mutual|liberty|insurance)$/i.test(clean)) return false;
   return true;
 }
 
 export function slideTitleForPage(page) {
   const facts = page?.facts ?? [];
+  const stored = cleanSlideSourceTitle(page?.title ?? "");
+  const spoken = String(page?.claims?.[0]?.text ?? page?.currentClaim ?? "").replace(/[.!?]+$/g, "").trim();
+  if (
+    facts.some((fact) => fact?.provider === "knowledge" || fact?.private === true) &&
+    stored.split(/\s+/).filter(Boolean).length >= 2 &&
+    stored.toLowerCase() !== spoken.toLowerCase() &&
+    !/^(?:liberty mutual(?: insurance)?|mutual|liberty|insurance)$/i.test(stored)
+  ) {
+    return shortCompleteTitle(stored).replace(/^./, (char) => char.toUpperCase());
+  }
+  const knowledgeTitle = knowledgePageTitle(page);
+  if (knowledgeTitle) return shortCompleteTitle(knowledgeTitle).replace(/^./, (char) => char.toUpperCase());
   const cited = facts.find(
     (fact) => fact?.sourceTitle && !isBoilerplateFact(fact.text) && factMatchesPage(page, String(page?.title ?? ""), fact),
   );
-  const sourceTitle = String(cited?.sourceTitle ?? "").trim();
+  const sourceTitle = cleanSlideSourceTitle(cited?.sourceTitle ?? "");
   const claim = String(page?.claims?.[0]?.text ?? page?.currentClaim ?? facts[0]?.text ?? page?.title ?? "Topic").trim();
   const chosen =
     sourceTitle && usableSlideTitle(sourceTitle, claim)
